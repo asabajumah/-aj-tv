@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><title>AJ TV | Asaba Jumah</title>
+<meta name="description" content="AJ TV — worldwide radio, Uganda TV, games and entertainment.">
+<link rel="manifest" href="/public/manifest.webmanifest"><link rel="stylesheet" href="/style.css">
+</head><body>
+<header><a class="brand" href="#">AJ <b>TV</b></a><nav>
+<button data-tab="home">Home</button><button data-tab="radio">Radio</button><button data-tab="tv">TV</button>
+<button data-tab="games">Games</button><button data-tab="more">More</button><button data-tab="account">Account</button>
+</nav></header>
+<main>
+<section class="hero"><small>ASABA JUMAH PRESENTS</small><h1>AJ <b>TV</b></h1>
+<p>Worldwide radio. Uganda television. Games, news, films and books.</p>
+<button data-tab="radio">Listen to radio</button> <button data-tab="tv">Explore TV</button></section>
+<section id="player" class="panel hidden"><div class="playerhead"><div><small>NOW PLAYING</small><h2 id="playing">Nothing playing</h2></div><button id="stop">Stop</button></div>
+<audio id="audio" controls></audio><video id="video" controls playsinline class="hidden"></video></section>
+<section id="home" class="panel"><h2>Explore AJ TV</h2><div class="tiles">
+<button data-tab="radio">📻 Worldwide Radio</button><button data-tab="tv">📺 Live TV</button>
+<button data-tab="games">🎮 Games</button><button data-tab="more">🎬 Entertainment</button></div>
+<h2>Stay updated</h2><button id="notify">Enable notifications</button><p class="muted" id="notifyStatus">Notifications are optional.</p></section>
+<section id="radio" class="panel hidden"><h2>Radio stations</h2><input id="query" placeholder="Search station or genre">
+<button id="world">Worldwide</button><button id="ug">Uganda</button><button id="favOnly">Show favourites</button>
+<p id="status">Search the live station directory.</p><div id="stations"></div></section>
+<section id="tv" class="panel hidden"><h2>TV channels</h2><div class="filters" id="tvFilters"></div>
+<div id="channels"></div><p class="muted">Only broadcaster-authorized direct streams can play inside AJ TV. Premium channels require official provider access.</p></section>
+<section id="games" class="panel hidden"><h2>Games</h2><a href="https://www.asabajumah.top/games.html" target="_blank" rel="noreferrer">Open Games Hub ↗</a></section>
+<section id="more" class="panel hidden"><h2>Entertainment</h2><div class="stack">
+<a href="https://www.asabajumah.top/blog.html">News ↗</a><a href="https://www.asabajumah.top/about.html">Biography ↗</a>
+<a href="https://www.asabajumah.top/films.html">Films ↗</a><a href="https://www.asabajumah.top/books.html">Books ↗</a></div></section>
+<section id="account" class="panel hidden"><h2>Account</h2><p class="muted">Prototype account stored on this device. Connect a secure authentication provider before public launch.</p>
+<div id="signedOut"><input id="email" type="email" placeholder="Email address"><input id="displayName" placeholder="Your name"><button id="signIn">Create / sign in locally</button></div>
+<div id="signedIn" class="hidden"><p id="profile"></p><button id="signOut">Sign out</button></div>
+<hr><h3>Membership</h3><div class="plans">
+<article><h3>Free</h3><p>Free radio and free official content.</p><b>UGX 0</b></article>
+<article><h3>Premium</h3><p>Premium access only where AJ TV has licensed content.</p><b>Provider pricing</b><button id="subscribe">Continue to subscription</button></article></div>
+<p class="muted" id="payStatus">Payments are disabled until a secure checkout endpoint is configured.</p>
+<hr><h3>Admin tools</h3><p class="muted">Local demo only. This is not secure authentication and must not be used as a production admin panel.</p>
+<input id="adminCode" type="password" placeholder="Demo admin code"><button id="adminUnlock">Open demo admin</button>
+<div id="adminPanel" class="hidden"><h3>Add a TV channel</h3><input id="chName" placeholder="Channel name"><input id="chCategory" placeholder="Category e.g. Uganda"><input id="chPage" placeholder="Official page URL"><input id="chStream" placeholder="Authorized stream URL (optional)"><button id="addChannel">Save channel on this device</button>
+<h3>Station shortcut</h3><input id="stName" placeholder="Station name"><input id="stUrl" placeholder="Stream URL"><button id="addStation">Save station shortcut</button></div>
+</section>
+</main><footer>© <span id="year"></span> AJ TV · Asaba Jumah</footer><script type="module" src="/src.js"></script>
+</body></html>
