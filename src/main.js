@@ -4,7 +4,8 @@ import Hls from 'hls.js';
 import { iptvPage, bindIptv, closeIptv } from './iptv.js';
 import { professionalHome } from './home.js';
 const API='https://de1.api.radio-browser.info/json';
-const failedTv=new Set(JSON.parse(localStorage.getItem('aj-tv-failed')||'[]'));\nconst S={page:'home',country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],tvCat:'All',tvCountry:'All',tvSearch:'',tvWorldLoaded:false,tvWorldLoading:false,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(JSON.parse(localStorage.getItem('aj-fav')||'[]')),current:null,playing:false,theme:localStorage.getItem('aj-theme')||'dark',prompt:null};
+const failedTv=new Set(JSON.parse(localStorage.getItem('aj-tv-failed')||'[]'));
+const S={page:'home',country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],tvCat:'All',tvCountry:'All',tvSearch:'',tvWorldLoaded:false,tvWorldLoading:false,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(JSON.parse(localStorage.getItem('aj-fav')||'[]')),current:null,playing:false,theme:localStorage.getItem('aj-theme')||'dark',prompt:null};
 function randomChannels(items,count){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,count)}
 function refreshChannelPicks(){S.tv=S.tv.filter(c=>!failedTv.has(c.id)&&!!(c.streamUrl||c.embedUrl));S.homePicks=randomChannels(S.tv,12);const filtered=S.tv.filter(c=>(S.tvCat==='All'||c.category===S.tvCat)&&(S.tvCountry==='All'||c.country===S.tvCountry)&&(!S.tvSearch||c.name.toLowerCase().includes(S.tvSearch.toLowerCase())));S.tvPicks=filtered;}
 const audio=new Audio();audio.preload='none';const $=s=>document.querySelector(s);
