@@ -20,7 +20,7 @@ export default async function handler(req,res){
     supabase.from('aj_subscriptions').select('id,user_id,plan_code,status,starts_at,ends_at,created_at').order('created_at',{ascending:false}).limit(100)
    ]);
    const {data:settings}=await supabase.from('aj_app_settings').select('*');
-   return json(res,200,{userCount:users.count||0,payments:payments.data||[],subscriptions:subs.data||[],settings:settings||[],plans});
+   return json(res,200,{userCount:users.count||0,payments:payments.data||[],subscriptions:subs.data||[],settings:settings||[],plans:await getPlans(supabase)});
   }
   if(req.method==='GET'&&action==='users'){
    const {data,error}=await supabase.auth.admin.listUsers({page:1,perPage:200});
