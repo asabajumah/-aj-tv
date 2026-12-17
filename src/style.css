@@ -116,3 +116,42 @@
   color: #9db4ca;
   font-size: 14px;
 }
+
+
+/* IPTV playlist and player */
+.iptv-import{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:12px 0 16px}
+.iptv-import h2{margin:0 0 14px}
+.iptv-import-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.iptv-import label,.iptv-xtream-grid label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:11px;font-weight:700;min-width:0}
+.iptv-import input{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px}
+.iptv-file-label{grid-column:1/-1}
+.iptv-file-label input{padding:9px}
+.iptv-xtream{margin-top:15px;border-top:1px solid var(--line);padding-top:13px}
+.iptv-xtream summary{cursor:pointer;color:var(--blue);font-size:12px;font-weight:800}
+.iptv-xtream-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:9px;align-items:end;margin-top:13px}
+.iptv-help,.iptv-loaded,.iptv-error{font-size:11px;line-height:1.6;color:var(--muted);margin:13px 0 0}
+.iptv-loaded{color:#25c69a}.iptv-error{color:#ff8b8b}
+.iptv-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:9px;margin:18px 0 12px}
+.iptv-toolbar input{min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px}
+.iptv-channel-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.iptv-channel{display:flex;align-items:center;gap:9px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px}
+.iptv-channel img,.iptv-channel-placeholder{width:43px;height:43px;object-fit:contain;background:#fff;border-radius:10px;padding:3px;flex:none}
+.iptv-channel-placeholder{display:grid;place-items:center;background:var(--panel2);color:var(--blue);font-weight:900}
+.iptv-channel span{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.iptv-channel b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iptv-channel small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iptv-fav{border:0;background:none;color:var(--muted);font-size:20px;padding:4px}
+.iptv-fav.on{color:#ff6089}
+.iptv-play{border:0;border-radius:8px;background:var(--blue);color:#fff;font-size:11px;font-weight:800;padding:9px 12px}
+.iptv-backdrop{position:fixed;inset:0;z-index:70;background:#020713df;backdrop-filter:blur(5px)}
+.iptv-player-modal{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 24px 90px #0009}
+.iptv-player-modal header{display:flex;justify-content:space-between;align-items:center;padding:13px 16px}
+.iptv-player-modal header div{display:flex;flex-direction:column;gap:4px}
+.iptv-player-modal header b{font-size:13px}
+.iptv-player-modal header small,.iptv-player-note{font-size:10px;color:var(--muted)}
+.iptv-player-modal header button{border:0;border-radius:8px;background:var(--panel2);padding:8px 11px;color:var(--text)}
+.iptv-video-wrap{aspect-ratio:16/9;background:#000}
+.iptv-video-wrap video{display:block;width:100%;height:100%;object-fit:contain}
+.iptv-player-note{padding:0 15px 12px}
+body:has(.iptv-player-modal){overflow:hidden}
+@media(max-width:700px){.iptv-channel-list{grid-template-columns:1fr}.iptv-toolbar{grid-template-columns:1fr 1fr}.iptv-toolbar input{grid-column:1/-1}.iptv-import-grid{grid-template-columns:1fr}.iptv-import-grid>.cta{width:100%;margin:0}.iptv-xtream-grid{grid-template-columns:1fr}.iptv-xtream-grid .cta{margin:0}.iptv-file-label{grid-column:auto}}
