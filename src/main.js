@@ -22,14 +22,14 @@ async function loadWorldwideTV(){
   try{
     const response=await fetch('https://iptv-org.github.io/iptv/index.country.m3u',{cache:'no-cache'});
     if(!response.ok)throw new Error('HTTP '+response.status);
-    const lines=(await response.text()).replace(/^\\uFEFF/,'').split(/\\r?\\n/);
+    const lines=(await response.text()).replace(/^\uFEFF/,'').split(/\r?\n/);
     const imported=[];let meta=null;
     for(const raw of lines){
       const line=raw.trim();if(!line)continue;
       if(line.startsWith('#EXTINF:')){
         const comma=line.lastIndexOf(',');
         const attrs=line.slice(0,comma>-1?comma:undefined);
-        const get=key=>{const m=attrs.match(new RegExp('(?:^|\\\\s)'+key+'="([^"]*)"','i'));return m?m[1]:''};
+        const get=key=>{const m=attrs.match(new RegExp('(?:^|\\s)'+key+'="([^"]*)"','i'));return m?m[1]:''};
         meta={name:(comma>-1?line.slice(comma+1).trim():'')||get('tvg-name')||'TV channel',logo:get('tvg-logo'),country:get('group-title')||'Worldwide',id:get('tvg-id')||''};
         continue;
       }
