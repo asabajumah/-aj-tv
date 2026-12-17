@@ -388,3 +388,9 @@ body:has(.iptv-player-modal){overflow:hidden}
 .profile-primary{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:13px 17px;border:0;border-radius:11px;background:linear-gradient(120deg,#f05d3e,#f49a50);color:#fff;text-decoration:none;font-size:11px;font-weight:900;cursor:pointer}
 .profile-primary:disabled{opacity:.6;cursor:wait}
 @media(max-width:650px){.profile-panel,.profile-upgrade{padding:16px}.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-payment{grid-template-columns:1fr}.profile-payment .profile-muted{grid-column:auto}.profile-top{align-items:flex-start}.profile-status{margin-left:68px;margin-top:-8px}}
+
+.profile-auth{display:grid;gap:11px;margin-top:18px;max-width:520px}
+.profile-auth input{width:100%;min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.profile-auth-actions{display:flex;gap:10px;flex-wrap:wrap}
+.profile-auth-actions>*{flex:1}
+.profile-plan button{margin-top:5px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-size:10px;font-weight:800}
