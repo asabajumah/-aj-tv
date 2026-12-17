@@ -418,3 +418,13 @@ body:has(.iptv-player-modal){overflow:hidden}
 @keyframes ajRefreshProgress{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @keyframes ajRefreshFade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.aj-refresh-spinner,.aj-refresh-progress i{animation-duration:2s}}
+
+/* Compact Adsterra overlay inside the live TV player */
+.tv-screen{position:relative}
+.aj-player-ad-layer{position:absolute;z-index:5;left:50%;bottom:54px;transform:translateX(-50%);width:min(340px,calc(100% - 20px));min-height:66px;padding:7px 30px 7px 7px;border:1px solid rgba(255,255,255,.24);border-radius:10px;background:rgba(5,12,22,.88);backdrop-filter:blur(8px);box-shadow:0 8px 28px #0008;display:flex;flex-direction:column;align-items:center;gap:3px}
+.aj-player-ad-layer[hidden]{display:none}
+.aj-player-ad-label{font-size:8px;line-height:10px;letter-spacing:1.3px;color:#b7c9dc;font-weight:800}
+.aj-player-ad-slot{width:320px;max-width:100%;height:50px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.aj-player-ad-slot iframe{max-width:100%;border:0}
+.aj-player-ad-close{position:absolute;right:5px;top:5px;width:22px;height:22px;border:0;border-radius:50%;background:#ffffff20;color:#fff;font-size:17px;line-height:1}
+@media(max-width:480px){.aj-player-ad-layer{bottom:48px;width:min(330px,calc(100% - 12px));}}
