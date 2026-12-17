@@ -14,14 +14,14 @@ export default async function handler(req,res){
   if(!adminCookie(req))return json(res,401,{error:'Admin sign-in required.'});
   const supabase=db();
   if(req.method==='GET'&&action==='overview'){
-   const [users,payments,subs,presence,settings]=await Promise.all([
+   const [users,payments,subs,presence,settings,profileCount]=await Promise.all([
     supabase.auth.admin.listUsers({page:1,perPage:1}),
     supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(100),
     supabase.from('aj_subscriptions').select('id,user_id,plan_code,status,starts_at,ends_at,created_at').order('created_at',{ascending:false}).limit(100),
     supabase.from('aj_user_presence').select('user_id,last_seen'),
     supabase.from('aj_app_settings').select('*')
    ]);
-   if(users.error)throw users.error;if(profileCount.error)throw profileCount.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;
+   if(users.error)throw users.error;if(profileCount.error)throw profileCount.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;if(settings.error)throw settings.error;
    const cutoff=Date.now()-120000;const online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length;
    return json(res,200,{userCount:profileCount.count??users.data.total??0,onlineCount:online,offlineCount:Math.max(0,(profileCount.count??users.data.total??0)-online),payments:payments.data||[],subscriptions:subs.data||[],settings:settings.data||[],plans:await getPlans(supabase)});
   }
