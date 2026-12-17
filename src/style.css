@@ -394,3 +394,7 @@ body:has(.iptv-player-modal){overflow:hidden}
 .profile-auth-actions{display:flex;gap:10px;flex-wrap:wrap}
 .profile-auth-actions>*{flex:1}
 .profile-plan button{margin-top:5px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-size:10px;font-weight:800}
+
+/* Homepage featured channels: clean, borderless presentation. */
+.featured-grid>.tv-card{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;border-bottom:1px solid var(--line)!important;padding-left:4px!important;padding-right:4px!important}
+.featured-grid>.tv-card .tv-logo-img,.featured-grid>.tv-card .tv-logo{border:0!important;box-shadow:none!important}
