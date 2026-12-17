@@ -1,6 +1,23 @@
 import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
 import crypto from 'node:crypto';
+
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
+function readCookie(req,name){const raw=req.headers.cookie||'';const item=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));return item?decodeURIComponent(item.slice(name.length+1)):''}
+function modSession(req){
+ const raw=readCookie(req,'aj_mod');const parts=raw.split('.');if(parts.length!==3)return null;
+ const uid=parts[0],exp=parts[1],sig=parts[2],secret=process.env.ADMIN_SESSION_SECRET||'';
+ if(!uid||!exp||Number(exp)<Date.now()||!secret)return null;
+ const expected=crypto.createHmac('sha256',secret).update(uid+'.'+exp).digest('hex');
+ return safeEqual(sig,expected)?uid:null;
+}
+function setModCookie(res,uid){
+ const exp=String(Date.now()+8*60*60*1000),sig=crypto.createHmac('sha256',process.env.ADMIN_SESSION_SECRET).update(uid+'.'+exp).digest('hex');
+ res.setHeader('Set-Cookie',['aj_mod='+encodeURIComponent(uid+'.'+exp+'.'+sig)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800','aj_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+}
+function clearStaffCookies(res){res.setHeader('Set-Cookie',['aj_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0','aj_mod=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'])}
+async function audit(supabase,actor,action,targetType,targetId,details){
+ try{await supabase.from('aj_admin_audit').insert({actor_id:actor?.id||null,actor_label:actor?.label||'admin',action,target_type:targetType||null,target_id:targetId?String(targetId):null,details:details||{}})}catch{}
+}
 export default async function handler(req,res){
  try{
   const action=String(req.query?.action||'');
@@ -8,81 +25,108 @@ export default async function handler(req,res){
    const input=await body(req);
    if(!process.env.ADMIN_PASSWORD||!process.env.ADMIN_SESSION_SECRET)return json(res,503,{error:'Admin environment variables are not configured.'});
    if(!safeEqual(input.password,process.env.ADMIN_PASSWORD))return json(res,401,{error:'Incorrect admin password.'});
-   setAdminCookie(res);return json(res,200,{ok:true});
+   setAdminCookie(res);return json(res,200,{ok:true,role:'owner'});
   }
-  if(action==='logout'){clearAdminCookie(res);return json(res,200,{ok:true});}
-  if(!adminCookie(req))return json(res,401,{error:'Admin sign-in required.'});
-  const supabase=db();
+  if(action==='login-moderator'&&req.method==='POST'){
+   const input=await body(req),url=process.env.SUPABASE_URL,key=process.env.SUPABASE_ANON_KEY;
+   if(!url||!key||!process.env.ADMIN_SESSION_SECRET)return json(res,503,{error:'Moderator sign-in is not configured.'});
+   const auth=await fetch(url.replace(/\/$/,'')+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({email:String(input.email||''),password:String(input.password||'')})});
+   const authData=await auth.json().catch(()=>({}));
+   if(!auth.ok||!authData.access_token)return json(res,401,{error:'Email or password is incorrect.'});
+   const supabase=db(),{data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',authData.user?.id||'').maybeSingle();
+   if(error)throw error;if(!staff||!staff.is_active)return json(res,403,{error:'This account is not an active AJ TV moderator.'});
+   setModCookie(res,staff.user_id);return json(res,200,{ok:true,role:'moderator'});
+  }
+  if(action==='logout'){clearStaffCookies(res);clearAdminCookie(res);return json(res,200,{ok:true})}
+  const supabase=db(),owner=adminCookie(req);let actor={id:null,label:'owner'},role=owner?'owner':'';
+  if(!owner){
+   const uid=modSession(req);
+   if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
+  }
+  if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
+  const ownerOnly=new Set(['users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit']);
+  if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
+
   if(req.method==='GET'&&action==='overview'){
-   const [users,payments,subs,presence,settings,profileCount]=await Promise.all([
+   const [users,presence,profileCount,movieCount,settings]=await Promise.all([
     supabase.auth.admin.listUsers({page:1,perPage:1}),
-    supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(100),
-    supabase.from('aj_subscriptions').select('id,user_id,plan_code,status,starts_at,ends_at,created_at').order('created_at',{ascending:false}).limit(100),
     supabase.from('aj_user_presence').select('user_id,last_seen'),
-    supabase.from('aj_app_settings').select('*'),
-    supabase.from('aj_profiles').select('user_id',{count:'exact',head:true})
+    supabase.from('aj_profiles').select('user_id',{count:'exact',head:true}),
+    supabase.from('aj_movies').select('id',{count:'exact',head:true}),
+    owner?supabase.from('aj_app_settings').select('*'):Promise.resolve({data:[]})
    ]);
-   if(users.error)throw users.error;if(profileCount.error)throw profileCount.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;if(settings.error)throw settings.error;
-   const cutoff=Date.now()-120000;const online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length;
-   return json(res,200,{userCount:profileCount.count??users.data.total??0,onlineCount:online,offlineCount:Math.max(0,(profileCount.count??users.data.total??0)-online),payments:payments.data||[],subscriptions:subs.data||[],settings:settings.data||[],plans:await getPlans(supabase)});
+   for(const x of [users,presence,profileCount,movieCount,settings])if(x.error)throw x.error;
+   const cutoff=Date.now()-120000,online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length,total=profileCount.count??users.data.total??0;
+   return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:owner?await getPlans(supabase):{}});
+  }
+  if(req.method==='GET'&&action==='movies'){
+   const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
+  }
+  if(req.method==='GET'&&action==='staff'){
+   const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
+   const rows=[];for(const s of data||[]){const {data:u}=await supabase.auth.admin.getUserById(s.user_id);rows.push({...s,email:u?.user?.email||'Unknown account'})}
+   return json(res,200,{staff:rows});
+  }
+  if(req.method==='GET'&&action==='audit'){
+   const {data,error}=await supabase.from('aj_admin_audit').select('*').order('created_at',{ascending:false}).limit(100);if(error)throw error;return json(res,200,{events:data||[]});
   }
   if(req.method==='GET'&&action==='users'){
    const page=Math.max(1,Number(req.query?.page)||1),perPage=Math.min(100,Math.max(1,Number(req.query?.perPage)||100));
-   const {data,error}=await supabase.auth.admin.listUsers({page,perPage});if(error)throw error;
-   const ids=(data.users||[]).map(u=>u.id);
+   const {data,error}=await supabase.auth.admin.listUsers({page,perPage});if(error)throw error;const ids=(data.users||[]).map(u=>u.id);
    const [subs,profiles,presence,profileCount]=await Promise.all([
     ids.length?supabase.from('aj_subscriptions').select('*').in('user_id',ids).order('created_at',{ascending:false}):Promise.resolve({data:[]}),
     ids.length?supabase.from('aj_profiles').select('*').in('user_id',ids):Promise.resolve({data:[]}),
     ids.length?supabase.from('aj_user_presence').select('*').in('user_id',ids):Promise.resolve({data:[]}),
     supabase.from('aj_profiles').select('user_id',{count:'exact',head:true})
    ]);
-   for(const result of [subs,profiles,presence,profileCount])if(result.error)throw result.error;
+   for(const x of [subs,profiles,presence,profileCount])if(x.error)throw x.error;
    const cutoff=Date.now()-120000;
-   const users=(data.users||[]).map(u=>{
-    const latest=(subs.data||[]).find(s=>s.user_id===u.id)||null;
-    const seen=(presence.data||[]).find(p=>p.user_id===u.id)||null;
-    const profile=(profiles.data||[]).find(p=>p.user_id===u.id)||null;
-    return {id:u.id,email:u.email||'',created_at:u.created_at,confirmed_at:u.email_confirmed_at||null,last_sign_in_at:u.last_sign_in_at||null,banned_until:u.banned_until||null,display_name:profile?.display_name||'',phone:profile?.phone||'',subscription:latest,last_seen:seen?.last_seen||null,is_online:!!seen&&new Date(seen.last_seen).getTime()>cutoff};
-   });
-   return json(res,200,{users,total:profileCount.count??data.total??users.length,page,perPage,hasMore:users.length===perPage});
+   const rows=(data.users||[]).map(u=>{const latest=(subs.data||[]).find(s=>s.user_id===u.id)||null,seen=(presence.data||[]).find(p=>p.user_id===u.id)||null,profile=(profiles.data||[]).find(p=>p.user_id===u.id)||null;return {id:u.id,email:u.email||'',created_at:u.created_at,confirmed_at:u.email_confirmed_at||null,last_sign_in_at:u.last_sign_in_at||null,banned_until:u.banned_until||null,display_name:profile?.display_name||'',phone:profile?.phone||'',subscription:latest,last_seen:seen?.last_seen||null,is_online:!!seen&&new Date(seen.last_seen).getTime()>cutoff}});
+   return json(res,200,{users:rows,total:profileCount.count??data.total??rows.length,page,perPage,hasMore:rows.length===perPage});
   }
   if(req.method==='POST'){
    const input=await body(req);
+   if(action==='create-movie'||action==='update-movie'){
+    const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||''),is_premium:!!input.isPremium,is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
+    if(!movie.title||!movie.video_url)return json(res,400,{error:'Movie title and authorized playback URL are required.'});
+    if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
+    let result;
+    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,'movie_created','movie',data.id,{title:data.title})}
+    else{if(!input.id)return json(res,400,{error:'Movie ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,'movie_updated','movie',data.id,{title:data.title})}
+    return json(res,200,{ok:true,movie:result});
+   }
+   if(action==='delete-movie'){if(!input.id)return json(res,400,{error:'Movie ID required.'});const {error}=await supabase.from('aj_movies').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'movie_deleted','movie',input.id,{});return json(res,200,{ok:true})}
+   if(action==='add-moderator'){
+    const email=String(input.email||'').trim().toLowerCase();if(!email)return json(res,400,{error:'Moderator email is required.'});
+    const {data,error}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(error)throw error;
+    const user=(data.users||[]).find(u=>(u.email||'').toLowerCase()===email);if(!user)return json(res,404,{error:'This person must create an AJ TV account first. Then add their registered email here.'});
+    const {data:staff,error:insertError}=await supabase.from('aj_staff').upsert({user_id:user.id,role:'moderator',is_active:true,created_by:'owner'},{onConflict:'user_id'}).select().single();if(insertError)throw insertError;
+    await audit(supabase,actor,'moderator_added','user',user.id,{email});return json(res,200,{ok:true,moderator:{...staff,email}});
+   }
+   if(action==='remove-moderator'){if(!input.userId)return json(res,400,{error:'Moderator user ID required.'});const {error}=await supabase.from('aj_staff').delete().eq('user_id',input.userId);if(error)throw error;await audit(supabase,actor,'moderator_removed','user',input.userId,{});return json(res,200,{ok:true})}
+   if(action==='delete-subscription'){
+    if(!input.subscriptionId)return json(res,400,{error:'Subscription ID required.'});
+    const {data,error}=await supabase.from('aj_subscriptions').delete().eq('id',input.subscriptionId).select('id,user_id,plan_code').maybeSingle();if(error)throw error;if(!data)return json(res,404,{error:'Subscription not found.'});
+    await audit(supabase,actor,'subscription_deleted','subscription',data.id,{userId:data.user_id,planCode:data.plan_code});return json(res,200,{ok:true,subscription:data});
+   }
    if(action==='set-subscription'){
     const currentPlans=await getPlans(supabase),plan=currentPlans[input.planCode];if(!plan||!input.userId)return json(res,400,{error:'Valid user and plan required.'});
     const now=new Date().toISOString(),ends=plan.days?addDays(now,Number(plan.days)):null;
-    const {data,error}=await supabase.from('aj_subscriptions').insert({user_id:input.userId,plan_code:input.planCode,status:input.planCode==='lifetime'?'lifetime':'active',starts_at:now,ends_at:ends}).select().single();
-    if(error)throw error;return json(res,200,{ok:true,subscription:data});
+    const {data,error}=await supabase.from('aj_subscriptions').insert({user_id:input.userId,plan_code:input.planCode,status:input.planCode==='lifetime'?'lifetime':'active',starts_at:now,ends_at:ends}).select().single();if(error)throw error;
+    await audit(supabase,actor,'subscription_granted','subscription',data.id,{userId:input.userId,planCode:input.planCode});return json(res,200,{ok:true,subscription:data});
    }
-   if(action==='ban-user'){
-    if(!input.userId)return json(res,400,{error:'User ID required.'});
-    const {data,error}=await supabase.auth.admin.updateUserById(input.userId,{ban_duration:input.banned?'876000h':'none'});
-    if(error)throw error;return json(res,200,{ok:true,user:{id:data.user.id,banned_until:data.user.banned_until||null}});
-   }
-   if(action==='delete-user'){
-    if(!input.userId)return json(res,400,{error:'User ID required.'});
-    const {error}=await supabase.auth.admin.deleteUser(input.userId);if(error)throw error;
-    return json(res,200,{ok:true});
-   }
+   if(action==='ban-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {data,error}=await supabase.auth.admin.updateUserById(input.userId,{ban_duration:input.banned?'876000h':'none'});if(error)throw error;await audit(supabase,actor,input.banned?'user_banned':'user_unbanned','user',input.userId,{});return json(res,200,{ok:true,user:{id:data.user.id,banned_until:data.user.banned_until||null}})}
+   if(action==='delete-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {error}=await supabase.auth.admin.deleteUser(input.userId);if(error)throw error;await audit(supabase,actor,'user_deleted','user',input.userId,{});return json(res,200,{ok:true})}
    if(action==='verify-payment'){
-    if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});
-    const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});
-    if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
-    const currentPlans=await getPlans(supabase),plan=currentPlans[p.plan_code];if(!plan)return json(res,400,{error:'The payment plan no longer exists.'});
-    const now=new Date().toISOString();
+    if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
+    const currentPlans=await getPlans(supabase),plan=currentPlans[p.plan_code];if(!plan)return json(res,400,{error:'The payment plan no longer exists.'});const now=new Date().toISOString();
     const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now}).eq('id',p.id).select().single();if(updateError)throw updateError;
     const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
-    return json(res,200,{ok:true,payment:updated});
+    await audit(supabase,actor,'payment_verified','payment',p.id,{userId:p.user_id});return json(res,200,{ok:true,payment:updated});
    }
-   if(action==='set-ads'){
-    const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;return json(res,200,{ok:true});
-   }
-   if(action==='update-plan'){
-    const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});
-    const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};
-    const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;return json(res,200,{ok:true,plans:next});
-   }
+   if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
+   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price:Number(input.price)});return json(res,200,{ok:true,plans:next})}
   }
   return json(res,405,{error:'Unsupported admin action'});
- }catch(e){return json(res,500,{error:e.message||'Admin API error'});}
+ }catch(e){return json(res,500,{error:e.message||'Admin API error'})}
 }
