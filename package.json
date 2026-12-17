@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "check": "find api lib src -name '*.js' -print0 | xargs -0 -n1 node --check"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
