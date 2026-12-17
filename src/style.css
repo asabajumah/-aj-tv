@@ -270,3 +270,24 @@ body:has(.iptv-player-modal){overflow:hidden}
 @media(max-width:1000px){.featured-grid,.channel-discovery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){.featured-grid,.channel-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.featured-grid>.tv-card,.channel-discovery-grid>.tv-card{grid-template-columns:42px minmax(0,1fr);gap:7px;padding:10px;min-height:132px}.featured-grid>.tv-card .tv-logo-img,.featured-grid>.tv-card .tv-logo,.channel-discovery-grid>.tv-card .tv-logo-img,.channel-discovery-grid>.tv-card .tv-logo{width:42px;height:42px}.featured-grid>.tv-card>span b,.channel-discovery-grid>.tv-card>span b{font-size:10px}.featured-grid>.tv-card .tv-watch,.channel-discovery-grid>.tv-card .tv-watch{font-size:9px;padding:6px 9px}}
 @media(max-width:360px){.featured-grid,.channel-discovery-grid{grid-template-columns:1fr}}
+
+/* Radio directory and homepage use a consistent card grid. */
+.radio-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.radio-card-grid .station{min-width:0}
+@media(max-width:900px){.radio-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.radio-card-grid{grid-template-columns:1fr}}
+
+/* Category shelves move continuously from right to left. */
+.tv-category-section{margin:28px 0 34px;overflow:hidden}
+.tv-category-section h2{font-size:21px;margin:0 0 13px}
+.category-rail-window{overflow:hidden;position:relative;width:100%;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.category-rail-track{display:flex;align-items:stretch;gap:13px;width:max-content;animation:aj-category-scroll 75s linear infinite}
+.category-rail-window:hover .category-rail-track{animation-play-state:paused}
+.category-rail-track>.tv-card{flex:0 0 245px;width:245px;min-height:145px;display:grid;grid-template-columns:54px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:8px 11px;padding:13px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.category-rail-track>.tv-card .tv-logo-img,.category-rail-track>.tv-card .tv-logo{grid-row:1/3;width:54px;height:54px;object-fit:contain;border-radius:10px;background:#222a35}
+.category-rail-track>.tv-card>span{display:flex;flex-direction:column;gap:5px;min-width:0}
+.category-rail-track>.tv-card>span b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.category-rail-track>.tv-card>span small{font-size:9px}
+.category-rail-track>.tv-card .tv-watch{grid-column:2;justify-self:start;padding:6px 11px}
+@keyframes aj-category-scroll{from{transform:translateX(0)}to{transform:translateX(-35%)}}
+@media(prefers-reduced-motion:reduce){.category-rail-track{animation:none;overflow-x:auto}}
