@@ -89,3 +89,16 @@ $$;
 drop trigger if exists aj_auth_user_created on auth.users;
 create trigger aj_auth_user_created after insert on auth.users
 for each row execute procedure public.aj_handle_new_user();
+
+
+-- Last-seen heartbeat used by the admin dashboard. A user is considered online
+-- when their last heartbeat is within the previous two minutes.
+create table if not exists public.aj_user_presence (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  last_seen timestamptz not null default now()
+);
+create index if not exists aj_user_presence_last_seen_idx on public.aj_user_presence(last_seen desc);
+alter table public.aj_user_presence enable row level security;
+drop policy if exists "users update own presence" on public.aj_user_presence;
+create policy "users update own presence" on public.aj_user_presence
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
