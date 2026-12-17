@@ -19,7 +19,8 @@ export default async function handler(req,res){
     supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(100),
     supabase.from('aj_subscriptions').select('id,user_id,plan_code,status,starts_at,ends_at,created_at').order('created_at',{ascending:false}).limit(100),
     supabase.from('aj_user_presence').select('user_id,last_seen'),
-    supabase.from('aj_app_settings').select('*')
+    supabase.from('aj_app_settings').select('*'),
+    supabase.from('aj_profiles').select('user_id',{count:'exact',head:true})
    ]);
    if(users.error)throw users.error;if(profileCount.error)throw profileCount.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;if(settings.error)throw settings.error;
    const cutoff=Date.now()-120000;const online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length;
@@ -32,7 +33,8 @@ export default async function handler(req,res){
    const [subs,profiles,presence,profileCount]=await Promise.all([
     ids.length?supabase.from('aj_subscriptions').select('*').in('user_id',ids).order('created_at',{ascending:false}):Promise.resolve({data:[]}),
     ids.length?supabase.from('aj_profiles').select('*').in('user_id',ids):Promise.resolve({data:[]}),
-    ids.length?supabase.from('aj_user_presence').select('*').in('user_id',ids):Promise.resolve({data:[]})
+    ids.length?supabase.from('aj_user_presence').select('*').in('user_id',ids):Promise.resolve({data:[]}),
+    supabase.from('aj_profiles').select('user_id',{count:'exact',head:true})
    ]);
    for(const result of [subs,profiles,presence,profileCount])if(result.error)throw result.error;
    const cutoff=Date.now()-120000;
