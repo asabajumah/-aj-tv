@@ -1,41 +1,148 @@
-# AJ Radio & TV
+# AJ TV — Radio & Television
 
-Professionally coded responsive radio directory and TV channel guide. No user registration and no personal profile links.
+AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build and a Capacitor-based Android APK workflow.
 
-## Features
-- Worldwide radio directory via community-maintained Radio Browser API.
-- Country, genre and station-name filters.
-- Station artwork/logos from directory metadata, with fallback artwork.
-- HTML audio playback, mini-player and locally saved favourites.
-- TV directory with category/country/search filters and a built-in playback modal for direct HLS/MP4 streams and official broadcaster embeds.
-- HLS playback through hls.js on supported web browsers and Android WebView; MP4/direct media uses the HTML5 video element.
-- TV channel entries without a verified stream/embed are visibly marked unavailable instead of opening a fake player.
-- Dark/light theme, PWA install support, responsive mobile navigation.
-- About, Contact and Disclaimer pages.
-- Capacitor configuration for Android packaging.
+## Current features
+
+### Radio and television
+- Worldwide radio directory powered by the community-maintained Radio Browser API.
+- Browse radio by country, genre and station name; HTML audio player and device-local favourites.
+- Worldwide TV directory imported from the community-maintained iptv-org country playlist, with search, country/category filters and load-more controls.
+- In-app playback for configured direct HLS/MP4 streams and official broadcaster-approved embeds.
+- HLS playback through hls.js where supported; native HTML5 video for compatible direct media.
+- Stream errors do not remove channels from the directory. A listed channel is not a guarantee that its stream is online, licensed, embeddable or available in every region.
+- Selected sports and movie channel names/categories are marked Premium and gated behind an active AJ TV subscription.
+
+### Accounts and subscriptions
+- Supabase email/password sign-up and sign-in.
+- Forgot-password email flow using Supabase Auth; configure the redirect URL in Supabase Auth settings.
+- In-app profile with subscription status, payment history, profile-picture upload and referral link.
+- One-time 24-hour trial claim per account.
+- Subscription plan catalogue and server-side entitlement checks.
+- Refer five friends: referral rewards are issued when referred users confirm their email; each group of five confirmed referrals earns one extra day.
+- Free users see Adsterra placements; an active ad-free subscription suppresses supported in-app ad placements.
+- The account and billing API uses Supabase server-side service-role access. Never expose the service-role key in frontend code.
+
+### Admin
+- Admin page: `/adminpass`.
+- Admin login uses `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`.
+- Admin API supports user listing and online/offline presence, subscription grants, user ban/unban and deletion, payment review/approval, plan-price changes and the ads-enabled setting.
+- Online status is based on a recent presence heartbeat (within two minutes).
+
+### App experience
+- Responsive mobile-first interface, dark/light theme, Home/Radio/TV/Saved/Profile navigation, About, Contact Us and Disclaimer pages.
+- Contact email displayed in the app: `info@asabajumah.top`.
+- PWA manifest, service-worker app/data caching and offline access to previously cached directories/favourites. Live streams, sign-in, payments and advertising still require internet.
+- Capacitor Android configuration uses app ID `top.asabajumah.ajradiotv` and app name `AJ TV`.
+
+## Subscription plans
+
+Default plan values seeded by the billing SQL migration (UGX):
+
+| Plan | Duration | Price |
+|---|---:|---:|
+| 2 Days | 2 days | 300 |
+| 1 Week | 7 days | 500 |
+| 2 Weeks | 14 days | 900 |
+| 1 Month | 30 days | 1,500 |
+| 6 Months | 182 days | 8,000 |
+| 1 Year | 365 days | 90,000 |
+| Lifetime | Lifetime | 150,000 |
+
+Plan prices can be changed through the admin API.
+
+## Payment status and limitations
+
+- The current billing code contains a JPesa mobile-money request scaffold controlled by the `JPESA_API_KEY` environment variable.
+- JPesa callbacks are recorded as `review_required`; a callback alone does **not** activate a subscription. An admin must verify the payment in the admin panel before an entitlement is created.
+- Visa/Mastercard and Flutterwave checkout are **not yet integrated** in the current code. Add a payment provider only after configuring merchant credentials and implementing server-side payment verification/webhooks. Do not grant subscriptions based only on a browser redirect or unverified callback.
+- Do not store card numbers or CVV in AJ TV.
+
+## Supabase setup
+
+Create a Supabase project and configure the following environment variables in Vercel (Production, Preview and Development as appropriate):
+
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Public/publishable Supabase key used by the client config endpoint |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key used by Vercel API routes; never expose it to the browser |
+| `APP_BASE_URL` | Canonical deployed app URL, e.g. `https://radio.asabajumah.top` |
+| `ADMIN_PASSWORD` | Admin login password |
+| `ADMIN_SESSION_SECRET` | Long, random secret used to sign admin sessions |
+| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |
+
+Run the SQL files in the Supabase SQL Editor in this order:
+
+1. `supabase/aj-tv-billing-schema.sql` — profiles, trials, subscriptions, payments, app settings and presence.
+2. `supabase/aj-tv-premium-referrals-profile.sql` — avatar storage, referral tables and referral reward trigger.
+
+The second migration expects the first migration to have been applied. Review SQL before running it on a production database. Configure Supabase Auth email templates and allowed redirect URLs for your deployed domain, including `/reset-password.html`.
 
 ## Vercel deployment
-Import the GitHub repository into Vercel. Set Framework Preset to **Vite**, Root Directory to `.`, Build Command to `npm run build`, Output Directory to `dist`.
+
+1. Import `asabajumah/-aj-tv` into Vercel.
+2. Set Framework Preset to **Vite**.
+3. Set Root Directory to `.`.
+4. Build Command: `npm run build`.
+5. Output Directory: `dist`.
+6. Add the environment variables listed above.
+7. Deploy the `main` branch.
+
+The project includes Vercel serverless API routes under `api/`. Ensure the Vercel project root is the repository root so those routes are deployed alongside the Vite app.
 
 ## Local development
+
+Requires Node.js 22 (the Android workflow uses Node 22).
+
 ```bash
 npm install
+npm run check
 npm run dev
 ```
 
-## Android APK
-Install Android Studio, Android SDK and Java 17. Then:
+Create a production web build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Android APK build
+
+A GitHub Actions workflow at `.github/workflows/main.yml` runs on pushes to `main` and can also be started manually from the Actions tab. It runs JavaScript syntax checks, builds the Vite app, syncs Capacitor Android and builds a debug APK.
+
+To build locally with Android Studio and Java 21:
+
 ```bash
 npm install
 npm run build
-npx cap add android
+npx cap add android   # only the first time
 npx cap sync android
 npx cap open android
 ```
-In Android Studio select Build > Build Bundle(s) / APK(s) > Build APK(s). After web changes run `npm run build && npx cap sync android`. The same player UI is used in the Capacitor Android WebView; playback depends on Android WebView codec support, broadcaster CORS/embed policy, stream availability and regional restrictions.
 
-## TV stream rights
-`public/tv-channels.json` configures the built-in TV player. For each channel, set either `streamUrl` to an authorized HLS (.m3u8) or MP4 stream, or `embedUrl` to an official broadcaster-approved embeddable player URL. Direct streams play in the in-app video element; HLS uses hls.js where supported; official embeds render in an in-app iframe. Keep `website` as the broadcaster information page. A normal website URL is not a player URL. Do not scrape, bypass DRM, or redistribute premium channels. Some broadcasters prohibit iframe embedding or restrict playback by geography; those channels must be opened via their official website or remain unavailable in-app.
+In Android Studio, use **Build → Build Bundle(s) / APK(s) → Build APK(s)**. After web changes, run `npm run build && npx cap sync android` before rebuilding. The GitHub Actions workflow uploads an artifact named **AJ TV**; artifacts are retained for seven days.
 
-## Before publishing
-Replace the placeholder contact email guidance in About/Contact with a real support address you control. Verify broadcaster URLs and rights. Radio Browser listings are community maintained; stations may be offline, geo-blocked or restricted.
+## TV channel data and broadcast rights
+
+The initial curated channel data is in `public/tv-channels.json`; the app also loads the community-maintained iptv-org playlist at runtime. For an in-app player entry, use:
+- `streamUrl`: an authorized direct HLS (.m3u8) or MP4 media URL; or
+- `embedUrl`: an official broadcaster-approved embeddable player URL.
+
+Keep `website` as the broadcaster's information page. A normal website URL is not automatically a valid video player URL. Do not scrape pay-TV services, bypass DRM, or redistribute broadcasts without permission. Some broadcasters block iframe embedding, CORS access or playback in particular regions. Premium channel labels in AJ TV do not provide access to a broadcaster's own paid service.
+
+## Advertising
+
+Ad placements are configured in `src/monetization.js`. The current implementation includes compact 320×50 and 300×250 placements and a compact 320×50 player overlay. Ad display depends on the ad network, browser restrictions and inventory. Active AJ TV ad-free entitlements suppress the supported placements. Review the ad network's policies and obtain any required consent before publishing.
+
+## Important production checks
+
+- Run both SQL migrations in order and confirm all required tables/bucket/policies exist.
+- Set all Vercel environment variables; keep service-role and admin secrets private.
+- Configure Supabase Auth email confirmation and password-reset redirect URLs.
+- Test registration, sign-in, password reset, profile image upload and referrals with test accounts.
+- Test premium gating and subscription expiry using verified test subscriptions.
+- Verify payment provider status server-to-server before enabling paid entitlements. Card checkout is not yet available.
+- Confirm all TV/radio streams are authorized, operational and appropriate for the regions where the app is offered.
+- Test web and Android playback on real devices; codecs, WebView support, broadcaster policies and network conditions vary.
