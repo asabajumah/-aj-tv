@@ -219,7 +219,7 @@ export function bindIptv(notice, rerender) {
       const response = await fetch(endpoint);
       if (!response.ok) throw new Error('Provider request failed');
       const auth = await response.json();
-      if (!auth?.user_info || auth.user_info.auth !== 1) throw new Error('Login was rejected by the provider.');
+      if (!auth?.user_info || Number(auth.user_info.auth) !== 1) throw new Error('Login was rejected by the provider.');
       const categoriesUrl = new URL('/player_api.php', host);
       categoriesUrl.search = new URLSearchParams({ username, password, action: 'get_live_categories' }).toString();
       const streamsUrl = new URL('/player_api.php', host);
@@ -299,3 +299,5 @@ export function bindIptv(notice, rerender) {
   document.querySelector('#iptvClose')?.addEventListener('click', () => { stopPlayer(); rerender(); });
   document.querySelector('#iptvBackdrop')?.addEventListener('click', () => { stopPlayer(); rerender(); });
 }
+
+export function closeIptv() { stopPlayer(); }
