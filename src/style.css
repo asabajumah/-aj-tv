@@ -338,3 +338,19 @@ body:has(.iptv-player-modal){overflow:hidden}
 .nav-account svg,.mobile-account svg{width:18px;height:18px}
 .mobile-account{flex-direction:column;justify-content:center;gap:4px;min-width:55px;font-size:9px}
 @media(max-width:650px){.top{gap:8px}.brand span{display:none}.header-search{padding:9px 10px;gap:7px}.header-search input{font-size:11px}.top-actions{gap:5px}.account-link{display:none}.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+
+/* Compact AJ TV header search and profile navigation */
+.brand-wordmark{display:flex;align-items:center;min-width:0}
+.brand-wordmark>span{display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.brand-wordmark>span small{font-size:8px;letter-spacing:.16em;color:var(--muted)}
+.header-search-icon{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);cursor:pointer}
+.header-search-icon svg{width:19px;height:19px}
+.header-search-icon:hover{border-color:var(--blue);color:var(--blue)}
+.search-drawer{position:relative;z-index:20;display:flex;justify-content:flex-end;padding:0 18px 12px;background:rgba(7,9,13,.94);backdrop-filter:blur(18px)}
+.search-drawer .header-search{width:min(510px,100%);max-width:510px;flex:none}
+.mobile-nav .active{color:var(--blue)}
+.mobile-nav .active svg{stroke:var(--blue)}
+.mobile-account{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-width:55px;padding:0 5px;color:var(--muted);text-decoration:none;font-size:9px}
+.mobile-account svg{width:19px;height:19px}
+@media(max-width:650px){.brand-wordmark>span{font-size:13px}.brand-wordmark>span small{font-size:7px}.search-drawer{padding:0 10px 9px}.header-search-icon{width:37px;height:37px}}
