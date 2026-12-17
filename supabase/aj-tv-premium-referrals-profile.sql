@@ -38,7 +38,8 @@ begin
    while confirmed_total-already_rewarded>=5 loop
     already_rewarded:=already_rewarded+5;
     insert into public.aj_referral_rewards(referrer_id,confirmed_count) values(referrer,already_rewarded);
-    insert into public.aj_subscriptions(user_id,plan_code,status,starts_at,ends_at) values(referrer,'referral_day','active',now(),now()+interval '1 day');
+    update public.aj_subscriptions set ends_at=ends_at+interval '1 day',updated_at=now() where id=(select id from public.aj_subscriptions where user_id=referrer and status in ('active','trialing') and ends_at>now() order by created_at desc limit 1);
+    if not found then insert into public.aj_subscriptions(user_id,plan_code,status,starts_at,ends_at) values(referrer,'referral_day','active',now(),now()+interval '1 day'); end if;
    end loop;
   end if;
  end if; return new;
