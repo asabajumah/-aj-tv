@@ -1,0 +1,54 @@
+import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement} from './_aj.js';
+import crypto from 'node:crypto';
+
+export default async function handler(req,res){
+  try{
+    const supabase=db();
+    const action=String(req.query?.action||'');
+    if(req.method==='GET'&&action==='plans')return json(res,200,{plans});
+    if(req.method==='POST'&&action==='jpesa-callback'){
+      const payload=await body(req);
+      const tx=String(payload.tx||payload.transaction||payload.reference||'');
+      if(!tx)return json(res,400,{ok:false,error:'Missing transaction reference'});
+      // A callback is only evidence to review. It does NOT activate a subscription.
+      const {error}=await supabase.from('aj_payments').update({status:'review_required',callback_payload:payload}).eq('tx_ref',tx);
+      if(error)return json(res,500,{ok:false,error:'Could not record callback'});
+      return json(res,200,{ok:true,received:true});
+    }
+    const user=await userFromRequest(req,supabase);
+    if(!user)return json(res,401,{error:'Sign in required'});
+    if(req.method==='GET'&&action==='me'){
+      const sub=await latestSubscription(supabase,user.id);
+      const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
+      return json(res,200,{user:{id:user.id,email:user.email},subscription:sub,adFree:activeEntitlement(sub),payments:payments||[]});
+    }
+    if(req.method==='POST'&&action==='trial'){
+      const input=await body(req);const planCode=String(input.planCode||'one_month');
+      if(!plans[planCode])return json(res,400,{error:'Choose a valid plan.'});
+      const {error:claimError}=await supabase.from('aj_trial_claims').insert({user_id:user.id});
+      if(claimError)return json(res,409,{error:'This account has already used its free trial.'});
+      const now=new Date().toISOString();
+      const {data,error}=await supabase.from('aj_subscriptions').insert({user_id:user.id,plan_code:planCode,status:'trialing',starts_at:now,ends_at:addDays(now,1)}).select().single();
+      if(error)return json(res,500,{error:'Could not start trial. Please contact support.'});
+      return json(res,200,{ok:true,subscription:data,message:'Your one-day free trial has started.'});
+    }
+    if(req.method==='POST'&&action==='pay'){
+      const input=await body(req);const planCode=String(input.planCode||'');const plan=plans[planCode];
+      if(!plan)return json(res,400,{error:'Choose a valid plan.'});
+      const phone=String(input.phone||'').replace(/[^0-9+]/g,'');
+      if(!phone)return json(res,400,{error:'Enter your mobile-money phone number.'});
+      const apiKey=process.env.JPESA_API_KEY;
+      if(!apiKey)return json(res,503,{error:'JPesa is not connected yet. Payment setup will be enabled after merchant credentials are added.'});
+      const tx='AJTV-'+crypto.randomUUID();
+      const callback=new URL('/api/billing?action=jpesa-callback',process.env.APP_BASE_URL||'https://www.asabajumah.top').href;
+      const xml='<?xml version="1.0" encoding="ISO-8859-1"?><g7bill><_key_>'+apiKey+'</_key_><cmd>account</cmd><action>credit</action><pt>mm</pt><mobile>'+phone+'</mobile><amount>'+plan.price+'</amount><callback>'+callback+'</callback><tx>'+tx+'</tx><description>AJ TV '+plan.label+'</description></g7bill>';
+      const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:plan.price,phone,status:'pending'});
+      if(insertError)return json(res,500,{error:'Could not create payment record.'});
+      const response=await fetch('https://jpesa.com/api/',{method:'POST',headers:{'Content-Type':'text/xml'},body:xml});
+      const raw=await response.text();
+      await supabase.from('aj_payments').update({request_response:raw.slice(0,4000)}).eq('tx_ref',tx);
+      return json(res,200,{ok:true,tx_ref:tx,status:'pending',provider_response:raw,message:'Payment request submitted. Access is enabled only after JPesa payment verification.'});
+    }
+    return json(res,405,{error:'Unsupported action'});
+  }catch(e){return json(res,500,{error:e.message||'Server error'});}
+}
