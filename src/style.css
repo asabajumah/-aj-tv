@@ -398,3 +398,8 @@ body:has(.iptv-player-modal){overflow:hidden}
 /* Homepage featured channels: clean, borderless presentation. */
 .featured-grid>.tv-card{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;border-bottom:1px solid var(--line)!important;padding-left:4px!important;padding-right:4px!important}
 .featured-grid>.tv-card .tv-logo-img,.featured-grid>.tv-card .tv-logo{border:0!important;box-shadow:none!important}
+
+/* AJ TV offline/online connection status */
+.connection-status{max-width:1400px;margin:8px auto 0;padding:7px clamp(16px,4vw,55px);font-size:10px;font-weight:800;letter-spacing:.08em;color:#24c89d}
+.connection-status.offline{color:#f0b45c}
+@media(max-width:600px){.connection-status{padding-left:15px;padding-right:15px;font-size:9px}}
