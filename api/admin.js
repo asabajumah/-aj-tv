@@ -29,12 +29,12 @@ export default async function handler(req,res){
    const page=Math.max(1,Number(req.query?.page)||1),perPage=Math.min(100,Math.max(1,Number(req.query?.perPage)||100));
    const {data,error}=await supabase.auth.admin.listUsers({page,perPage});if(error)throw error;
    const ids=(data.users||[]).map(u=>u.id);
-   const [subs,profiles,presence]=await Promise.all([
+   const [subs,profiles,presence,profileCount]=await Promise.all([
     ids.length?supabase.from('aj_subscriptions').select('*').in('user_id',ids).order('created_at',{ascending:false}):Promise.resolve({data:[]}),
     ids.length?supabase.from('aj_profiles').select('*').in('user_id',ids):Promise.resolve({data:[]}),
     ids.length?supabase.from('aj_user_presence').select('*').in('user_id',ids):Promise.resolve({data:[]})
    ]);
-   for(const result of [subs,profiles,presence])if(result.error)throw result.error;
+   for(const result of [subs,profiles,presence,profileCount])if(result.error)throw result.error;
    const cutoff=Date.now()-120000;
    const users=(data.users||[]).map(u=>{
     const latest=(subs.data||[]).find(s=>s.user_id===u.id)||null;
@@ -42,7 +42,7 @@ export default async function handler(req,res){
     const profile=(profiles.data||[]).find(p=>p.user_id===u.id)||null;
     return {id:u.id,email:u.email||'',created_at:u.created_at,confirmed_at:u.email_confirmed_at||null,last_sign_in_at:u.last_sign_in_at||null,banned_until:u.banned_until||null,display_name:profile?.display_name||'',phone:profile?.phone||'',subscription:latest,last_seen:seen?.last_seen||null,is_online:!!seen&&new Date(seen.last_seen).getTime()>cutoff};
    });
-   return json(res,200,{users,total:data.total||0,page,perPage,hasMore:users.length===perPage});
+   return json(res,200,{users,total:profileCount.count??data.total??users.length,page,perPage,hasMore:users.length===perPage});
   }
   if(req.method==='POST'){
    const input=await body(req);
