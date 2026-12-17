@@ -82,17 +82,5 @@
     "logoText": "UWT",
     "playbackNote": "Add only a broadcaster-approved embed URL or licensed direct stream URL.",
     "logoUrl": ""
-  },
-  {
-    "id": "nbs-sport",
-    "name": "NBS Sport",
-    "country": "Uganda",
-    "category": "Sports",
-    "website": "https://nbs.ug/",
-    "streamUrl": "",
-    "embedUrl": "",
-    "logoText": "NBS",
-    "playbackNote": "Official broadcaster website. Add an NBS-approved live stream or embed when one is made available.",
-    "logoUrl": ""
   }
 ]
