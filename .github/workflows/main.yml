@@ -58,7 +58,7 @@ jobs:
           for key in ("app_name", "title_activity_main", "package_name", "custom_url_scheme"):
               if key in ("app_name", "title_activity_main"):
                   pattern = rf'(<string name="{key}"[^>]*>).*?(</string>)'
-                  s = re.sub(pattern, rf'\\g<1>AJ TV\\g<2>', s, count=1)
+                  s = re.sub(pattern, lambda m: m.group(1) + 'AJ TV' + m.group(2), s, count=1)
           p.write_text(s)
           PY
 
