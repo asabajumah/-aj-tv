@@ -18,13 +18,16 @@ export default async function handler(req,res){
     const user=await userFromRequest(req,supabase);
     if(!user)return json(res,401,{error:'Sign in required'});
     if(req.method==='GET'&&action==='me'){
-      const sub=await latestSubscription(supabase,user.id);\n      const currentPlans=await getPlans(supabase);\n      const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
+      const sub=await latestSubscription(supabase,user.id);
+      const currentPlans=await getPlans(supabase);
+      const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
       const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
       return json(res,200,{user:{id:user.id,email:user.email},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='trial'){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
-      const currentPlans=await getPlans(supabase);\n      if(!currentPlans[planCode])return json(res,400,{error:'Choose a valid plan.'});
+      const currentPlans=await getPlans(supabase);
+      if(!currentPlans[planCode])return json(res,400,{error:'Choose a valid plan.'});
       const {error:claimError}=await supabase.from('aj_trial_claims').insert({user_id:user.id});
       if(claimError)return json(res,409,{error:'This account has already used its free trial.'});
       const now=new Date().toISOString();
