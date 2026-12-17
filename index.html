@@ -1,1 +1,153 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08111f"><meta name="description" content="AJ Radio & TV — worldwide radio and official television directory"><title>AJ Uganda Radio & TV - Listen Live Online to FM Stations from Every Region</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icons/icon.svg"></head><body><div id="app"><div class="boot">AJ RADIO & TV<br>Loading…</div></div><script type="module" src="/src/main.js"></script></body></html>
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08111f">
+  <meta name="description" content="AJ Radio & TV — worldwide radio and official television directory">
+
+  <title>AJ Uganda Radio & TV - Listen Live Online to FM Stations from Every Region</title>
+
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/aj-tv-radio.png">
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      min-height: 100%;
+      background: #06111f;
+      font-family: Arial, sans-serif;
+    }
+
+    .boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background:
+        radial-gradient(circle at center, #102d49 0%, #081a2c 42%, #020814 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      gap: 16px;
+    }
+
+    .logo-wrapper {
+      width: 174px;
+      height: 174px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .loading-circle {
+      position: absolute;
+      inset: 0;
+      border: 4px solid rgba(32, 184, 232, 0.15);
+      border-top-color: #20b8e8;
+      border-right-color: #20c6aa;
+      border-radius: 50%;
+      animation: aj-spin 1.1s linear infinite;
+    }
+
+    .loading-logo {
+      width: 125px;
+      height: 125px;
+      border-radius: 50%;
+      object-fit: contain;
+      background: #10243a;
+      padding: 8px;
+      box-shadow: 0 0 35px rgba(32, 184, 232, 0.2);
+    }
+
+    .loading-title {
+      color: #25c6b0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-align: center;
+    }
+
+    .loading-tagline {
+      color: #9eb4ca;
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-align: center;
+    }
+
+    .loading-text {
+      color: #ffffff;
+      font-size: 14px;
+      margin-top: 12px;
+      letter-spacing: 1px;
+      animation: aj-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes aj-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes aj-pulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+
+    @media (max-width: 480px) {
+      .logo-wrapper {
+        width: 150px;
+        height: 150px;
+      }
+
+      .loading-logo {
+        width: 108px;
+        height: 108px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="app">
+    <div class="boot-splash">
+
+      <div class="logo-wrapper">
+        <div class="loading-circle"></div>
+
+        <img
+          class="loading-logo"
+          src="/icons/aj-tv-radio.png"
+          alt="AJ TV and Radio"
+        >
+      </div>
+
+      <div class="loading-title">AJ TV & RADIO</div>
+
+      <div class="loading-tagline">
+        STREAM THE WORLD
+      </div>
+
+      <div class="loading-text">
+        Loading...
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+
+</body>
+</html>
