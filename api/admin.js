@@ -40,6 +40,7 @@ export default async function handler(req,res){
    if(action==='verify-payment'){
     if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});
     const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});
+    if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
     // Admin must confirm the payment against JPesa merchant transaction history before approving.
     const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:new Date().toISOString()}).eq('id',p.id).select().single();if(updateError)throw updateError;
     const plan=plans[p.plan_code];const now=new Date().toISOString();const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan?.days?addDays(now,plan.days):null});if(subError)throw subError;
