@@ -21,9 +21,9 @@ export default async function handler(req,res){
     supabase.from('aj_user_presence').select('user_id,last_seen'),
     supabase.from('aj_app_settings').select('*')
    ]);
-   if(users.error)throw users.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;
+   if(users.error)throw users.error;if(profileCount.error)throw profileCount.error;if(payments.error)throw payments.error;if(subs.error)throw subs.error;if(presence.error)throw presence.error;
    const cutoff=Date.now()-120000;const online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length;
-   return json(res,200,{userCount:users.data.total||0,onlineCount:online,offlineCount:Math.max(0,(users.data.total||0)-online),payments:payments.data||[],subscriptions:subs.data||[],settings:settings.data||[],plans:await getPlans(supabase)});
+   return json(res,200,{userCount:profileCount.count??users.data.total??0,onlineCount:online,offlineCount:Math.max(0,(profileCount.count??users.data.total??0)-online),payments:payments.data||[],subscriptions:subs.data||[],settings:settings.data||[],plans:await getPlans(supabase)});
   }
   if(req.method==='GET'&&action==='users'){
    const page=Math.max(1,Number(req.query?.page)||1),perPage=Math.min(100,Math.max(1,Number(req.query?.perPage)||100));
