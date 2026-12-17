@@ -291,3 +291,11 @@ body:has(.iptv-player-modal){overflow:hidden}
 .category-rail-track>.tv-card .tv-watch{grid-column:2;justify-self:start;padding:6px 11px}
 @keyframes aj-category-scroll{from{transform:translateX(0)}to{transform:translateX(-35%)}}
 @media(prefers-reduced-motion:reduce){.category-rail-track{animation:none;overflow-x:auto}}
+
+/* Full TV directory: one responsive card grid containing every matching channel. */
+.channel-discovery-grid{grid-template-columns:repeat(auto-fill,minmax(225px,1fr));align-items:stretch;gap:12px}
+.channel-discovery-grid .tv-card{min-width:0;min-height:112px;padding:13px;gap:10px}
+.channel-discovery-grid .tv-logo-img{width:48px;height:48px;object-fit:contain;flex:none;border-radius:10px;background:var(--panel2)}
+.channel-discovery-grid .tv-card>span{min-width:0;flex:1}
+.channel-discovery-grid .tv-card .tv-watch{flex:none}
+.tv-directory-count{font-size:12px;color:var(--muted);margin:0 0 12px}
