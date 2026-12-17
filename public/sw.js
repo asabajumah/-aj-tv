@@ -1,5 +1,5 @@
-const SHELL_CACHE='aj-tv-shell-v2';
-const DATA_CACHE='aj-tv-data-v2';
+const SHELL_CACHE='aj-tv-shell-v3';
+const DATA_CACHE='aj-tv-data-v3';
 const SHELL_URLS=['/','/manifest.webmanifest'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(SHELL_CACHE).then(cache=>cache.addAll(SHELL_URLS)).then(()=>self.skipWaiting()));
