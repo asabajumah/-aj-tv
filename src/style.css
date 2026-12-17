@@ -156,3 +156,22 @@
 .iptv-player-note{padding:0 15px 12px}
 body:has(.iptv-player-modal){overflow:hidden}
 @media(max-width:700px){.iptv-channel-list{grid-template-columns:1fr}.iptv-toolbar{grid-template-columns:1fr 1fr}.iptv-toolbar input{grid-column:1/-1}.iptv-import-grid{grid-template-columns:1fr}.iptv-import-grid>.cta{width:100%;margin:0}.iptv-xtream-grid{grid-template-columns:1fr}.iptv-xtream-grid .cta{margin:0}.iptv-file-label{grid-column:auto}}
+
+/* Worldwide channel ticker */
+.channel-ticker{display:flex;align-items:center;gap:14px;min-height:76px;padding:9px 18px;background:linear-gradient(110deg,#07172b,#0c2340 48%,#07172b);border-bottom:1px solid rgba(89,174,255,.2);overflow:hidden}
+.ticker-label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px;color:#eaf5ff;letter-spacing:1.2px;font-size:10px}
+.ticker-label small{font-size:8px;color:#82a9cc;letter-spacing:1.5px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#20d99a;box-shadow:0 0 12px #20d99a;animation:tickerPulse 1.6s infinite}
+.ticker-window{min-width:0;flex:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.ticker-track{display:flex;align-items:center;gap:10px;width:max-content;animation:channelScroll 110s linear infinite}
+.channel-ticker:hover .ticker-track{animation-play-state:paused}
+.ticker-channel{display:flex;align-items:center;gap:9px;min-width:165px;max-width:210px;padding:7px 12px;border:1px solid rgba(125,181,235,.16);border-radius:12px;background:rgba(255,255,255,.055);color:#f3f8ff;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
+.ticker-channel:hover{background:rgba(36,153,235,.2);border-color:rgba(80,184,255,.55)}
+.ticker-channel img,.ticker-channel i{width:35px;height:35px;flex:none;object-fit:contain;border-radius:9px;background:#fff;padding:3px}
+.ticker-channel i{display:grid;place-items:center;background:linear-gradient(135deg,#1276bc,#21c4b8);color:white;font-style:normal;font-size:10px;font-weight:900}
+.ticker-channel span{display:block;max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:800}
+.ticker-channel small{display:block;max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#91aac4;font-size:9px}
+@keyframes channelScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes tickerPulse{50%{opacity:.45;box-shadow:0 0 3px #20d99a}}
+@media(prefers-reduced-motion:reduce){.ticker-track,.live-dot{animation:none}}
+@media(max-width:600px){.channel-ticker{min-height:66px;padding:8px 10px;gap:7px}.ticker-label{min-width:53px;font-size:9px}.ticker-label small{font-size:7px}.ticker-channel{min-width:145px;padding:6px 8px}.ticker-channel img,.ticker-channel i{width:30px;height:30px}}
