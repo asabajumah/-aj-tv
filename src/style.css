@@ -324,3 +324,17 @@ body:has(.iptv-player-modal){overflow:hidden}
 .load-more-tv:hover,.ad-prompt-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
 @keyframes ajPromptFade{from{opacity:0}to{opacity:1}}
 @media(max-width:600px){.aj-ad-wrap{gap:7px;padding:9px 4px;margin-bottom:10px}.ad-prompt{padding:27px 20px 21px;border-radius:20px}.ad-prompt h2{font-size:25px}.aj-ad-slot{width:100%}}
+
+
+/* Header search and simplified bottom navigation */
+.top{gap:14px}
+.header-search{display:flex;align-items:center;gap:10px;flex:1;max-width:510px;min-width:120px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted)}
+.header-search svg{width:18px;height:18px;flex:none}
+.header-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}
+.header-search input::placeholder{color:var(--muted)}
+.top-actions{display:flex;align-items:center;gap:9px}
+.nav-account,.mobile-account{display:flex;align-items:center;gap:10px;color:var(--muted);text-decoration:none}
+.nav-account{padding:12px 15px;font-size:12px}
+.nav-account svg,.mobile-account svg{width:18px;height:18px}
+.mobile-account{flex-direction:column;justify-content:center;gap:4px;min-width:55px;font-size:9px}
+@media(max-width:650px){.top{gap:8px}.brand span{display:none}.header-search{padding:9px 10px;gap:7px}.header-search input{font-size:11px}.top-actions{gap:5px}.account-link{display:none}.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
