@@ -22,7 +22,7 @@ export default async function handler(req,res){
       const currentPlans=await getPlans(supabase);
       const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
       const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
-      return json(res,200,{user:{id:user.id,email:user.email},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,created_at:user.created_at},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='trial'){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
