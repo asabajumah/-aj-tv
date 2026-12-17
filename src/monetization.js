@@ -5,7 +5,7 @@ const ADS=[
  {id:'aj-ad-bottom',key:'ebe8e62b654d633deb5fa135b86c087a',height:90,width:728}
 ];
 export function monetizationHtml(){
- return '<section id="aj-ad-wrap" class="aj-ad-wrap" aria-label="Advertisements"><div class="aj-ad-caption">ADVERTISEMENT</div><div id="aj-ad-top" class="aj-ad-slot"></div><div id="aj-ad-mobile" class="aj-ad-slot"></div><div id="aj-ad-rectangle" class="aj-ad-slot"></div><div id="aj-ad-bottom" class="aj-ad-slot"></div></section>';
+ return '<style>.aj-ad-wrap{display:flex;flex-direction:column;align-items:center;gap:0}.aj-ad-slot{width:100%;height:0;min-height:0;margin:0 auto;overflow:hidden;display:flex;justify-content:center;align-items:center;transition:height .18s ease,min-height .18s ease}.aj-ad-slot.ad-loaded{height:auto;min-height:var(--ad-height,0px);margin:6px auto}.aj-ad-slot iframe{max-width:100%;border:0}</style><section id="aj-ad-wrap" class="aj-ad-wrap" aria-label="Advertisements"><div class="aj-ad-caption" hidden>ADVERTISEMENT</div><div id="aj-ad-top" class="aj-ad-slot" style="--ad-height:90px"></div><div id="aj-ad-mobile" class="aj-ad-slot" style="--ad-height:50px"></div><div id="aj-ad-rectangle" class="aj-ad-slot" style="--ad-height:250px"></div><div id="aj-ad-bottom" class="aj-ad-slot" style="--ad-height:90px"></div></section>';
 }
 async function loadAdsOnce(wrap){
  if(!wrap||wrap.dataset.loaded==='1')return;
@@ -14,7 +14,7 @@ async function loadAdsOnce(wrap){
   const slot=document.getElementById(ad.id);if(!slot)continue;
   const frame=document.createElement('div');
   frame.style.cssText='width:'+ad.width+'px;max-width:100%;min-height:'+ad.height+'px;margin:auto;overflow:hidden';
-  slot.appendChild(frame);
+  slot.appendChild(frame);\n  const observer=new MutationObserver(()=>{\n   if(frame.querySelector('iframe,ins,[data-google-query-id]')){slot.classList.add('ad-loaded');const caption=wrap.querySelector('.aj-ad-caption');if(caption)caption.hidden=false;observer.disconnect();}\n  });\n  observer.observe(frame,{childList:true,subtree:true});
   window.atOptions={key:ad.key,format:'iframe',height:ad.height,width:ad.width,params:{}};
   const script=document.createElement('script');
   script.async=false;script.dataset.cfasync='false';script.src='https://czernik.org/22/'+ad.key;
