@@ -1,4 +1,4 @@
-import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays} from '../lib/aj.js';
+import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
 import crypto from 'node:crypto';
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 export default async function handler(req,res){
