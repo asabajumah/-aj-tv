@@ -1,11 +1,9 @@
 const ADS=[
- {id:'aj-ad-top',key:'ebe8e62b654d633deb5fa135b86c087a',height:90,width:728},
  {id:'aj-ad-mobile',key:'ce735640194a5f6300da321d42df6315',height:50,width:320},
- {id:'aj-ad-rectangle',key:'ff434a0eb8c0e4ced489f69963289286',height:250,width:300},
- {id:'aj-ad-bottom',key:'ebe8e62b654d633deb5fa135b86c087a',height:90,width:728}
+ {id:'aj-ad-rectangle',key:'ff434a0eb8c0e4ced489f69963289286',height:250,width:300}
 ];
 export function monetizationHtml(){
- return '<style>.aj-ad-wrap{display:flex;flex-direction:column;align-items:center;gap:0}.aj-ad-slot{width:100%;height:0;min-height:0;margin:0 auto;overflow:hidden;display:flex;justify-content:center;align-items:center;transition:height .18s ease,min-height .18s ease}.aj-ad-slot.ad-loaded{height:auto;min-height:var(--ad-height,0px);margin:6px auto}.aj-ad-slot iframe{max-width:100%;border:0}</style><section id="aj-ad-wrap" class="aj-ad-wrap" aria-label="Advertisements"><div class="aj-ad-caption" hidden>ADVERTISEMENT</div><div id="aj-ad-top" class="aj-ad-slot" style="--ad-height:90px"></div><div id="aj-ad-mobile" class="aj-ad-slot" style="--ad-height:50px"></div><div id="aj-ad-rectangle" class="aj-ad-slot" style="--ad-height:250px"></div><div id="aj-ad-bottom" class="aj-ad-slot" style="--ad-height:90px"></div></section>';
+ return '<style>.aj-ad-wrap{display:flex;flex-direction:column;align-items:center;gap:0}.aj-ad-slot{width:100%;height:0;min-height:0;margin:0 auto;overflow:hidden;display:flex;justify-content:center;align-items:center;transition:height .18s ease,min-height .18s ease}.aj-ad-slot.ad-loaded{height:auto;min-height:var(--ad-height,0px);margin:6px auto}.aj-ad-slot iframe{max-width:100%;border:0}</style><section id="aj-ad-wrap" class="aj-ad-wrap" aria-label="Advertisements"><div class="aj-ad-caption" hidden>ADVERTISEMENT</div><div id="aj-ad-mobile" class="aj-ad-slot" style="--ad-height:50px"></div><div id="aj-ad-rectangle" class="aj-ad-slot" style="--ad-height:250px"></div></section>';
 }
 async function loadAdsOnce(wrap){
  if(!wrap||wrap.dataset.loaded==='1')return;
