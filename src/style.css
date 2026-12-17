@@ -302,3 +302,25 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 /* AJ TV account and responsive advertising */
 .account-link{display:inline-flex;align-items:center;margin-right:8px;padding:8px 11px;border:1px solid #ff987055;border-radius:9px;color:var(--text);text-decoration:none;font-size:11px;font-weight:800}.aj-ad-wrap{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;padding:10px 12px;margin:0 auto 12px}.aj-ad-slot{display:flex;justify-content:center;align-items:center;max-width:100%;overflow:hidden}.aj-ad-slot iframe{max-width:100%}@media(max-width:600px){.aj-ad-wrap{gap:7px;padding:8px 4px}.account-link{font-size:10px;padding:7px}}
+
+/* Automatic advertising and sign-in announcement */
+.aj-ad-wrap{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;max-width:1180px;padding:12px 14px;margin:0 auto 15px;min-height:0}
+.aj-ad-caption{width:100%;text-align:center;color:var(--muted);font-size:8px;letter-spacing:.16em;font-weight:800;opacity:.7}
+.aj-ad-slot{display:flex;align-items:center;justify-content:center;max-width:100%;min-width:0;overflow:hidden}
+.aj-ad-slot>div{max-width:100%}
+.aj-ad-slot iframe{max-width:100%;border:0}
+.ad-prompt-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(2,5,10,.78);backdrop-filter:blur(12px);animation:ajPromptFade .22s ease-out}
+.ad-prompt{position:relative;width:min(440px,100%);padding:30px 26px 24px;border:1px solid rgba(255,255,255,.15);border-radius:24px;background:radial-gradient(ellipse at 85% 0%,rgba(244,119,78,.2),transparent 42%),linear-gradient(145deg,#171d27,#0b1018);color:#f7f8fb;box-shadow:0 28px 90px rgba(0,0,0,.6);text-align:center}
+.ad-prompt-close{position:absolute;right:13px;top:12px;width:34px;height:34px;border:1px solid #ffffff20;border-radius:50%;background:#ffffff0b;color:#fff;font-size:21px;cursor:pointer}
+.ad-prompt-icon{display:grid;place-items:center;width:58px;height:58px;margin:3px auto 16px;border-radius:18px;background:linear-gradient(135deg,#f05d3e,#f49a50);box-shadow:0 10px 28px #e75e3d35;font-size:19px;font-weight:1000;letter-spacing:-.08em}
+.ad-prompt-kicker{color:#ffab83;font-size:9px;font-weight:900;letter-spacing:.2em}
+.ad-prompt h2{max-width:340px;margin:12px auto;font:800 clamp(24px,6vw,30px)/1.12 Manrope,Arial,sans-serif;letter-spacing:-.045em}
+.ad-prompt p{margin:0 auto 21px;max-width:350px;color:#b5bfcc;font-size:12px;line-height:1.75}
+.ad-prompt-primary{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 16px;border-radius:12px;background:linear-gradient(120deg,#f05d3e,#f49a50);color:#fff;text-decoration:none;font-size:12px;font-weight:900;box-shadow:0 10px 25px #e75e3d24}
+.ad-prompt-primary span{font-size:17px}
+.ad-prompt-secondary{width:100%;margin-top:9px;padding:12px;border:1px solid #ffffff22;border-radius:12px;background:#ffffff09;color:#e5e9ef;font-size:11px;font-weight:800}
+.ad-prompt>small{display:block;margin-top:16px;color:#8492a3;font-size:9px}
+.load-more-tv{display:block;margin:22px auto 30px;padding:12px 24px;border:1px solid #ff987055;border-radius:11px;background:linear-gradient(120deg,#f05d3e,#f49a50);color:#fff;font-size:11px;font-weight:900;cursor:pointer}
+.load-more-tv:hover,.ad-prompt-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+@keyframes ajPromptFade{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){.aj-ad-wrap{gap:7px;padding:9px 4px;margin-bottom:10px}.ad-prompt{padding:27px 20px 21px;border-radius:20px}.ad-prompt h2{font-size:25px}.aj-ad-slot{width:100%}}
