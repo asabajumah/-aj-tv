@@ -47,6 +47,21 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Set Android app name to AJ TV
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/src/main/res/values/strings.xml")
+          s = p.read_text()
+          for key in ("app_name", "title_activity_main", "package_name", "custom_url_scheme"):
+              if key in ("app_name", "title_activity_main"):
+                  pattern = rf'(<string name="{key}"[^>]*>).*?(</string>)'
+                  s = re.sub(pattern, rf'\\g<1>AJ TV\\g<2>', s, count=1)
+          p.write_text(s)
+          PY
+
       - name: Add Android notification permission
         run: |
           python3 - <<'PY'
