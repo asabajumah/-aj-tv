@@ -403,3 +403,18 @@ body:has(.iptv-player-modal){overflow:hidden}
 .connection-status{max-width:1400px;margin:8px auto 0;padding:7px clamp(16px,4vw,55px);font-size:10px;font-weight:800;letter-spacing:.08em;color:#24c89d}
 .connection-status.offline{color:#f0b45c}
 @media(max-width:600px){.connection-status{padding-left:15px;padding-right:15px;font-size:9px}}
+
+/* Animated AJ TV reload control and refresh screen */
+.refresh-page-btn{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--surface,transparent);color:var(--text);font-size:25px;line-height:1;cursor:pointer;transition:transform .2s ease,background .2s ease}
+.refresh-page-btn:active{transform:rotate(150deg) scale(.92)}
+.aj-refresh-overlay{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:rgba(3,9,20,.82);backdrop-filter:blur(12px);animation:ajRefreshFade .18s ease-out}
+.aj-refresh-card{width:min(310px,100%);padding:30px 24px;border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#101b2c;color:#f8fafc;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.aj-refresh-spinner{width:48px;height:48px;border:4px solid rgba(56,189,248,.2);border-top-color:#38bdf8;border-right-color:#38bdf8;border-radius:50%;animation:ajRefreshSpin .75s linear infinite}
+.aj-refresh-card strong{font-size:17px;letter-spacing:.01em}
+.aj-refresh-card span{font-size:12px;color:#a9b8cb}
+.aj-refresh-progress{width:100%;height:4px;margin-top:6px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.12)}
+.aj-refresh-progress i{display:block;width:40%;height:100%;border-radius:99px;background:#38bdf8;animation:ajRefreshProgress 1s ease-in-out infinite}
+@keyframes ajRefreshSpin{to{transform:rotate(360deg)}}
+@keyframes ajRefreshProgress{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes ajRefreshFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.aj-refresh-spinner,.aj-refresh-progress i{animation-duration:2s}}
