@@ -28,6 +28,8 @@ export default async function handler(req,res){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
       const currentPlans=await getPlans(supabase);
       if(!currentPlans[planCode])return json(res,400,{error:'Choose a valid plan.'});
+      const existing=await latestSubscription(supabase,user.id);
+      if(activeEntitlement(existing))return json(res,409,{error:'Your account already has an active subscription or trial.'});
       const {error:claimError}=await supabase.from('aj_trial_claims').insert({user_id:user.id});
       if(claimError)return json(res,409,{error:'This account has already used its free trial.'});
       const now=new Date().toISOString();
