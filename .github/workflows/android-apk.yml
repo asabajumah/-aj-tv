@@ -1,0 +1,63 @@
+
+name: Build Music Antenna APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract project
+        run: unzip -q music-antenna-android-ready.zip
+
+      - name: Install dependencies
+        working-directory: music-antenna-main
+        run: npm install
+
+      - name: Build application
+        working-directory: music-antenna-main
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Create Android project
+        working-directory: music-antenna-main
+        run: npx cap add android
+
+      - name: Sync Android project
+        working-directory: music-antenna-main
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: music-antenna-main/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Music-Antenna-APK
+          path: music-antenna-main/android/app/build/outputs/apk/debug/app-debug.apk
