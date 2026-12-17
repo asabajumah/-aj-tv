@@ -1,11 +1,11 @@
-import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement} from './_aj.js';
+import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement,getPlans} from './_aj.js';
 import crypto from 'node:crypto';
 
 export default async function handler(req,res){
   try{
     const supabase=db();
     const action=String(req.query?.action||'');
-    if(req.method==='GET'&&action==='plans')return json(res,200,{plans});
+    if(req.method==='GET'&&action==='plans')return json(res,200,{plans:await getPlans(supabase)});
     if(req.method==='POST'&&action==='jpesa-callback'){
       const payload=await body(req);
       const tx=String(payload.tx||payload.transaction||payload.reference||'');
@@ -18,13 +18,13 @@ export default async function handler(req,res){
     const user=await userFromRequest(req,supabase);
     if(!user)return json(res,401,{error:'Sign in required'});
     if(req.method==='GET'&&action==='me'){
-      const sub=await latestSubscription(supabase,user.id);
+      const sub=await latestSubscription(supabase,user.id);\n      const currentPlans=await getPlans(supabase);\n      const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
       const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
-      return json(res,200,{user:{id:user.id,email:user.email},subscription:sub,adFree:activeEntitlement(sub),payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='trial'){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
-      if(!plans[planCode])return json(res,400,{error:'Choose a valid plan.'});
+      const currentPlans=await getPlans(supabase);\n      if(!currentPlans[planCode])return json(res,400,{error:'Choose a valid plan.'});
       const {error:claimError}=await supabase.from('aj_trial_claims').insert({user_id:user.id});
       if(claimError)return json(res,409,{error:'This account has already used its free trial.'});
       const now=new Date().toISOString();
@@ -33,7 +33,7 @@ export default async function handler(req,res){
       return json(res,200,{ok:true,subscription:data,message:'Your one-day free trial has started.'});
     }
     if(req.method==='POST'&&action==='pay'){
-      const input=await body(req);const planCode=String(input.planCode||'');const plan=plans[planCode];
+      const input=await body(req);const planCode=String(input.planCode||'');const currentPlans=await getPlans(supabase);const plan=currentPlans[planCode];
       if(!plan)return json(res,400,{error:'Choose a valid plan.'});
       const phone=String(input.phone||'').replace(/[^0-9+]/g,'');
       if(!phone)return json(res,400,{error:'Enter your mobile-money phone number.'});
