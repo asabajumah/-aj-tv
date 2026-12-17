@@ -50,3 +50,5 @@ export async function latestSubscription(supabase,userId){
   const {data}=await supabase.from('aj_subscriptions').select('*').eq('user_id',userId).order('created_at',{ascending:false}).limit(1).maybeSingle();
   return data||null;
 }
+
+export async function getPlans(supabase){const {data}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','plans').maybeSingle();return {...plans,...(data?.setting_value||{})};}
