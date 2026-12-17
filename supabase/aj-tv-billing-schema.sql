@@ -74,3 +74,18 @@ create policy "read own payments" on public.aj_payments for select using (auth.u
 
 -- No client-side write policies for trial claims, payments, subscriptions or settings.
 -- All writes are performed by the Vercel API using the server-only service role key.
+
+-- Automatically create a public profile row for every new registered user.
+create or replace function public.aj_handle_new_user()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.aj_profiles(user_id,display_name)
+  values(new.id,coalesce(new.raw_user_meta_data->>'name',split_part(coalesce(new.email,''),'@',1)))
+  on conflict(user_id) do nothing;
+  return new;
+end;
+$$;
+drop trigger if exists aj_auth_user_created on auth.users;
+create trigger aj_auth_user_created after insert on auth.users
+for each row execute procedure public.aj_handle_new_user();
