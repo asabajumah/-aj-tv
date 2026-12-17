@@ -354,3 +354,37 @@ body:has(.iptv-player-modal){overflow:hidden}
 .mobile-account{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-width:55px;padding:0 5px;color:var(--muted);text-decoration:none;font-size:9px}
 .mobile-account svg{width:19px;height:19px}
 @media(max-width:650px){.brand-wordmark>span{font-size:13px}.brand-wordmark>span small{font-size:7px}.search-drawer{padding:0 10px 9px}.header-search-icon{width:37px;height:37px}}
+
+
+/* In-app AJ TV profile and subscription screen */
+.nav-account{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit}
+.nav-account.active,.mobile-account.active{color:var(--blue)}
+.mobile-nav .mobile-account{border:0;background:transparent;font:inherit;cursor:pointer}
+.profile-panel,.profile-upgrade{padding:22px;margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.profile-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.profile-avatar{width:54px;height:54px;display:grid;place-items:center;flex:none;border-radius:16px;background:linear-gradient(135deg,#f05d3e,#f49a50);color:#fff;font-weight:1000;font-size:19px}
+.profile-top>div:nth-child(2){min-width:0;flex:1}
+.profile-top h2{font-size:17px;overflow-wrap:anywhere}
+.profile-muted{color:var(--muted);font-size:11px;line-height:1.65}
+.profile-status{padding:8px 11px;border-radius:30px;font-size:9px;font-weight:900;white-space:nowrap}
+.profile-status.is-active{background:#19b88920;color:#36d4a2;border:1px solid #36d4a244}
+.profile-status.is-free{background:#f0a34a18;color:#f0b36b;border:1px solid #f0b36b44}
+.profile-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:23px 0 15px}
+.profile-stats>div{min-width:0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.profile-stats small,.profile-stats b{display:block}
+.profile-stats small{font-size:8px;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+.profile-stats b{font-size:12px;overflow-wrap:anywhere}
+.profile-secondary{padding:10px 15px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:11px;font-weight:800}
+.profile-upgrade h2{margin:8px 0}
+.profile-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:18px 0}
+.profile-plan{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);text-align:left}
+.profile-plan.selected{border-color:#ff9870;box-shadow:inset 0 0 0 1px #ff987055;background:#ff987010}
+.profile-plan b{font-size:12px}
+.profile-plan strong{font-size:17px}
+.profile-plan small{font-size:9px;color:var(--muted)}
+.profile-payment{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center}
+.profile-payment input{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.profile-payment .profile-muted{grid-column:1/-1;margin:0}
+.profile-primary{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:13px 17px;border:0;border-radius:11px;background:linear-gradient(120deg,#f05d3e,#f49a50);color:#fff;text-decoration:none;font-size:11px;font-weight:900;cursor:pointer}
+.profile-primary:disabled{opacity:.6;cursor:wait}
+@media(max-width:650px){.profile-panel,.profile-upgrade{padding:16px}.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-payment{grid-template-columns:1fr}.profile-payment .profile-muted{grid-column:auto}.profile-top{align-items:flex-start}.profile-status{margin-left:68px;margin-top:-8px}}
