@@ -1,4 +1,4 @@
-import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement,getPlans} from './_aj.js';
+import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement,getPlans} from '../lib/aj.js';
 import crypto from 'node:crypto';
 
 export default async function handler(req,res){
