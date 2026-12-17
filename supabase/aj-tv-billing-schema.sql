@@ -91,6 +91,12 @@ create trigger aj_auth_user_created after insert on auth.users
 for each row execute procedure public.aj_handle_new_user();
 
 
+-- Backfill profile rows for accounts that existed before this trigger was installed.
+insert into public.aj_profiles(user_id,display_name)
+select id,coalesce(raw_user_meta_data->>'name',split_part(coalesce(email,''),'@',1))
+from auth.users
+on conflict(user_id) do nothing;
+
 -- Last-seen heartbeat used by the admin dashboard. A user is considered online
 -- when their last heartbeat is within the previous two minutes.
 create table if not exists public.aj_user_presence (
