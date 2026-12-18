@@ -1,4 +1,4 @@
-
+ 
 name: Build AJ TV APK
 
 on:
@@ -49,6 +49,30 @@ jobs:
 
       - name: Sync Android
         run: npx cap sync android
+
+      - name: Configure Google AdMob application ID
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app_id = "ca-app-pub-7119792814163272~1352221363"
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          content = strings.read_text()
+          entry = f'    <string name="admob_app_id">{app_id}</string>'
+          if 'name="admob_app_id"' in content:
+              import re
+              content = re.sub(r'<string name="admob_app_id">.*?</string>', entry, content)
+          else:
+              content = content.replace("</resources>", entry + "\\n</resources>")
+          strings.write_text(content)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          meta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />'
+          if "com.google.android.gms.ads.APPLICATION_ID" not in content:
+              content = content.replace("<application", "<application\\n        " + meta, 1)
+          manifest.write_text(content)
+          PY
 
       - name: Set Android app name to AJ TV
         run: |
