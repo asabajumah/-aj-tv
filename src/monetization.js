@@ -8,9 +8,10 @@ export function monetizationHtml(){
  return '<style>.aj-ad-wrap{display:flex;flex-direction:column;align-items:center}.aj-ad-slot{width:100%;height:0;min-height:0;margin:0 auto;overflow:hidden;display:flex;justify-content:center;align-items:center}.aj-ad-slot.ad-loaded{height:auto;min-height:50px;margin:6px auto}.aj-ad-slot iframe{max-width:100%;border:0}</style><section id="aj-ad-wrap" class="aj-ad-wrap" aria-label="Advertisements"><div class="aj-ad-caption" hidden>ADVERTISEMENT</div><div id="aj-ad-mobile" class="aj-ad-slot"></div></section>';
 }
 function adStatus(){
- if(!window.__ajAdStatusPromise){
+ const token=localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token');
+ if(!window.__ajAdStatusPromise||window.__ajAdStatusToken!==token){
+  window.__ajAdStatusToken=token;
   window.__ajAdStatusPromise=(async()=>{
-   const token=localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token');
    if(!token)return {adsVisible:true,showPrompt:true};
    try{
     const controller=new AbortController();
