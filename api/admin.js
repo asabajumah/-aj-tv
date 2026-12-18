@@ -119,7 +119,7 @@ export default async function handler(req,res){
    if(['create-radio','update-radio','delete-radio'].includes(action)){
     if(action==='delete-radio'){if(!input.id)return json(res,400,{error:'Station ID required.'});const {error}=await supabase.from('aj_radio_stations').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'radio_deleted','radio',input.id,{});return json(res,200,{ok:true})}
     const row={name:String(input.name||'').trim(),country:String(input.country||'Worldwide'),language:String(input.language||''),genre:String(input.genre||''),stream_url:String(input.streamUrl||''),website:String(input.website||''),logo_url:String(input.logoUrl||''),is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
-    if(!row.name||!/^https?:\\/\\//i.test(row.stream_url))return json(res,400,{error:'Station name and a valid authorized HTTP(S) stream URL are required.'});
+    let validStream=false;try{const parsed=new URL(row.stream_url);validStream=['http:','https:'].includes(parsed.protocol)}catch{}if(!row.name||!validStream)return json(res,400,{error:'Station name and a valid authorized HTTP(S) stream URL are required.'});
     if(action==='update-radio'&&!input.id)return json(res,400,{error:'Station ID required.'});const q=action==='create-radio'?supabase.from('aj_radio_stations').insert(row):supabase.from('aj_radio_stations').update(row).eq('id',input.id);const {data,error}=await q.select().single();if(error)throw error;await audit(supabase,actor,action,'radio',data.id,{name:data.name});return json(res,200,{ok:true,station:data});
    }
    if(action==='create-movie'||action==='update-movie'){
