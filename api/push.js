@@ -27,6 +27,18 @@ export default async function handler(req,res){
    if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
    return json(res,200,{ok:true,sent,failed});
   }
+  if(req.method==='POST'&&action==='renewal-reminder'){
+   if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send renewal reminders.'});
+   configure();const input=await body(req),ids=[...new Set((input.userIds||[]).map(String).filter(Boolean))];
+   if(!ids.length)return json(res,400,{error:'Select at least one expiring subscriber.'});
+   if(ids.length>500)return json(res,400,{error:'Send reminders to no more than 500 users at once.'});
+   const title=String(input.title||'Your AJ TV plan is expiring soon').slice(0,100),message=String(input.body||'Your AJ TV subscription expires soon. Renew your plan to keep enjoying premium access.').slice(0,240);
+   const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,user_id,subscription').in('user_id',ids);if(error)throw error;
+   let sent=0,failed=0;const expired=[];
+   await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url:'/'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
+   if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
+   return json(res,200,{ok:true,selected:ids.length,subscribedDevices:(rows||[]).length,sent,failed,withoutPush:Math.max(0,ids.length-new Set((rows||[]).map(x=>x.user_id)).size)});
+  }
   return json(res,405,{error:'Unsupported push action'});
  }catch(e){return json(res,500,{error:e.message||'Push service error'})}
 }
