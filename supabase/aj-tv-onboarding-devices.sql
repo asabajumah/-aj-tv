@@ -29,7 +29,18 @@ create policy "users read own devices" on public.aj_user_devices
 -- Store the device allowances with the existing editable plan catalogue.
 update public.aj_app_settings
 set setting_value =
-  coalesce(setting_value,'{}'::jsonb) ||
-  '{"two_days":{"max_devices":1},"one_week":{"max_devices":1},"two_weeks":{"max_devices":2},"one_month":{"max_devices":3},"six_months":{"max_devices":5},"one_year":{"max_devices":8},"lifetime":{"max_devices":10}}'::jsonb,
+  jsonb_set(
+    jsonb_set(
+      jsonb_set(
+        jsonb_set(
+          jsonb_set(
+            jsonb_set(
+              jsonb_set(coalesce(setting_value,'{}'::jsonb),'{two_days,max_devices}','1'::jsonb,true),
+              '{one_week,max_devices}','1'::jsonb,true),
+            '{two_weeks,max_devices}','2'::jsonb,true),
+          '{one_month,max_devices}','3'::jsonb,true),
+        '{six_months,max_devices}','5'::jsonb,true),
+      '{one_year,max_devices}','8'::jsonb,true),
+    '{lifetime,max_devices}','10'::jsonb,true),
   updated_at = now()
 where setting_key = 'plans';
