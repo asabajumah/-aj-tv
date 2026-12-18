@@ -1,33 +1,63 @@
-import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
+import {
+  AdMob,
+  AdmobConsentStatus,
+  BannerAdPluginEvents
+} from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
 
-const TEST_BANNER_ID = 'ca-app-pub-3940256099942544/6300978111';
-const TEST_APP_OPEN_ID = 'ca-app-pub-3940256099942544/9257395921';
+// AJ TV's real AdMob banner ad unit.
+const LIVE_BANNER_ID = 'ca-app-pub-7119792814163272/2092944626';
+
 let initialized = false;
 let bannerVisible = false;
-let appOpenLoading = false;
-let lastAppOpenAt = 0;
-let foregroundReady = false;
+let bannerListenersReady = false;
+
+async function attachBannerDiagnostics() {
+  if (bannerListenersReady) return;
+  bannerListenersReady = true;
+  try {
+    await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
+      console.info('AJ TV: live AdMob banner loaded.');
+    });
+    await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, error => {
+      console.warn('AJ TV: live AdMob banner failed to load:', error);
+      bannerVisible = false;
+    });
+  } catch (error) {
+    console.warn('AJ TV: could not attach AdMob diagnostics:', error);
+  }
+}
 
 export async function initializeAds(isAdFree = () => false) {
   if (!Capacitor.isNativePlatform() || initialized) return;
   try {
-    // The plugin's UMP API does not return canRequestAds.
-    // Initialize first, then request consent as required by plugin v7.
     await AdMob.initialize();
     const consent = await AdMob.requestConsentInfo();
+    let consentStatus = consent?.status;
+
     if (
-      consent?.isConsentFormAvailable &&
-      consent?.status === AdmobConsentStatus.REQUIRED
+      consentStatus === AdmobConsentStatus.REQUIRED &&
+      consent?.isConsentFormAvailable
     ) {
-      await AdMob.showConsentForm();
+      const updatedConsent = await AdMob.showConsentForm();
+      consentStatus = updatedConsent?.status;
     }
+
+    // Do not request personalized or non-personalized ads while consent
+    // is still required or the consent state is unknown.
+    if (
+      consentStatus !== AdmobConsentStatus.NOT_REQUIRED &&
+      consentStatus !== AdmobConsentStatus.OBTAINED
+    ) {
+      console.warn('AJ TV: AdMob ads paused until consent is available.', consentStatus);
+      return;
+    }
+
     initialized = true;
-    foregroundReady = true;
+    await attachBannerDiagnostics();
     await syncBannerAds(isAdFree());
-    await loadAppOpen();
   } catch (error) {
-    console.warn('AJ TV AdMob initialization failed:', error);
+    console.warn('AJ TV: live AdMob initialization failed:', error);
   }
 }
 
@@ -35,57 +65,38 @@ export async function syncBannerAds(adFree = false) {
   if (!Capacitor.isNativePlatform() || !initialized) return;
   try {
     if (adFree) {
-      if (bannerVisible && typeof AdMob.hideBanner === 'function') await AdMob.hideBanner();
+      if (bannerVisible) await AdMob.hideBanner();
       bannerVisible = false;
       return;
     }
-    if (bannerVisible) return;
-    if (typeof AdMob.showBanner !== 'function') return;
+
+    if (bannerVisible) {
+      await AdMob.resumeBanner();
+      return;
+    }
+
     await AdMob.showBanner({
-      adId: TEST_BANNER_ID,
+      adId: LIVE_BANNER_ID,
       adSize: 'ADAPTIVE_BANNER',
       position: 'BOTTOM_CENTER',
-      margin: 0,
-      isTesting: true
+      margin: 0
     });
     bannerVisible = true;
   } catch (error) {
-    console.warn('AJ TV banner ad failed:', error);
+    console.warn('AJ TV: live AdMob banner request failed:', error);
     bannerVisible = false;
   }
 }
 
-async function loadAppOpen() {
-  if (!initialized || appOpenLoading || typeof AdMob.loadAppOpen !== 'function') return;
-  appOpenLoading = true;
-  try {
-    await AdMob.loadAppOpen({ adId: TEST_APP_OPEN_ID });
-  } catch (error) {
-    console.warn('AJ TV app-open ad load failed:', error);
-  } finally {
-    appOpenLoading = false;
-  }
-}
-
+// App-open ads are not exposed by the Capacitor Community AdMob v7 plugin.
+// We only use ad formats supported by the installed plugin.
 export async function handleAppForeground(isAdFree = () => false) {
   if (!Capacitor.isNativePlatform() || !initialized || isAdFree()) return;
-  const now = Date.now();
-  if (!foregroundReady) {
-    foregroundReady = true;
-    return;
-  }
-  if (now - lastAppOpenAt < 4 * 60 * 60 * 1000) return;
-  try {
-    if (typeof AdMob.isAppOpenLoaded !== 'function' || typeof AdMob.showAppOpen !== 'function') return;
-    const loaded = await AdMob.isAppOpenLoaded({ adId: TEST_APP_OPEN_ID });
-    if (loaded?.value) {
-      lastAppOpenAt = now;
-      await AdMob.showAppOpen({ adId: TEST_APP_OPEN_ID });
-    } else {
-      await loadAppOpen();
+  if (bannerVisible) {
+    try {
+      await AdMob.resumeBanner();
+    } catch (error) {
+      console.warn('AJ TV: could not resume AdMob banner:', error);
     }
-  } catch (error) {
-    console.warn('AJ TV app-open ad failed:', error);
-    await loadAppOpen();
   }
 }
