@@ -3,6 +3,9 @@ import './style.css';
 import { monetizationHtml, mountMonetization, mountPlayerAd } from './monetization.js';
 import Hls from 'hls.js';
 import { createClient } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { iptvPage, bindIptv, closeIptv } from './iptv.js';
 import { professionalHome } from './home.js';
 const API='https://de1.api.radio-browser.info/json';
@@ -21,9 +24,10 @@ function offlineDB(){return new Promise((resolve,reject)=>{if(!('indexedDB'in wi
 async function saveOffline(key,value){try{const db=await offlineDB();await new Promise((resolve,reject)=>{const tx=db.transaction('data','readwrite');tx.objectStore('data').put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch{}}
 async function readOffline(key){try{const db=await offlineDB();const value=await new Promise((resolve,reject)=>{const q=db.transaction('data','readonly').objectStore('data').get(key);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});db.close();return value}catch{return null}}
 let supabaseAuthClient=null;
-async function getSupabaseAuthClient(){if(supabaseAuthClient)return supabaseAuthClient;const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured.');supabaseAuthClient=createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:true,flowType:'pkce'}});return supabaseAuthClient}
+async function getSupabaseAuthClient(){if(supabaseAuthClient)return supabaseAuthClient;const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured.');supabaseAuthClient=createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:!Capacitor.isNativePlatform(),flowType:'pkce'}});return supabaseAuthClient}
 async function restoreOAuthSession(){try{const client=await getSupabaseAuthClient();const {data,error}=await client.auth.getSession();if(error)throw error;if(data?.session?.access_token){saveAuthSession(data.session,true);return true}return false}catch(error){const detail=String(error?.message||'');if(detail)console.warn('AJ TV OAuth callback:',detail);return false}}
 async function init(){
+  await registerNativeOAuthListener();
   await restoreOAuthSession();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   const [cachedTV,cachedStations,cachedCountries,cachedTags]=await Promise.all([readOffline('tv'),readOffline('stations'),readOffline('countries'),readOffline('tags')]);
@@ -92,7 +96,7 @@ function nav(){return `<aside class="nav">${[['home','Home'],['radio','Radio'],[
 function player(){if(!S.current)return '';return `<div class="player"><img src="${esc(logo(S.current))}"><span><b>${esc(S.current.name)}</b><small>${esc(S.current.country||'Live radio')}</small></span><button id="toggle">${S.playing?I.pause:I.play}</button><button id="stop">×</button></div>`}
 function adAnnouncement(){return S.adPromptVisible?'<div class="ad-prompt-backdrop" id="adPromptBackdrop"><section class="ad-prompt" role="dialog" aria-modal="true" aria-labelledby="adPromptTitle"><button class="ad-prompt-close" id="adPromptClose" aria-label="Close">×</button><div class="ad-prompt-icon">AJ</div><span class="ad-prompt-kicker">ENJOY AJ TV</span><h2 id="adPromptTitle">A better viewing experience starts here.</h2><p>Sign in to manage your account and remove advertisements with an active subscription. You can also continue watching for free with ads.</p><a class="ad-prompt-primary" href="#" data-page="profile" id="adPromptSignIn">Sign in to remove ads <span>→</span></a><button class="ad-prompt-secondary" id="adPromptContinue">Continue with ads</button><small>One-day free trial available for eligible new accounts.</small></section></div>':''}function profilePage(){
  const token=localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token');
- if(!token)return '<header class="pagehead auth-pagehead"><span class="eyebrow">WELCOME TO AJ TV</span><h1>Your entertainment, all in one place.</h1><p>Sign in or create an account to enjoy worldwide radio, live TV discovery and your personal AJ TV experience.</p></header><section class="profile-panel auth-panel"><div class="profile-avatar auth-brand-avatar">AJ</div><h2>Welcome back</h2><p class="profile-muted">Access your account, subscriptions and saved entertainment.</p><div class="profile-auth"><div class="oauth-buttons"><button type="button" id="googleSignIn" class="oauth-button google-auth-button"><span class="oauth-google-mark">G</span><span>Continue with Google</span></button><button type="button" id="facebookSignIn" class="oauth-button facebook-auth-button"><span class="oauth-facebook-mark">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div><div id="emailAuthFields"><input id="profileEmail" type="email" placeholder="Email address" autocomplete="email"><input id="profilePassword" type="password" placeholder="Password (minimum 8 characters)" autocomplete="current-password"><label class="remember-row"><input id="rememberMe" type="checkbox" checked> Keep me signed in for 30 days</label><div class="profile-auth-actions"><button id="profileSignIn" class="profile-primary">Sign in</button><button id="profileSignUp" class="profile-secondary">Create account</button></div><button id="profileForgotPassword" class="profile-secondary" type="button">Forgot password?</button></div><p id="profileAuthMessage" class="profile-muted" aria-live="polite"></p></div></section>';
+ if(!token)return '<header class="pagehead auth-pagehead"><span class="eyebrow">AJ TV ACCOUNT</span><h1>Sign in to continue.</h1><p>Use Google, Facebook or your email to access your AJ TV profile, subscriptions and saved entertainment.</p></header><section class="profile-panel auth-panel"><div class="profile-avatar auth-brand-avatar">AJ</div><h2>Welcome to AJ TV</h2><p class="profile-muted">Choose a secure sign-in method below.</p><div class="profile-auth"><div class="oauth-buttons"><button type="button" id="googleSignIn" class="oauth-button google-auth-button"><span class="oauth-google-mark">G</span><span>Continue with Google</span></button><button type="button" id="facebookSignIn" class="oauth-button facebook-auth-button"><span class="oauth-facebook-mark">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div><div id="emailAuthFields"><input id="profileEmail" type="email" placeholder="Email address" autocomplete="email"><input id="profilePassword" type="password" placeholder="Password (minimum 8 characters)" autocomplete="current-password"><label class="remember-row"><input id="rememberMe" type="checkbox" checked> Keep me signed in for 30 days</label><div class="profile-auth-actions"><button id="profileSignIn" class="profile-primary">Sign in</button><button id="profileSignUp" class="profile-secondary">Create account</button></div><button id="profileForgotPassword" class="profile-secondary" type="button">Forgot password?</button></div><p id="profileAuthMessage" class="profile-muted" aria-live="polite"></p></div></section>';
  if(S.profileLoading||!S.profile)return '<header class="pagehead"><span class="eyebrow">YOUR AJ TV ACCOUNT</span><h1>My profile</h1><p>Loading your account details…</p></header>';
  const d=S.profile,u=d.user||{},sub=d.subscription||null,active=!!d.adFree,profile=d.profile||{},ends=sub?.ends_at?new Date(sub.ends_at):null,started=sub?.starts_at?new Date(sub.starts_at):null,remaining=ends?Math.max(0,Math.ceil((ends-Date.now())/86400000)):null,status=sub?.status==='trialing'&&active?'Free trial active':active?(sub?.status==='lifetime'?'Lifetime active':'Subscription active'):'Free plan',plans=d.plans||{};
  const day=x=>x?x.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'—';
@@ -149,7 +153,73 @@ function render(){if(!homeRevealTimer)homeRevealTimer=setInterval(()=>{if(S.page
 function play(s){if(!s?.url_resolved)return notice('No playable stream URL for this station.');S.current=s;audio.src=s.url_resolved;audio.play().then(()=>{S.playing=true;render()}).catch(()=>notice('Stream unavailable or blocked.'))}
 function bind(){$('#refreshPage')?.addEventListener('click',()=>{if($('#aj-refresh-overlay'))return;const overlay=document.createElement('div');overlay.id='aj-refresh-overlay';overlay.className='aj-refresh-overlay';overlay.innerHTML='<div class="aj-refresh-card"><div class="aj-refresh-spinner"></div><strong>Refreshing AJ TV</strong><span>Updating your entertainment experience…</span><div class="aj-refresh-progress"><i></i></div></div>';document.body.append(overlay);document.body.classList.add('is-refreshing');setTimeout(()=>window.location.reload(),1100)});document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{if(b.dataset.page!=='iptv')closeIptv();S.page=b.dataset.page;render();if(S.page==='radio')stations();if(S.page==='profile')loadProfile()});document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>play(S.stations.find(s=>s.stationuuid===b.dataset.play)));document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{let id=b.dataset.fav;S.fav.has(id)?S.fav.delete(id):S.fav.add(id);localStorage.setItem('aj-fav',JSON.stringify([...S.fav]));render()});document.querySelectorAll('[data-genre]').forEach(b=>b.onclick=()=>{S.page='radio';S.genre=b.dataset.genre;stations()});document.querySelectorAll('[data-tv-home-category]').forEach(b=>b.onclick=()=>{S.page='tv';S.tvCat=b.dataset.tvHomeCategory;S.tvCountry='All';S.tvSearch='';S.tvLimit=80;refreshChannelPicks();render()});document.querySelectorAll('[data-interest]').forEach(b=>b.onclick=()=>{const interest=b.dataset.interest;if(interest==='football'){S.page='tv';S.tvCat='All';S.tvSearch='';refreshChannelPicks();render()}else{S.page='radio';S.genre=interest;stations()}});document.querySelectorAll('[data-tvcat]').forEach(b=>b.onclick=()=>{S.tvCat=b.dataset.tvcat;S.tvLimit=80;refreshChannelPicks();render()});$('#loadMoreTV')?.addEventListener('click',()=>{S.tvLimit+=80;refreshChannelPicks();render()});$('#loadWorldTV')?.addEventListener('click',loadWorldwideTV);document.querySelectorAll('[data-tvplay]').forEach(b=>b.onclick=()=>{const c=S.tv.find(x=>x.id===b.dataset.tvplay);if(c)openTV(c)});document.querySelectorAll('[data-tv-ticker]').forEach(b=>b.onclick=()=>{const c=S.tv.find(x=>x.id===b.dataset.tvTicker);if(c){S.page='tv';openTV(c)}});$('#tvClose')?.addEventListener('click',closeTV);document.querySelector('[data-premium-subscribe]')?.addEventListener('click',()=>{if(S.tvActive?.id)sessionStorage.setItem('aj-return-premium-item',String(S.tvActive.id));S.premiumGate=false;S.tvActive=null;S.page='profile';render();loadProfile()});document.querySelectorAll('[data-welcome-plan]').forEach(b=>b.onclick=()=>{S.profilePlan=b.dataset.welcomePlan;S.page='profile';render()});document.querySelector('[data-premium-close]')?.addEventListener('click',closeTV);$('#tvBackdrop')?.addEventListener('click',closeTV);document.querySelector('[data-player-ad-close]')?.addEventListener('click',()=>$('#ajPlayerAdLayer')?.remove());document.onkeydown=e=>{if(e.key==='Escape'&&S.tvActive)closeTV()};$('#tvCountry')?.addEventListener('change',e=>{S.tvCountry=e.target.value;S.tvLimit=80;refreshChannelPicks();render()});$('#tvSearch')?.addEventListener('input',e=>{S.tvSearch=e.target.value;S.tvLimit=80;refreshChannelPicks();const pos=e.target.selectionStart;render();const q=$('#tvSearch');q?.focus();q?.setSelectionRange(pos,pos)});$('#adPromptClose')?.addEventListener('click',()=>{S.adPromptVisible=false;sessionStorage.setItem('aj-ad-prompt-dismissed','1');render()});$('#adPromptContinue')?.addEventListener('click',()=>{S.adPromptVisible=false;sessionStorage.setItem('aj-ad-prompt-dismissed','1');render()});const authMessage=t=>{const el=$('#profileAuthMessage');if(el)el.textContent=t;else notice(t)};function saveAuthSession(data,remember){if(!data?.access_token)throw Error('Authentication did not return a session.');const store=remember?localStorage:sessionStorage,other=remember?sessionStorage:localStorage;other.removeItem('aj_access_token');other.removeItem('aj_refresh_token');other.removeItem('aj_auth_expires');store.setItem('aj_access_token',data.access_token);if(data.refresh_token)store.setItem('aj_refresh_token',data.refresh_token);store.setItem('aj_auth_expires',String(Date.now()+Math.min(Number(data.expires_in)||3600,2592000)*1000));store.setItem('aj_remember_until',remember?String(Date.now()+30*86400000):'');}
 
-async function startOAuth(provider){try{const client=await getSupabaseAuthClient();const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}});if(error)throw error}catch(e){authMessage(e.message||'Could not start '+provider+' sign-in.')}}
+let nativeOAuthListenerReady=false;
+async function handleNativeOAuthCallback(rawUrl){
+  try{
+    const callback=new URL(rawUrl);
+    if(callback.protocol!=='ajtv:'||callback.hostname!=='auth'||callback.pathname!=='/callback')return;
+    const client=await getSupabaseAuthClient();
+    const code=callback.searchParams.get('code');
+    if(code){
+      const {data,error}=await client.auth.exchangeCodeForSession(code);
+      if(error)throw error;
+      if(data?.session)saveAuthSession(data.session,true);
+    }else{
+      const hash=new URLSearchParams(callback.hash.replace(/^#/,''));
+      const access_token=hash.get('access_token'),refresh_token=hash.get('refresh_token');
+      if(access_token&&refresh_token){
+        const {data,error}=await client.auth.setSession({access_token,refresh_token});
+        if(error)throw error;
+        if(data?.session)saveAuthSession(data.session,true);
+      }
+    }
+    await Browser.close().catch(()=>{});
+    const {data,error}=await client.auth.getSession();
+    if(error)throw error;
+    if(data?.session?.access_token){
+      saveAuthSession(data.session,true);
+      S.page='profile';
+      await loadProfile();
+      notice('Signed in successfully. Welcome to AJ TV.');
+    }else{
+      authMessage('Sign-in returned to AJ TV, but no session was received. Please try again.');
+    }
+  }catch(error){
+    await Browser.close().catch(()=>{});
+    console.warn('AJ TV native OAuth callback:',error);
+    authMessage(error?.message||'Could not finish sign-in. Please try again.');
+  }
+}
+async function registerNativeOAuthListener(){
+  if(!Capacitor.isNativePlatform()||nativeOAuthListenerReady)return;
+  nativeOAuthListenerReady=true;
+  await App.addListener('appUrlOpen',event=>handleNativeOAuthCallback(event.url));
+  const launch=await App.getLaunchUrl();
+  if(launch?.url)await handleNativeOAuthCallback(launch.url);
+}
+
+async function startOAuth(provider){
+  const button=$('#'+provider+'SignIn');
+  if(button)button.disabled=true;
+  try{
+    const client=await getSupabaseAuthClient();
+    const native=Capacitor.isNativePlatform();
+    const redirectTo=native?'ajtv://auth/callback':location.origin+'/';
+    authMessage('Opening secure '+(provider==='google'?'Google':'Facebook')+' sign-in…');
+    const options={redirectTo,skipBrowserRedirect:native};
+    if(provider==='google')options.queryParams={prompt:'select_account'};
+    const {data,error}=await client.auth.signInWithOAuth({provider,options});
+    if(error)throw error;
+    if(native){
+      if(!data?.url)throw Error('The sign-in provider did not return an authorization link.');
+      await Browser.open({url:data.url});
+    }
+  }catch(e){
+    authMessage(e.message||'Could not start '+provider+' sign-in.');
+  }finally{
+    if(button)button.disabled=false;
+  }
+}
 async function facebookAuth(){return startOAuth('facebook')}
 async function googleAuth(){return startOAuth('google')}
 async function profileAuth(mode){try{const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured yet.');const email=$('#profileEmail')?.value.trim(),password=$('#profilePassword')?.value;if(!email||!password||password.length<8)throw Error('Enter a valid email and a password of at least 8 characters.');const endpoint=mode==='signup'?'/auth/v1/signup':'/auth/v1/token?grant_type=password';const referralCode=new URLSearchParams(location.search).get('ref')||'';const payload={email,password};if(mode==='signup'&&referralCode)payload.data={referral_code:referralCode};const response=await fetch(cfg.url.replace(/\/$/,'')+endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.anonKey},body:JSON.stringify(payload)});const data=await responseJson(response);if(!response.ok)throw Error(data.msg||data.message||data.error_description||data.error||'Authentication failed.');if(!data.access_token){authMessage('Account created. Check your email to confirm it, then sign in here.');return}saveAuthSession(data,$('#rememberMe')?.checked!==false);S.profile=null;await loadProfile()}catch(e){authMessage(e.message||'Could not sign in.')}}
