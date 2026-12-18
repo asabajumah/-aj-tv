@@ -1,4 +1,4 @@
-import { AdMob } from '@capacitor-community/admob';
+import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
 import { Capacitor } from '@capacitor/core';
 
 const TEST_BANNER_ID = 'ca-app-pub-3940256099942544/6300978111';
@@ -12,22 +12,22 @@ let foregroundReady = false;
 export async function initializeAds(isAdFree = () => false) {
   if (!Capacitor.isNativePlatform() || initialized) return;
   try {
-    if (typeof AdMob.requestConsentInfo !== 'function') {
-      console.warn('AdMob consent API unavailable; ads were not requested.');
-      return;
-    }
-    let consent = await AdMob.requestConsentInfo();
-    if (consent?.isConsentFormAvailable && typeof AdMob.showConsentForm === 'function') {
-      consent = await AdMob.showConsentForm();
-    }
-    if (!consent?.canRequestAds) return;
+    // The plugin's UMP API does not return canRequestAds.
+    // Initialize first, then request consent as required by plugin v7.
     await AdMob.initialize();
+    const consent = await AdMob.requestConsentInfo();
+    if (
+      consent?.isConsentFormAvailable &&
+      consent?.status === AdmobConsentStatus.REQUIRED
+    ) {
+      await AdMob.showConsentForm();
+    }
     initialized = true;
     foregroundReady = true;
     await syncBannerAds(isAdFree());
     await loadAppOpen();
   } catch (error) {
-    console.warn('AdMob initialization failed:', error);
+    console.warn('AJ TV AdMob initialization failed:', error);
   }
 }
 
