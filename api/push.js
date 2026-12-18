@@ -4,7 +4,8 @@ import {db,json,body,userFromRequest,adminCookie} from '../lib/aj.js';
 function configure(){const pub=process.env.VAPID_PUBLIC_KEY,priv=process.env.VAPID_PRIVATE_KEY;if(!pub||!priv)throw new Error('Push notifications are not configured. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel.');webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',pub,priv);return pub}
 export default async function handler(req,res){
  try{
-  const supabase=db(),action=String(req.query?.action||'');
+  const requestUrl=new URL(req.url||'/', 'https://aj-tv.local');
+  const supabase=db(),action=String(req.query?.action||requestUrl.searchParams.get('action')||'');
   if(req.method==='GET'&&action==='public-key'){const key=configure();return json(res,200,{publicKey:key})}
   if(req.method==='POST'&&action==='subscribe'){
    const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
@@ -19,7 +20,7 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
-   configure();const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),url=String(input.url||'/').startsWith('/')?String(input.url||'/'):'/'; 
+   configure();const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/'; 
    const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
    let sent=0,failed=0;const expired=[];
    await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
