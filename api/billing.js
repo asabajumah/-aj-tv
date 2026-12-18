@@ -19,15 +19,20 @@ export default async function handler(req,res){
     if(!user)return json(res,401,{error:'Sign in required'});
     if(req.method==='GET'&&action==='payment-status'){const tx=String(req.query?.tx_ref||'');if(!tx)return json(res,400,{error:'Missing payment reference.'});const {data:payment,error}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();if(error)return json(res,500,{error:'Could not check payment status.'});if(!payment)return json(res,404,{error:'Payment reference not found.'});const subscription=await latestSubscription(supabase,user.id);return json(res,200,{status:payment.status,active:payment.status==='verified'&&activeEntitlement(subscription),payment,subscription:payment.status==='verified'?subscription:null})}
     if(req.method==='GET'&&action==='me'){
-      const sub=await latestSubscription(supabase,user.id);
-      const currentPlans=await getPlans(supabase);
-      const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
-      const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
-      const {data:profile}=await supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle();
-      const {data:referrals}=await supabase.from('aj_referrals').select('status').eq('referrer_id',user.id);
-      const {count:daysEarned}=await supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id);
+      const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult]=await Promise.all([
+        latestSubscription(supabase,user.id),
+        getPlans(supabase),
+        supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle(),
+        supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20),
+        supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle(),
+        supabase.from('aj_referrals').select('status').eq('referrer_id',user.id),
+        supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id)
+      ]);
+      const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count;
       const referralCode=profile?.referral_code||user.id.slice(0,8);
-      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
+      const premiumAccess=activeEntitlement(sub);
+      const adFree=premiumAccess&&(sub?.plan_code==='one_month'||sub?.status==='lifetime');
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='complete-onboarding'){
       const now=new Date().toISOString();
