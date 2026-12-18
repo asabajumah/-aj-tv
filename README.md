@@ -14,7 +14,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Selected sports and movie channel names/categories are marked Premium and gated behind an active AJ TV subscription.
 
 ### Accounts and subscriptions
-- Supabase email/password sign-up and sign-in, plus worldwide phone-number registration/sign-in by SMS OTP (requires an SMS provider configured in Supabase Auth).
+- Supabase email/password sign-up and sign-in, plus Facebook OAuth sign-in/registration (requires Facebook provider credentials configured in Supabase Auth).
 - Optional 30-day remembered sessions using Supabase refresh tokens; users can choose a temporary session instead.
 - Forgot-password email flow using Supabase Auth; configure the redirect URL in Supabase Auth settings.
 - In-app profile with subscription status, payment history, profile-picture upload and referral link.
@@ -174,3 +174,14 @@ Setup:
 5. Test with a real phone number in E.164 format, such as `+2567XXXXXXXX`. Check Vercel Function Logs and Webex Interact outbound history if delivery fails.
 
 The endpoint does not verify the recipient's delivery status; it returns success only when Webex accepts/queues the message. Actual delivery depends on Webex account balance, sender approval, route availability and destination-country support. Confirm Uganda (+256) support with Webex before buying credits. Never commit API tokens or hook secrets to GitHub.
+
+
+### Facebook sign-in setup
+
+1. In Supabase Dashboard, open Authentication → Sign In / Providers → Facebook and enable the provider.
+2. Create/configure a Facebook Login app in Meta for Developers. Add the exact Supabase OAuth callback URL shown in the Supabase Facebook provider settings to the Facebook app's Valid OAuth Redirect URIs.
+3. Copy the Facebook App ID and App Secret into the Supabase Facebook provider settings and save.
+4. In Supabase Authentication → URL Configuration, add the deployed AJ TV origin (for example `https://radio.asabajumah.top`) to the allowed redirect URLs.
+5. Redeploy AJ TV after the GitHub changes. On the profile page, users can choose email/password or **Continue with Facebook**.
+
+Facebook OAuth returns to AJ TV with the Supabase session in the URL fragment; AJ TV stores the returned session in the same 30-day remembered-session flow used by email sign-in. Do not put the Facebook App Secret in Vercel frontend variables or GitHub.
