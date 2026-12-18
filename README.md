@@ -80,6 +80,9 @@ Create a Supabase project and configure the following environment variables in V
 | `VAPID_PUBLIC_KEY` | Public Web Push application server key |
 | `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |
 | `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
+| `WEBEX_INTERACT_API_KEY` | Server-only Webex Interact production access token; never expose it in frontend code |
+| `WEBEX_INTERACT_SENDER` | Approved Webex Interact SMS sender name |
+| `SEND_SMS_HOOK_SECRET` | Supabase Send SMS Hook signing secret; keep identical to the secret configured in Supabase Auth Hooks |
 
 Run the SQL files in the Supabase SQL Editor in this order:
 
@@ -157,3 +160,17 @@ Ad placements are configured in `src/monetization.js`. The current implementatio
 - Verify payment provider status server-to-server before enabling paid entitlements. Card checkout is not yet available.
 - Confirm all TV/radio streams are authorized, operational and appropriate for the regions where the app is offered.
 - Test web and Android playback on real devices; codecs, WebView support, broadcaster policies and network conditions vary.
+
+
+### Custom phone OTP SMS with Webex Interact
+
+AJ TV includes a secure Vercel endpoint at `/api/send-sms-hook` for the Supabase Auth Send SMS HTTP Hook. It validates Supabase's Standard Webhooks signature and timestamp before forwarding the OTP to Webex Interact. The Webex access token is read only from Vercel server environment variables.
+
+Setup:
+1. In Webex Interact, create an API project and ensure the account has SMS credit and an approved sender name. The sender must be approved for your intended destination countries.
+2. In Vercel, add `WEBEX_INTERACT_API_KEY` (the production token), `WEBEX_INTERACT_SENDER` (the exact approved sender name), and `SEND_SMS_HOOK_SECRET` (the signing secret generated for the Supabase HTTP Hook). Set them for Production, Preview and Development as appropriate, then redeploy.
+3. In Supabase Dashboard, open Authentication → Hooks and create/enable the **Send SMS** HTTP Hook. Set the endpoint to `https://radio.asabajumah.top/api/send-sms-hook` and configure the hook signing secret. Copy the generated secret into Vercel as `SEND_SMS_HOOK_SECRET`. Do not use the Webex token as the hook secret.
+4. In Supabase Authentication → Providers → Phone, keep Phone enabled and turn off the Textlocal provider configuration if the dashboard requires a provider selection that conflicts with the Send SMS Hook. The Send SMS Hook replaces the built-in SMS delivery path.
+5. Test with a real phone number in E.164 format, such as `+2567XXXXXXXX`. Check Vercel Function Logs and Webex Interact outbound history if delivery fails.
+
+The endpoint does not verify the recipient's delivery status; it returns success only when Webex accepts/queues the message. Actual delivery depends on Webex account balance, sender approval, route availability and destination-country support. Confirm Uganda (+256) support with Webex before buying credits. Never commit API tokens or hook secrets to GitHub.
