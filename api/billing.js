@@ -17,7 +17,7 @@ export default async function handler(req,res){
     }
     const user=await userFromRequest(req,supabase);
     if(!user)return json(res,401,{error:'Sign in required'});
-    if(req.method==='GET'&&action==='me'){
+    if(req.method==='GET'&&action==='payment-status'){const tx=String(req.query?.tx_ref||'');if(!tx)return json(res,400,{error:'Missing payment reference.'});const {data:payment,error}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();if(error)return json(res,500,{error:'Could not check payment status.'});if(!payment)return json(res,404,{error:'Payment reference not found.'});const subscription=await latestSubscription(supabase,user.id);return json(res,200,{status:payment.status,active:payment.status==='verified'&&activeEntitlement(subscription),payment,subscription:payment.status==='verified'?subscription:null})}\n    if(req.method==='GET'&&action==='me'){
       const sub=await latestSubscription(supabase,user.id);
       const currentPlans=await getPlans(supabase);
       const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
