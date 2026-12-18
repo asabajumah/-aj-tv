@@ -24,7 +24,7 @@ export default async function handler(req,res){
   if(action==='health'&&req.method==='GET'){
    const checks={supabaseUrl:!!process.env.SUPABASE_URL,serviceRoleKey:!!process.env.SUPABASE_SERVICE_ROLE_KEY,adminPassword:!!process.env.ADMIN_PASSWORD,adminSessionSecret:!!process.env.ADMIN_SESSION_SECRET};
    const tables={};let database=false;
-   if(checks.supabaseUrl&&checks.serviceRoleKey){try{const s=db();const names=['aj_profiles','aj_user_presence','aj_subscriptions','aj_payments','aj_app_settings','aj_movies','aj_staff','aj_admin_audit'];const results=await Promise.all(names.map(async name=>{const {error}=await s.from(name).select('*',{head:true,count:'exact'}).limit(1);tables[name]=!error;}));database=results.every(Boolean)}catch{}}
+   if(checks.supabaseUrl&&checks.serviceRoleKey){try{const s=db();const names=['aj_profiles','aj_user_presence','aj_subscriptions','aj_payments','aj_app_settings','aj_movies','aj_staff','aj_admin_audit'];const results=await Promise.all(names.map(async name=>{const {error}=await s.from(name).select('*',{head:true,count:'exact'}).limit(1);tables[name]=!error;return tables[name]}));database=results.every(Boolean)}catch{}}
    checks.database=database;
    return json(res,200,{checks,ready:checks.supabaseUrl&&checks.serviceRoleKey&&checks.adminPassword&&checks.adminSessionSecret&&database});
   }
