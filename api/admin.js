@@ -25,7 +25,7 @@ export default async function handler(req,res){
   if(action==='health'&&req.method==='GET'){
    const checks={supabaseUrl:!!process.env.SUPABASE_URL,serviceRoleKey:!!process.env.SUPABASE_SERVICE_ROLE_KEY,adminPassword:!!process.env.ADMIN_PASSWORD,adminSessionSecret:!!process.env.ADMIN_SESSION_SECRET};
    const tables={};let database=false;
-   if(checks.supabaseUrl&&checks.serviceRoleKey){try{const s=db();const names=['aj_profiles','aj_user_presence','aj_subscriptions','aj_payments','aj_app_settings','aj_movies','aj_staff','aj_admin_audit'];const results=await Promise.all(names.map(async name=>{const {error}=await s.from(name).select('*',{head:true,count:'exact'}).limit(1);tables[name]=!error;return tables[name]}));database=results.every(Boolean)}catch{}}
+   if(checks.supabaseUrl&&checks.serviceRoleKey){try{const s=db();const names=['aj_profiles','aj_user_presence','aj_subscriptions','aj_payments','aj_app_settings','aj_movies','aj_staff','aj_admin_audit','aj_tv_channels','aj_radio_stations'];const results=await Promise.all(names.map(async name=>{const {error}=await s.from(name).select('*',{head:true,count:'exact'}).limit(1);tables[name]=!error;return tables[name]}));database=results.every(Boolean)}catch{}}
    checks.database=database;
    return json(res,200,{checks,ready:checks.supabaseUrl&&checks.serviceRoleKey&&checks.adminPassword&&checks.adminSessionSecret&&database});
   }
@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit']);
+  const ownerOnly=new Set(['channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -79,6 +79,8 @@ export default async function handler(req,res){
    const rows=[];for(const sub of data||[]){const {data:u}=await supabase.auth.admin.getUserById(sub.user_id);rows.push({...sub,email:u?.user?.email||'',daysLeft:Math.max(0,Math.ceil((new Date(sub.ends_at)-now)/86400000))})}
    return json(res,200,{users:rows});
   }
+  if(req.method==='GET'&&action==='channels'){const {data,error}=await supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{channels:data||[]})}
+  if(req.method==='GET'&&action==='radio'){const {data,error}=await supabase.from('aj_radio_stations').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{stations:data||[]})}
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
@@ -107,6 +109,19 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req);
+   if(['create-channel','update-channel','delete-channel'].includes(action)){
+    if(action==='delete-channel'){if(!input.id)return json(res,400,{error:'Channel ID required.'});const {error}=await supabase.from('aj_tv_channels').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'channel_deleted','channel',input.id,{});return json(res,200,{ok:true})}
+    const row={name:String(input.name||'').trim(),country:String(input.country||'Worldwide'),category:String(input.category||'General'),website:String(input.website||''),stream_url:String(input.streamUrl||''),embed_url:String(input.embedUrl||''),logo_text:String(input.logoText||''),logo_url:String(input.logoUrl||''),is_premium:!!input.isPremium,is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
+    if(!row.name||(!row.stream_url&&!row.embed_url))return json(res,400,{error:'Channel name and an authorized stream or embed URL are required.'});
+    const q=action==='create-channel'?supabase.from('aj_tv_channels').insert(row):supabase.from('aj_tv_channels').update(row).eq('id',input.id);
+    if(action==='update-channel'&&!input.id)return json(res,400,{error:'Channel ID required.'});const {data,error}=await q.select().single();if(error)throw error;await audit(supabase,actor,action,'channel',data.id,{name:data.name});return json(res,200,{ok:true,channel:data});
+   }
+   if(['create-radio','update-radio','delete-radio'].includes(action)){
+    if(action==='delete-radio'){if(!input.id)return json(res,400,{error:'Station ID required.'});const {error}=await supabase.from('aj_radio_stations').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'radio_deleted','radio',input.id,{});return json(res,200,{ok:true})}
+    const row={name:String(input.name||'').trim(),country:String(input.country||'Worldwide'),language:String(input.language||''),genre:String(input.genre||''),stream_url:String(input.streamUrl||''),website:String(input.website||''),logo_url:String(input.logoUrl||''),is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
+    if(!row.name||!/^https?:\\/\\//i.test(row.stream_url))return json(res,400,{error:'Station name and a valid authorized HTTP(S) stream URL are required.'});
+    if(action==='update-radio'&&!input.id)return json(res,400,{error:'Station ID required.'});const q=action==='create-radio'?supabase.from('aj_radio_stations').insert(row):supabase.from('aj_radio_stations').update(row).eq('id',input.id);const {data,error}=await q.select().single();if(error)throw error;await audit(supabase,actor,action,'radio',data.id,{name:data.name});return json(res,200,{ok:true,station:data});
+   }
    if(action==='create-movie'||action==='update-movie'){
     const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||''),is_premium:!!input.isPremium,is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
     if(!movie.title||!movie.video_url)return json(res,400,{error:'Movie title and authorized playback URL are required.'});
