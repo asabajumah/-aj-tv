@@ -1,0 +1,17 @@
+{
+  "name": "AJ TV Admin",
+  "short_name": "AJ Admin",
+  "start_url": "/admin-app.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "description": "Private AJ TV owner control centre",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}
