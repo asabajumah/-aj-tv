@@ -1,4 +1,4 @@
-const SHELL_CACHE='aj-tv-shell-v3';
+const SHELL_CACHE='aj-tv-shell-v4';
 const DATA_CACHE='aj-tv-data-v3';
 const SHELL_URLS=['/','/manifest.webmanifest'];
 self.addEventListener('install',event=>{
@@ -34,4 +34,13 @@ self.addEventListener('fetch',event=>{
       return response;
     });
   }));
+});
+self.addEventListener('push',event=>{
+ let data={title:'AJ TV update',body:'New content is available.',url:'/'};
+ try{if(event.data)data={...data,...event.data.json()}}catch{}
+ event.waitUntil(self.registration.showNotification(data.title||'AJ TV update',{body:data.body||'New content is available.',icon:data.icon||'/icons/aj-tv-radio.png',badge:data.badge||'/icons/aj-tv-radio.png',data:{url:data.url||'/'},vibrate:[100,50,100]}));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();const target=new URL(event.notification.data?.url||'/',self.location.origin).href;
+ event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{for(const client of list){if(new URL(client.url).origin===self.location.origin){client.navigate(target);return client.focus()}}return clients.openWindow(target)}));
 });
