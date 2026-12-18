@@ -62,7 +62,8 @@ export default async function handler(req,res){
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
-  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}\n  if(req.method==='GET'&&action==='staff'){
+  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
+  if(req.method==='GET'&&action==='staff'){
    const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
    const rows=[];for(const s of data||[]){const {data:u}=await supabase.auth.admin.getUserById(s.user_id);rows.push({...s,email:u?.user?.email||'Unknown account'})}
    return json(res,200,{staff:rows});
