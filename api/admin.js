@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit']);
+  const ownerOnly=new Set(['finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -66,6 +66,19 @@ export default async function handler(req,res){
    for(const x of [users,presence,profileCount,movieCount,settings])if(x.error)throw x.error;
    const cutoff=Date.now()-120000,online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length,total=profileCount.count??users.data.total??0;
    return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:owner?await getPlans(supabase):{}});
+  }
+  if(req.method==='GET'&&action==='finance'){
+   const {data,error}=await supabase.from('aj_payments').select('id,user_id,tx_ref,plan_code,amount_ugx,status,created_at').order('created_at',{ascending:false}).limit(5000);if(error)throw error;
+   const rows=data||[],now=new Date(),startWeek=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const day=startWeek.getUTCDay();startWeek.setUTCDate(startWeek.getUTCDate()-(day===0?6:day-1));
+   const startMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)),startLastMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1));
+   const verified=rows.filter(p=>p.status==='verified'),sum=list=>list.reduce((n,p)=>n+Number(p.amount_ugx||0),0),since=(p,d)=>new Date(p.created_at)>=d;
+   return json(res,200,{currency:'UGX',allTime:sum(verified),thisWeek:sum(verified.filter(p=>since(p,startWeek))),thisMonth:sum(verified.filter(p=>since(p,startMonth))),lastMonth:sum(verified.filter(p=>since(p,startLastMonth)&&new Date(p.created_at)<startMonth)),verifiedCount:verified.length,pending:rows.filter(p=>['pending','processing'].includes(String(p.status).toLowerCase())),unsuccessful:rows.filter(p=>['failed','unsuccessful','cancelled','rejected'].includes(String(p.status).toLowerCase()))});
+  }
+  if(req.method==='GET'&&action==='renewals'){
+   const now=new Date(),until=new Date(now.getTime()+7*86400000);
+   const {data,error}=await supabase.from('aj_subscriptions').select('id,user_id,plan_code,status,ends_at').in('status',['active','trialing']).gte('ends_at',now.toISOString()).lte('ends_at',until.toISOString()).order('ends_at',{ascending:true});if(error)throw error;
+   const rows=[];for(const sub of data||[]){const {data:u}=await supabase.auth.admin.getUserById(sub.user_id);rows.push({...sub,email:u?.user?.email||'',daysLeft:Math.max(0,Math.ceil((new Date(sub.ends_at)-now)/86400000))})}
+   return json(res,200,{users:rows});
   }
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
