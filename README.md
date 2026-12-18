@@ -93,6 +93,7 @@ Run the SQL files in the Supabase SQL Editor in this order:
 3. `supabase/aj-tv-admin-expansion.sql` — movie catalogue, moderator roles and audit history.
 4. `supabase/aj-tv-push-notifications.sql` — device/browser push subscription records.
 5. `supabase/aj-tv-onboarding-devices.sql` — first-login onboarding completion and subscription device limits.
+6. `supabase/aj-tv-managed-content.sql` — owner-managed TV channels and radio stations.
 
 Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. In Supabase → Authentication → URL Configuration, add `ajtv://auth/callback` to the Additional Redirect URLs list, as well as your deployed domain and `/reset-password.html`. Keep the Google and Facebook provider callback URL set to `https://agvcfnsdpibbphfrblfq.supabase.co/auth/v1/callback` in each provider's developer console.
 
@@ -106,7 +107,7 @@ Run the migrations in order. The second expects the first migration to have been
 6. Add the environment variables listed above.
 7. Deploy the `main` branch.
 
-The project includes Vercel serverless API routes under `api/`. Ensure the Vercel project root is the repository root so those routes are deployed alongside the Vite app.
+The project includes Vercel serverless API routes under `api/`. Ensure the Vercel project root is the repository root so those routes are deployed alongside the Vite app. After applying new Supabase migrations, redeploy so the API routes use the updated schema.
 
 ## Local development
 
@@ -208,6 +209,6 @@ Keep the Google Client Secret private. OAuth sign-in/registration is handled by 
 - Open the private owner console at `/admin-app.html` (for example `https://radio.asabajumah.top/admin-app.html`).
 - The Admin app has its own responsive, standalone install manifest (`/admin-app.webmanifest`) and can be installed from a supported mobile browser using **Add to Home screen / Install app**.
 - It uses the existing server-side `/api/admin` owner session. The owner password is submitted only to the backend; the browser never receives the admin password or Supabase service-role key. Sessions use an HttpOnly, Secure, SameSite=Strict cookie and expire after eight hours.
-- Current live modules: overview, user search/ban/unban/delete, payment review and verification, manual subscription grants, movie creation/deletion, advertising toggle and audit log.
-- TV channel, radio, notifications and broader app-settings screens are present as reserved modules but are not yet wired to management endpoints. Do not treat those controls as active until their backend APIs are implemented.
+- Current live modules: overview, revenue totals (all-time, this week, this month and last month), pending/unsuccessful transactions, seven-day subscription renewals and push reminders, user search/ban/unban/delete, payment review and verification, manual subscription grants, movie management, managed TV channels, managed radio stations, advertising controls, plan prices, push announcements, moderator management and audit log.
+- TV and radio management use `aj_tv_channels` and `aj_radio_stations`. Published entries are loaded into the public app through `/api/content`; only the owner can change them. Add only broadcaster-authorized streams or approved embed URLs.
 - Existing `/adminpass` remains available as a fallback. The Admin app shares the AJ TV backend and database; it does not create a second user or subscription database.
