@@ -14,7 +14,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Selected sports and movie channel names/categories are marked Premium and gated behind an active AJ TV subscription.
 
 ### Accounts and subscriptions
-- Supabase email/password sign-up and sign-in, plus Google and Facebook OAuth sign-in/registration using the Supabase JavaScript client and PKCE callback handling.
+- Supabase email/password sign-up and sign-in, plus Google and Facebook OAuth sign-in/registration using PKCE. The Android app returns to AJ TV through the `ajtv://auth/callback` deep link; provider authorization is shown in a secure in-app authentication tab because Google blocks OAuth inside embedded WebViews.
 - Optional 30-day remembered sessions using Supabase refresh tokens; users can choose a temporary session instead.
 - Forgot-password email flow using Supabase Auth; configure the redirect URL in Supabase Auth settings.
 - First-login welcome and subscription onboarding page for newly registered users; returning users go directly to their account.
@@ -94,7 +94,7 @@ Run the SQL files in the Supabase SQL Editor in this order:
 4. `supabase/aj-tv-push-notifications.sql` — device/browser push subscription records.
 5. `supabase/aj-tv-onboarding-devices.sql` — first-login onboarding completion and subscription device limits.
 
-Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. Configure Supabase Auth email templates and allowed redirect URLs for your deployed domain, including `/reset-password.html`.
+Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. In Supabase → Authentication → URL Configuration, add `ajtv://auth/callback` to the Additional Redirect URLs list, as well as your deployed domain and `/reset-password.html`. Keep the Google and Facebook provider callback URL set to `https://agvcfnsdpibbphfrblfq.supabase.co/auth/v1/callback` in each provider's developer console.
 
 ## Vercel deployment
 
