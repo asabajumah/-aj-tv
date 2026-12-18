@@ -70,7 +70,12 @@ jobs:
           content = manifest.read_text()
           meta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />'
           if "com.google.android.gms.ads.APPLICATION_ID" not in content:
-              content = content.replace("<application", "<application\n        " + meta, 1)
+              import re
+              app_tag = re.search(r"<application\\b[^>]*>", content, flags=re.DOTALL)
+              if not app_tag:
+                  raise SystemExit("Android application tag was not found")
+              insert_at = app_tag.end()
+              content = content[:insert_at] + "\\n        " + meta + content[insert_at:]
           manifest.write_text(content)
           PY
 
