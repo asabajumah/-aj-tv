@@ -201,3 +201,13 @@ Facebook OAuth returns to AJ TV with the Supabase session in the URL fragment; A
 7. Deploy the latest GitHub commit. Users can then choose **Continue with Google** on the AJ TV profile page. The current client uses Supabase JS PKCE callback handling so authorization codes are exchanged for a real session.
 
 Keep the Google Client Secret private. OAuth sign-in/registration is handled by Supabase; the app receives and stores the resulting session. Google OAuth may remain in testing mode until the app's audience/publishing settings and any verification requirements are completed.
+
+
+## Separate AJ TV Admin app
+
+- Open the private owner console at `/admin-app.html` (for example `https://radio.asabajumah.top/admin-app.html`).
+- The Admin app has its own responsive, standalone install manifest (`/admin-app.webmanifest`) and can be installed from a supported mobile browser using **Add to Home screen / Install app**.
+- It uses the existing server-side `/api/admin` owner session. The owner password is submitted only to the backend; the browser never receives the admin password or Supabase service-role key. Sessions use an HttpOnly, Secure, SameSite=Strict cookie and expire after eight hours.
+- Current live modules: overview, user search/ban/unban/delete, payment review and verification, manual subscription grants, movie creation/deletion, advertising toggle and audit log.
+- TV channel, radio, notifications and broader app-settings screens are present as reserved modules but are not yet wired to management endpoints. Do not treat those controls as active until their backend APIs are implemented.
+- Existing `/adminpass` remains available as a fallback. The Admin app shares the AJ TV backend and database; it does not create a second user or subscription database.
