@@ -63,14 +63,14 @@ jobs:
               import re
               content = re.sub(r'<string name="admob_app_id">.*?</string>', entry, content)
           else:
-              content = content.replace("</resources>", entry + "\\n</resources>")
+              content = content.replace("</resources>", entry + "\n</resources>")
           strings.write_text(content)
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
           meta = '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />'
           if "com.google.android.gms.ads.APPLICATION_ID" not in content:
-              content = content.replace("<application", "<application\\n        " + meta, 1)
+              content = content.replace("<application", "<application\n        " + meta, 1)
           manifest.write_text(content)
           PY
 
