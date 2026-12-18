@@ -85,6 +85,38 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Register AJ TV OAuth deep link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(path)
+          root = tree.getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          activity = next((node for node in root.iter("activity") if node.get(android + "name", "").endswith("MainActivity")), None)
+          if activity is None:
+              raise SystemExit("MainActivity not found in AndroidManifest.xml")
+          exists = any(
+              intent.find("data") is not None
+              and intent.find("data").get(android + "scheme") == "ajtv"
+              and intent.find("data").get(android + "host") == "auth"
+              for intent in activity.findall("intent-filter")
+          )
+          if not exists:
+              intent = ET.SubElement(activity, "intent-filter")
+              ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+              ET.SubElement(intent, "data", {
+                  android + "scheme": "ajtv",
+                  android + "host": "auth",
+                  android + "path": "/callback"
+              })
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
       - name: Build APK
         run: |
           cd android
