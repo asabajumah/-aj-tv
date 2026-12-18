@@ -14,7 +14,8 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Selected sports and movie channel names/categories are marked Premium and gated behind an active AJ TV subscription.
 
 ### Accounts and subscriptions
-- Supabase email/password sign-up and sign-in.
+- Supabase email/password sign-up and sign-in, plus worldwide phone-number registration/sign-in by SMS OTP (requires an SMS provider configured in Supabase Auth).
+- Optional 30-day remembered sessions using Supabase refresh tokens; users can choose a temporary session instead.
 - Forgot-password email flow using Supabase Auth; configure the redirect URL in Supabase Auth settings.
 - In-app profile with subscription status, payment history, profile-picture upload and referral link.
 - One-time 24-hour trial claim per account.
@@ -37,6 +38,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Responsive mobile-first interface, dark/light theme, Home/Radio/TV/Saved/Profile navigation, About, Contact Us and Disclaimer pages.
 - Contact email displayed in the app: `info@asabajumah.top`.
 - PWA manifest, service-worker app/data caching and offline access to previously cached directories/favourites. Live streams, sign-in, payments and advertising still require internet.
+- Web Push notifications for subscribed browsers/PWAs. Owners can broadcast new-content and app-update announcements from the admin dashboard. Android WebView/native push support depends on platform notification support and is not a silent APK updater.
 - Capacitor Android configuration uses app ID `top.asabajumah.ajradiotv` and app name `AJ TV`.
 
 ## Subscription plans
@@ -74,7 +76,7 @@ Create a Supabase project and configure the following environment variables in V
 | `APP_BASE_URL` | Canonical deployed app URL, e.g. `https://radio.asabajumah.top` |
 | `ADMIN_PASSWORD` | Admin login password |
 | `ADMIN_SESSION_SECRET` | Long, random secret used to sign admin sessions |
-| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |
+| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |\n| `VAPID_PUBLIC_KEY` | Public Web Push application server key |\n| `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |\n| `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
 
 Run the SQL files in the Supabase SQL Editor in this order:
 
@@ -143,7 +145,7 @@ Ad placements are configured in `src/monetization.js`. The current implementatio
 ## Important production checks
 
 - Run all three SQL migrations in order and confirm all required tables/bucket/policies exist.
-- Set all Vercel environment variables; keep service-role and admin secrets private.
+- Set all Vercel environment variables; keep service-role, VAPID private key and admin secrets private. Configure a Supabase SMS provider before testing phone OTP. Generate a VAPID key pair and set the three push variables in Vercel.
 - Configure Supabase Auth email confirmation and password-reset redirect URLs.
 - Test registration, sign-in, password reset, profile image upload and referrals with test accounts.
 - Test premium gating and subscription expiry using verified test subscriptions.
