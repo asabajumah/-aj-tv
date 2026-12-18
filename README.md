@@ -26,7 +26,11 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 ### Admin
 - Admin page: `/adminpass`.
 - Admin login uses `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`.
-- Admin API supports user listing and online/offline presence, subscription grants, user ban/unban and deletion, payment review/approval, plan-price changes and the ads-enabled setting.
+- Red-themed owner dashboard with account counts, user search, online/offline presence, ban/unban and account deletion.
+- Owners can grant or permanently delete subscriptions, verify payments, change plan prices and control ads.
+- Movie manager supports Luganda movie metadata, poster URLs, authorized playback URLs, genres, drafts/publishing and premium/free flags. Video files are hosted by a video provider such as Bunny Stream; AJ TV stores playback references and metadata.
+- Moderator accounts sign in using their existing AJ TV email/password after the owner adds their registered email. Moderators can manage movies only; they cannot manage users, payments, subscriptions, staff or app settings.
+- Recent administrative actions are recorded in the audit log.
 - Online status is based on a recent presence heartbeat (within two minutes).
 
 ### App experience
@@ -138,7 +142,7 @@ Ad placements are configured in `src/monetization.js`. The current implementatio
 
 ## Important production checks
 
-- Run both SQL migrations in order and confirm all required tables/bucket/policies exist.
+- Run all three SQL migrations in order and confirm all required tables/bucket/policies exist.
 - Set all Vercel environment variables; keep service-role and admin secrets private.
 - Configure Supabase Auth email confirmation and password-reset redirect URLs.
 - Test registration, sign-in, password reset, profile image upload and referrals with test accounts.
