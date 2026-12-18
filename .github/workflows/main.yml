@@ -94,6 +94,7 @@ jobs:
           path = Path("android/app/src/main/AndroidManifest.xml")
           tree = ET.parse(path)
           root = tree.getroot()
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           android = "{http://schemas.android.com/apk/res/android}"
           activity = next((node for node in root.iter("activity") if node.get(android + "name", "").endswith("MainActivity")), None)
           if activity is None:
