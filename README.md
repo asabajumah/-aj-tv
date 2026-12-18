@@ -82,8 +82,10 @@ Run the SQL files in the Supabase SQL Editor in this order:
 
 1. `supabase/aj-tv-billing-schema.sql` — profiles, trials, subscriptions, payments, app settings and presence.
 2. `supabase/aj-tv-premium-referrals-profile.sql` — avatar storage, referral tables and referral reward trigger.
+3. `supabase/aj-tv-admin-expansion.sql` — movie catalogue, moderator roles and audit history.
+4. `supabase/aj-tv-push-notifications.sql` — device/browser push subscription records.
 
-The second migration expects the first migration to have been applied. Review SQL before running it on a production database. Configure Supabase Auth email templates and allowed redirect URLs for your deployed domain, including `/reset-password.html`.
+Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. Configure Supabase Auth email templates and allowed redirect URLs for your deployed domain, including `/reset-password.html`.
 
 ## Vercel deployment
 
@@ -144,7 +146,7 @@ Ad placements are configured in `src/monetization.js`. The current implementatio
 
 ## Important production checks
 
-- Run all three SQL migrations in order and confirm all required tables/bucket/policies exist.
+- Run all four SQL migrations in order and confirm all required tables/bucket/policies exist.
 - Set all Vercel environment variables; keep service-role, VAPID private key and admin secrets private. Configure a Supabase SMS provider before testing phone OTP. Generate a VAPID key pair and set the three push variables in Vercel.
 - Configure Supabase Auth email confirmation and password-reset redirect URLs.
 - Test registration, sign-in, password reset, profile image upload and referrals with test accounts.
