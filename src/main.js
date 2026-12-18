@@ -43,7 +43,7 @@ async function init(){
   }catch{}
   await stations();await Promise.all([loadWorldwideTV(),loadMovies()]);if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token'))await loadProfile();render();const pendingTx=sessionStorage.getItem('aj-pending-payment');if(pendingTx)watchPremiumPayment(pendingTx);
 }
-async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p);saveOffline('stations',S.stations)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}render()}
+async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetch('/api/content?type=radio').then(r=>r.ok?r.json():{stations:[]});const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
 function notice(t){let n=document.createElement('div');n.className='toast';n.textContent=t;document.body.append(n);setTimeout(()=>n.remove(),2800)}
 function card(s){let id=s.stationuuid;return `<article class="station"><button class="station-play" data-play="${esc(id)}"><img src="${esc(logo(s))}" onerror="this.src='https://placehold.co/100x100/173454/fff?text=RADIO'"><span><b>${esc(s.name)}</b><small>${esc(s.country||'Worldwide')} · ${esc((s.tags||'').split(',').slice(0,2).join(' · '))}</small></span><i>${S.current?.stationuuid===id&&S.playing?I.pause:I.play}</i></button><button class="fav ${S.fav.has(id)?'on':''}" data-fav="${esc(id)}">${I.heart}</button></article>`}
 function countryOpts(){return `<option>Worldwide</option>`+S.countries.map(c=>`<option ${S.country===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}
@@ -73,6 +73,8 @@ async function loadWorldwideTV(){
       meta=null;
     }
     if(!imported.length)throw new Error('No channels were found in the worldwide playlist.');
+    try{const managed=await fetch('/api/content?type=channels').then(r=>r.ok?r.json():{channels:[]});for(const x of managed.channels||[])imported.unshift({id:'aj-'+x.id,name:x.name,country:x.country,category:x.category,website:x.website,streamUrl:x.stream_url,embedUrl:x.embed_url,logoText:x.logo_text,logoUrl:x.logo_url,isPremium:!!x.is_premium,source:'aj-managed'})}catch{}
+
     const keep=S.tv.filter(c=>c.source!=='iptv-org');
     const seen=new Set(imported.map(c=>c.id));
     S.tv=[...keep,...imported.filter(c=>!keep.some(k=>k.id===c.id))];
