@@ -23,6 +23,7 @@ export async function initializeAds(isAdFree = () => false) {
     if (!consent?.canRequestAds) return;
     await AdMob.initialize();
     initialized = true;
+    foregroundReady = true;
     await syncBannerAds(isAdFree());
     await loadAppOpen();
   } catch (error) {
@@ -38,6 +39,7 @@ export async function syncBannerAds(adFree = false) {
       bannerVisible = false;
       return;
     }
+    if (bannerVisible) return;
     if (typeof AdMob.showBanner !== 'function') return;
     await AdMob.showBanner({
       adId: TEST_BANNER_ID,
