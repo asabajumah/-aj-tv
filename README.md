@@ -14,9 +14,11 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Selected sports and movie channel names/categories are marked Premium and gated behind an active AJ TV subscription.
 
 ### Accounts and subscriptions
-- Supabase email/password sign-up and sign-in, plus Facebook OAuth sign-in/registration (requires Facebook provider credentials configured in Supabase Auth).
+- Supabase email/password sign-up and sign-in, plus Google and Facebook OAuth sign-in/registration using the Supabase JavaScript client and PKCE callback handling.
 - Optional 30-day remembered sessions using Supabase refresh tokens; users can choose a temporary session instead.
 - Forgot-password email flow using Supabase Auth; configure the redirect URL in Supabase Auth settings.
+- First-login welcome and subscription onboarding page for newly registered users; returning users go directly to their account.
+- Subscription-based registered-device limits: Free/2-day/1-week = 1 device; 2-week = 2; 1-month = 3; 6-month = 5; 1-year = 8; Lifetime = 10. Users can remove old devices from the device-limit screen.
 - In-app profile with subscription status, payment history, profile-picture upload and referral link.
 - One-time 24-hour trial claim per account.
 - Subscription plan catalogue and server-side entitlement checks.
@@ -90,6 +92,7 @@ Run the SQL files in the Supabase SQL Editor in this order:
 2. `supabase/aj-tv-premium-referrals-profile.sql` — avatar storage, referral tables and referral reward trigger.
 3. `supabase/aj-tv-admin-expansion.sql` — movie catalogue, moderator roles and audit history.
 4. `supabase/aj-tv-push-notifications.sql` — device/browser push subscription records.
+5. `supabase/aj-tv-onboarding-devices.sql` — first-login onboarding completion and subscription device limits.
 
 Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. Configure Supabase Auth email templates and allowed redirect URLs for your deployed domain, including `/reset-password.html`.
 
@@ -195,6 +198,6 @@ Facebook OAuth returns to AJ TV with the Supabase session in the URL fragment; A
 4. Add this exact Authorized redirect URI to the Google OAuth client: `https://agvcfnsdpibbphfrblfq.supabase.co/auth/v1/callback`.
 5. Copy the Google Client ID and Client Secret into the Supabase Google provider settings and save.
 6. In Supabase Authentication → URL Configuration, allow `https://radio.asabajumah.top` (and any other exact AJ TV callback URLs you use).
-7. Deploy the latest GitHub commit. Users can then choose **Continue with Google** on the AJ TV profile page.
+7. Deploy the latest GitHub commit. Users can then choose **Continue with Google** on the AJ TV profile page. The current client uses Supabase JS PKCE callback handling so authorization codes are exchanged for a real session.
 
 Keep the Google Client Secret private. OAuth sign-in/registration is handled by Supabase; the app receives and stores the resulting session. Google OAuth may remain in testing mode until the app's audience/publishing settings and any verification requirements are completed.
