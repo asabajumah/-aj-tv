@@ -436,3 +436,5 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 /* Premium channel discovery */
 .premium-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:12px}.premium-section-heading span{color:var(--muted);font-size:10px}@media(max-width:650px){.mobile-nav{grid-template-columns:repeat(6,minmax(0,1fr))}.mobile-nav button{min-width:0}}
+
+.aj-push-overlay{position:fixed;inset:0;z-index:120;background:#020713d9;display:grid;place-items:center;padding:20px;backdrop-filter:blur(6px)}.aj-push-dialog{width:min(420px,100%);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:26px;text-align:center;box-shadow:0 24px 80px #0009}.aj-push-symbol{font-size:38px;margin-bottom:12px}.aj-push-dialog h2{margin:0 0 12px}.aj-push-dialog p{color:var(--muted);font-size:13px;line-height:1.65;margin:0 0 20px}.aj-push-dialog button{width:100%;margin:6px 0;padding:13px;border-radius:11px;font-weight:800}.aj-push-dialog small{display:block;color:var(--muted);font-size:10px;margin-top:12px}
