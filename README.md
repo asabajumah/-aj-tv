@@ -185,3 +185,16 @@ The endpoint does not verify the recipient's delivery status; it returns success
 5. Redeploy AJ TV after the GitHub changes. On the profile page, users can choose email/password or **Continue with Facebook**.
 
 Facebook OAuth returns to AJ TV with the Supabase session in the URL fragment; AJ TV stores the returned session in the same 30-day remembered-session flow used by email sign-in. Do not put the Facebook App Secret in Vercel frontend variables or GitHub.
+
+
+### Google sign-in setup
+
+1. In Supabase Dashboard, open Authentication → Sign In / Providers → Google and enable Google.
+2. In Google Cloud Console, create or select a project and configure the OAuth consent screen / Google Auth Platform branding and audience.
+3. Create an OAuth client ID with application type **Web application**.
+4. Add this exact Authorized redirect URI to the Google OAuth client: `https://agvcfnsdpibbphfrblfq.supabase.co/auth/v1/callback`.
+5. Copy the Google Client ID and Client Secret into the Supabase Google provider settings and save.
+6. In Supabase Authentication → URL Configuration, allow `https://radio.asabajumah.top` (and any other exact AJ TV callback URLs you use).
+7. Deploy the latest GitHub commit. Users can then choose **Continue with Google** on the AJ TV profile page.
+
+Keep the Google Client Secret private. OAuth sign-in/registration is handled by Supabase; the app receives and stores the resulting session. Google OAuth may remain in testing mode until the app's audience/publishing settings and any verification requirements are completed.
