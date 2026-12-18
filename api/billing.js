@@ -22,11 +22,17 @@ export default async function handler(req,res){
       const currentPlans=await getPlans(supabase);
       const {data:adSetting}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle();
       const {data:payments}=await supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20);
-      const {data:profile}=await supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code').eq('user_id',user.id).maybeSingle();
+      const {data:profile}=await supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle();
       const {data:referrals}=await supabase.from('aj_referrals').select('status').eq('referrer_id',user.id);
       const {count:daysEarned}=await supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id);
       const referralCode=profile?.referral_code||user.id.slice(0,8);
-      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
+    }
+    if(req.method==='POST'&&action==='complete-onboarding'){
+      const now=new Date().toISOString();
+      const {error}=await supabase.from('aj_profiles').upsert({user_id:user.id,onboarding_completed_at:now},{onConflict:'user_id'});
+      if(error)return json(res,500,{error:'Could not save your welcome setup.'});
+      return json(res,200,{ok:true,onboardingCompleted:true});
     }
     if(req.method==='POST'&&action==='trial'){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
