@@ -1,0 +1,31 @@
+import webpush from 'web-push';
+import {db,json,body,userFromRequest,adminCookie} from '../lib/aj.js';
+
+function configure(){const pub=process.env.VAPID_PUBLIC_KEY,priv=process.env.VAPID_PRIVATE_KEY;if(!pub||!priv)throw new Error('Push notifications are not configured. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel.');webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',pub,priv);return pub}
+export default async function handler(req,res){
+ try{
+  const supabase=db(),action=String(req.query?.action||'');
+  if(req.method==='GET'&&action==='public-key'){const key=configure();return json(res,200,{publicKey:key})}
+  if(req.method==='POST'&&action==='subscribe'){
+   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
+   const input=await body(req),sub=input.subscription;if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return json(res,400,{error:'Invalid push subscription'});
+   const {error}=await supabase.from('aj_push_subscriptions').upsert({user_id:user.id,endpoint:sub.endpoint,subscription:sub,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;
+   return json(res,200,{ok:true});
+  }
+  if(req.method==='POST'&&action==='unsubscribe'){
+   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
+   const input=await body(req);if(!input.endpoint)return json(res,400,{error:'Endpoint required'});
+   const {error}=await supabase.from('aj_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',input.endpoint);if(error)throw error;return json(res,200,{ok:true});
+  }
+  if(req.method==='POST'&&action==='broadcast'){
+   if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
+   configure();const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),url=String(input.url||'/').startsWith('/')?String(input.url||'/'):'/'; 
+   const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
+   let sent=0,failed=0;const expired=[];
+   await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
+   if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
+   return json(res,200,{ok:true,sent,failed});
+  }
+  return json(res,405,{error:'Unsupported push action'});
+ }catch(e){return json(res,500,{error:e.message||'Push service error'})}
+}
