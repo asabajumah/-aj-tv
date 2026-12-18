@@ -37,7 +37,7 @@ export default async function handler(req,res){
    if(error)throw error;if(!staff||!staff.is_active)return json(res,403,{error:'This account is not an active AJ TV moderator.'});
    setModCookie(res,staff.user_id);return json(res,200,{ok:true,role:'moderator'});
   }
-  if(action==='logout'){clearStaffCookies(res);clearAdminCookie(res);return json(res,200,{ok:true})}
+  if(action==='logout'){res.setHeader('Set-Cookie',['aj_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0','aj_mod=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);return json(res,200,{ok:true})}
   const supabase=db(),owner=adminCookie(req);let actor={id:null,label:'owner'},role=owner?'owner':'';
   if(!owner){
    const uid=modSession(req);
@@ -62,7 +62,7 @@ export default async function handler(req,res){
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
-  if(req.method==='GET'&&action==='staff'){
+  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}\n  if(req.method==='GET'&&action==='staff'){
    const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
    const rows=[];for(const s of data||[]){const {data:u}=await supabase.auth.admin.getUserById(s.user_id);rows.push({...s,email:u?.user?.email||'Unknown account'})}
    return json(res,200,{staff:rows});
