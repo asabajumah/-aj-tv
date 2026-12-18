@@ -76,7 +76,10 @@ Create a Supabase project and configure the following environment variables in V
 | `APP_BASE_URL` | Canonical deployed app URL, e.g. `https://radio.asabajumah.top` |
 | `ADMIN_PASSWORD` | Admin login password |
 | `ADMIN_SESSION_SECRET` | Long, random secret used to sign admin sessions |
-| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |\n| `VAPID_PUBLIC_KEY` | Public Web Push application server key |\n| `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |\n| `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
+| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |
+| `VAPID_PUBLIC_KEY` | Public Web Push application server key |
+| `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |
+| `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
 
 Run the SQL files in the Supabase SQL Editor in this order:
 
