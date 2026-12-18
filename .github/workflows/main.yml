@@ -121,7 +121,7 @@ jobs:
               print("AJ TV OAuth deep link already exists")
           else:
               activity = re.search(
-                  r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>(.*?)</activity>',
+                  r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>(.*?)</activity>',
                   content,
                   flags=re.DOTALL
               )
