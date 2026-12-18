@@ -20,7 +20,8 @@ async function audit(supabase,actor,action,targetType,targetId,details){
 }
 export default async function handler(req,res){
  try{
-  const action=String(req.query?.action||'');
+  const requestUrl=new URL(req.url||'/', 'https://aj-tv.local');
+  const action=String(req.query?.action||requestUrl.searchParams.get('action')||'');
   if(action==='health'&&req.method==='GET'){
    const checks={supabaseUrl:!!process.env.SUPABASE_URL,serviceRoleKey:!!process.env.SUPABASE_SERVICE_ROLE_KEY,adminPassword:!!process.env.ADMIN_PASSWORD,adminSessionSecret:!!process.env.ADMIN_SESSION_SECRET};
    const tables={};let database=false;
