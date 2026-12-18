@@ -27,7 +27,6 @@ let supabaseAuthClient=null;
 async function getSupabaseAuthClient(){if(supabaseAuthClient)return supabaseAuthClient;const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured.');supabaseAuthClient=createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:!Capacitor.isNativePlatform(),flowType:'pkce'}});return supabaseAuthClient}
 async function restoreOAuthSession(){try{const client=await getSupabaseAuthClient();const {data,error}=await client.auth.getSession();if(error)throw error;if(data?.session?.access_token){saveAuthSession(data.session,true);return true}return false}catch(error){const detail=String(error?.message||'');if(detail)console.warn('AJ TV OAuth callback:',detail);return false}}
 async function init(){
-  await registerNativeOAuthListener();
   await restoreOAuthSession();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   const [cachedTV,cachedStations,cachedCountries,cachedTags]=await Promise.all([readOffline('tv'),readOffline('stations'),readOffline('countries'),readOffline('tags')]);
@@ -197,6 +196,8 @@ async function registerNativeOAuthListener(){
   const launch=await App.getLaunchUrl();
   if(launch?.url)await handleNativeOAuthCallback(launch.url);
 }
+
+registerNativeOAuthListener().catch(error=>console.warn('AJ TV app-link listener:',error));
 
 async function startOAuth(provider){
   const button=$('#'+provider+'SignIn');
