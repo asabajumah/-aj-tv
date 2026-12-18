@@ -26,7 +26,7 @@ export default async function handler(req,res){
       const {data:referrals}=await supabase.from('aj_referrals').select('status').eq('referrer_id',user.id);
       const {count:daysEarned}=await supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id);
       const referralCode=profile?.referral_code||user.id.slice(0,8);
-      return json(res,200,{user:{id:user.id,email:user.email,created_at:user.created_at},profile:profile||{},referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,adFree:activeEntitlement(sub),adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='trial'){
       const input=await body(req);const planCode=String(input.planCode||'one_month');
