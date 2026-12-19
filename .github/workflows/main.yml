@@ -180,15 +180,29 @@ jobs:
 
       - name: Set Android app version
         env:
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.1.${{ github.run_number }}
+          VERSION_CODE: \${{ github.run_number }}
+          VERSION_NAME: 1.1.\${{ github.run_number }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import os, re
+          import os
           path = Path("android/app/build.gradle")
-          source = path.read_text()
-          source, code_count = re.subn(r'(?m)^([ \\t]*)versionCode\\s+\\d+\\s*
+          lines = path.read_text().splitlines()
+          code_found = name_found = False
+          for index, line in enumerate(lines):
+              stripped = line.strip()
+              indent = line[:len(line) - len(line.lstrip())]
+              if stripped.startswith("versionCode "):
+                  lines[index] = indent + "versionCode " + os.environ["VERSION_CODE"]
+                  code_found = True
+              elif stripped.startswith("versionName "):
+                  lines[index] = indent + 'versionName "' + os.environ["VERSION_NAME"] + '"'
+                  name_found = True
+          if not code_found or not name_found:
+              raise SystemExit("Could not safely set Android versionCode/versionName")
+          path.write_text("\\n".join(lines) + "\\n")
+          print("AJ TV version:", os.environ["VERSION_NAME"], "code:", os.environ["VERSION_CODE"])
+          PY
 
       - name: Rename APK
         run: |
