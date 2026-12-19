@@ -631,3 +631,26 @@ body:has(.iptv-player-modal){overflow:hidden}
  .trending-watch,.trending-list{padding:14px 17px}
  .trending-dots{margin-top:18px}
 }
+
+/* Unified poster-card layouts inspired by the supplied AJ TV reference */
+.poster-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px 16px;margin:16px 0 28px;align-items:start}
+.poster-card{min-width:0;background:transparent;border:0;overflow:visible}
+.poster-open{position:relative;display:block;width:100%;padding:0;aspect-ratio:2/3;border:1px solid #ffffff35;border-radius:17px;overflow:hidden;background:#111a28;box-shadow:0 2px 7px #0008;text-align:left}
+.poster-open img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .22s ease}
+.poster-open:active img{transform:scale(1.025)}
+.poster-ribbon{position:absolute;top:7px;left:0;max-width:90%;padding:6px 10px;border-radius:0 7px 7px 0;background:#e50920;color:white;font-size:9px;line-height:1.1;font-weight:900;letter-spacing:.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poster-ribbon.gold{background:#d5a32d;color:#211600}
+.poster-lock{position:absolute;right:6px;bottom:7px;padding:5px 7px;border-radius:5px;background:#090d15dc;color:#f8d37a;font-size:8px;font-weight:900}
+.poster-play-icon{position:absolute;right:8px;bottom:8px;width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#e50920;color:#fff;font-size:12px;box-shadow:0 2px 8px #0009}
+.poster-caption{padding:7px 3px 0;display:flex;flex-direction:column;gap:4px;text-align:center;min-width:0}
+.poster-caption b{font-size:clamp(10px,1.15vw,14px);line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.poster-caption small{font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.radio-poster .poster-open img{object-fit:cover;background:#111a28}
+.tv-poster .poster-open img{object-fit:cover;background:#111a28}
+.premium-poster-section{margin-top:30px}
+.premium-poster-section .premium-section-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.premium-poster-section .premium-section-heading b{font:800 18px Manrope,sans-serif}
+.premium-poster-section .premium-section-heading span{font-size:11px;color:var(--muted)}
+@media(max-width:1100px){.poster-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}}
+@media(max-width:700px){.poster-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}.poster-open{border-radius:15px}.poster-ribbon{top:6px;padding:5px 8px;font-size:8px}.poster-caption{padding-top:6px}.poster-caption b{font-size:11px}.poster-caption small{font-size:8px}}
+@media(max-width:360px){.poster-grid{gap:15px 8px}.poster-open{border-radius:12px}.poster-caption b{font-size:10px}}
