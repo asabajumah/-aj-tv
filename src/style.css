@@ -433,3 +433,7 @@ body:has(.iptv-player-modal){overflow:hidden}
 .movie-splash-card b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .movie-splash-card small{font-size:10px;color:#a8bed2}
 @media(max-width:700px){.movie-splash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.movie-tv-splash .section-heading{align-items:flex-start;flex-direction:column}}
+
+/* Subscription discount and device-limit labels */
+.plan-deal{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:#0d8b651a;color:#07845d;font-size:10px;font-style:normal;font-weight:900;letter-spacing:.02em}
+.profile-plan small{line-height:1.45}
