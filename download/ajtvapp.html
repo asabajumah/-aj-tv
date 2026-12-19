@@ -3,30 +3,86 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#090d18">
-<title>Download AJ TV</title>
+<meta name="theme-color" content="#f5f6fa">
+<meta name="description" content="Download the latest AJ TV Android app. Live television, radio, movies and series in one place.">
+<title>AJ TV – Android app</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#090d18;color:#f7f8fc}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#172447 0,#090d18 58%)}
-main{width:min(100%,440px);padding:32px 26px;border:1px solid #293653;border-radius:24px;background:#111a2b;box-shadow:0 24px 80px #0008;text-align:center}
-.logo{width:88px;height:88px;margin:0 auto 20px;border-radius:22px;display:grid;place-items:center;background:#202f53;color:#fff;font-size:30px;font-weight:900;letter-spacing:-2px}
-h1{font-size:30px;margin:0 0 8px}p{color:#aab6cb;line-height:1.55;margin:0 0 20px}
-.version{font-size:13px;color:#c5d2e8;margin:14px 0 22px}
-a{display:block;text-decoration:none;background:#3478f6;color:white;font-weight:750;padding:16px 18px;border-radius:14px}
-small{display:block;color:#8f9db5;line-height:1.5;margin-top:18px}
+:root{color-scheme:light;--bg:#f5f6fa;--surface:#fff;--surface2:#f0f2f7;--text:#171923;--muted:#626b7a;--line:#e4e7ee;--accent:#1769e0;--accent2:#e8f0fe;--shadow:0 10px 34px #1a2c4b12}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1118;--surface:#171c27;--surface2:#202736;--text:#f4f6fb;--muted:#a7b0c0;--line:#2b3444;--accent:#82adff;--accent2:#233653;--shadow:0 12px 36px #0005}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{height:64px;display:flex;align-items:center;gap:12px;padding:0 max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line);background:var(--surface)}
+.brand-icon{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#236be7,#7c4be8);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900;letter-spacing:-1px}
+.brand{font-weight:750;font-size:18px;letter-spacing:-.3px}.wrap{max-width:760px;margin:0 auto;padding:34px 20px 60px}
+.crumb{font-size:13px;color:var(--muted);margin:0 0 24px}
+.app{display:flex;gap:20px;align-items:center}.app-icon{width:104px;height:104px;flex:0 0 104px;border-radius:25px;background:linear-gradient(145deg,#236be7,#7c4be8);display:grid;place-items:center;color:white;font-size:37px;font-weight:900;letter-spacing:-3px;box-shadow:var(--shadow)}
+h1{font-size:30px;letter-spacing:-.8px;margin:0 0 5px}.developer{color:var(--accent);font-weight:650;font-size:15px}.subtitle{color:var(--muted);font-size:14px;margin-top:8px}
+.stats{display:flex;gap:0;flex-wrap:wrap;margin:26px 0 20px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{flex:1;min-width:120px;padding:0 15px;border-right:1px solid var(--line)}.stat:first-child{padding-left:0}.stat:last-child{border:0}
+.stat strong{display:block;font-size:14px}.stat span{font-size:12px;color:var(--muted);display:block;margin-top:5px}
+.download{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px 20px;background:var(--accent);color:white;text-decoration:none;border-radius:28px;font-size:16px;font-weight:750;box-shadow:0 6px 16px #1769e033}
+.download:focus-visible{outline:3px solid var(--text);outline-offset:3px}.download[aria-disabled=true]{opacity:.55;pointer-events:none}
+.status{min-height:22px;text-align:center;color:var(--muted);font-size:13px;margin:12px 0 26px}
+.section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:18px;box-shadow:var(--shadow)}
+h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.feature{display:flex;gap:12px;align-items:flex-start}.feature-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:var(--accent2);display:grid;place-items:center;color:var(--accent);font-size:18px}
+.feature strong{display:block;font-size:14px;margin:1px 0 4px}.feature span{display:block;font-size:12px;color:var(--muted);line-height:1.45}
+.updated{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:13px;color:var(--muted);padding-top:15px;margin-top:18px;border-top:1px solid var(--line)}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin:20px 4px 0;text-align:center}
+@media(max-width:520px){.wrap{padding-top:26px}.app{gap:15px}.app-icon{width:82px;height:82px;flex-basis:82px;border-radius:21px;font-size:31px}h1{font-size:25px}.features{grid-template-columns:1fr}.stat{min-width:33%;padding:0 10px}.stat strong{font-size:13px}}
 </style>
 </head>
 <body>
-<main>
-<div class="logo" aria-label="AJ TV">AJ</div>
-<h1>Download AJ TV</h1>
-<p>Watch live TV, listen to radio and enjoy entertainment on your Android device.</p>
-<div class="version" id="version">Checking the latest version…</div>
-<a id="download" href="/api/app-update?download=1">Download AJ TV for Android</a>
-<small>Android APK · The download is provided by the official AJ TV update service. If you already have AJ TV installed, keep the same app installed while updating.</small>
+<header><div class="brand-icon" aria-hidden="true">AJ</div><div class="brand">AJ TV</div></header>
+<main class="wrap">
+<p class="crumb">Apps &nbsp;›&nbsp; Entertainment &nbsp;›&nbsp; AJ TV</p>
+<section class="app" aria-label="AJ TV app">
+<div class="app-icon" aria-hidden="true">AJ</div>
+<div><h1>AJ TV</h1><div class="developer">Asaba Jumah</div><div class="subtitle">Live TV, radio, movies and series</div></div>
+</section>
+<div class="stats">
+<div class="stat"><strong>Entertainment</strong><span>Category</span></div>
+<div class="stat"><strong id="version">Latest</strong><span>Version</span></div>
+<div class="stat"><strong>Android</strong><span>Platform</span></div>
+</div>
+<a class="download" id="download" href="/api/app-update?download=1"><span aria-hidden="true">↓</span> Download latest AJ TV</a>
+<div class="status" id="status" role="status" aria-live="polite">Checking the latest release…</div>
+<section class="section">
+<h2>About this app</h2>
+<p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0">Enjoy entertainment in one app. Discover television channels, listen to radio stations, and explore movies and series from your Android device.</p>
+<div class="updated"><span>Last updated</span><strong id="updated" style="color:var(--text);font-weight:650">Checking…</strong></div>
+</section>
+<section class="section">
+<h2>What you can do</h2>
+<div class="features">
+<div class="feature"><div class="feature-icon">▣</div><div><strong>Live TV</strong><span>Browse available TV channels and watch in the app.</span></div></div>
+<div class="feature"><div class="feature-icon">♫</div><div><strong>Radio</strong><span>Listen to radio stations from different places.</span></div></div>
+<div class="feature"><div class="feature-icon">▶</div><div><strong>Movies &amp; series</strong><span>Discover entertainment and continue watching in the app.</span></div></div>
+<div class="feature"><div class="feature-icon">♡</div><div><strong>Saved favourites</strong><span>Keep track of content you want to find again.</span></div></div>
+</div>
+</section>
+<p class="note">This page always offers the newest published AJ TV Android app release. Older builds and admin apps are not listed. To update, install the downloaded APK over your existing AJ TV app; do not uninstall first. Android may ask you to allow installation from this browser.</p>
 </main>
 <script>
-(async()=>{const v=document.getElementById('version');try{const r=await fetch('/api/app-update',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unavailable');v.textContent='Latest release: '+(d.name||d.tag_name)+' · '+(Math.round((d.assets?.[0]?.size||0)/1048576*10)/10)+' MB';}catch(e){v.textContent='Latest version information is temporarily unavailable. You can still try the download button.';}})();
+(async()=>{
+ const status=document.getElementById('status'),version=document.getElementById('version'),updated=document.getElementById('updated'),button=document.getElementById('download');
+ try{
+  const response=await fetch('/api/app-update',{cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Latest release unavailable');
+  version.textContent=data.version||data.tag_name||'Latest';
+  if(data.updated_at){
+   const date=new Date(data.updated_at);
+   updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(date);
+  }else updated.textContent='Unavailable';
+  status.textContent='Latest version ready · '+(Math.max(1,Math.round((data.assets?.[0]?.size||0)/1048576*10)/10))+' MB';
+  button.href=data.download_url||'/api/app-update?download=1';
+ }catch(error){
+  status.textContent='Could not check the latest release right now. Please try again later.';
+  updated.textContent='Unavailable';
+  button.setAttribute('aria-disabled','true');
+  button.removeAttribute('href');
+ }
+})();
 </script>
 </body>
 </html>
