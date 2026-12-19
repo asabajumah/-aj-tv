@@ -842,3 +842,43 @@ body:has(.iptv-player-modal){overflow:hidden}
 :root[data-theme="light"] .aj-update-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
 :root[data-theme="light"] .aj-update-versions{background:#f2f6fa!important;color:#62748a!important}
 @media(max-width:850px){:root[data-theme="light"] .nav{background:#fff!important;box-shadow:0 10px 40px #18314d22!important}}
+
+
+/* Light mode overrides for the cinema/player and discovery screens */
+:root[data-theme="light"] .home-hero{background:linear-gradient(125deg,#eaf4ff,#f7fbff 60%,#eaf8f5)!important;border-color:#d8e6f3!important;color:#17263a!important}
+:root[data-theme="light"] .home-hero h1,:root[data-theme="light"] .home-hero h2,:root[data-theme="light"] .home-hero p{color:#17263a!important}
+:root[data-theme="light"] .sports-section{background:linear-gradient(145deg,#fff,#edf4fa)!important;border-color:#dce5ef!important;color:#17263a!important}
+:root[data-theme="light"] .floating-tag{background:#fff!important;color:#52657b!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .floating-tag b{color:#17263a!important}
+:root[data-theme="light"] .hero-secondary{background:#fff!important;color:#17263a!important;border-color:#cbd9e8!important}
+:root[data-theme="light"] .movie-splash-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .movie-splash-card h2,:root[data-theme="light"] .movie-splash-card b,:root[data-theme="light"] .movie-splash-card p{color:#17263a!important}
+:root[data-theme="light"] .tv-modal{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .tv-modal-head{background:#f4f7fb!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .tv-modal-head h2,:root[data-theme="light"] .tv-modal-head b{color:#17263a!important}
+:root[data-theme="light"] .tv-modal-head button{background:#e8eff7!important;color:#26384d!important}
+:root[data-theme="light"] .tv-player-tools,:root[data-theme="light"] .tv-modal-foot,:root[data-theme="light"] .player-channel-browser{background:#f4f7fb!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .quality-control select,:root[data-theme="light"] .player-tool-btn{background:#fff!important;color:#26384d!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .player-tool-btn:hover,:root[data-theme="light"] .player-channel-item:hover{background:#edf4fa!important}
+:root[data-theme="light"] .player-channel-item{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .player-channel-item img,:root[data-theme="light"] .player-channel-item i{background:#edf2f7!important}
+:root[data-theme="light"] .movie-watch-modal{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .movie-watch-modal .tv-modal-head{background:#f4f7fb!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .movie-watch-modal .tv-modal-head button{background:#e8eff7!important;color:#26384d!important}
+:root[data-theme="light"] .movie-player-details h1,:root[data-theme="light"] .movie-player-recommend .player-browser-heading h3{color:#17263a!important}
+:root[data-theme="light"] .movie-player-tags span{background:#edf2f7!important;color:#35475d!important}
+:root[data-theme="light"] .movie-player-tags .movie-player-highlight{background:#fff0f1!important;color:#b42335!important;border-color:#f5c5ca!important}
+:root[data-theme="light"] .movie-player-icon{background:#edf2f7!important;color:#26384d!important}
+:root[data-theme="light"] .movie-recommend-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .movie-recommend-card img{background:#edf2f7!important}
+:root[data-theme="light"] .tv-watch-modal .quality-control select,:root[data-theme="light"] .tv-watch-modal .player-tool-btn{background:#fff!important;color:#26384d!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .tv-watch-modal .tv-recommend-card img,:root[data-theme="light"] .tv-watch-modal .tv-recommend-logo{background:#edf2f7!important}
+:root[data-theme="light"] .stream-hero{background-color:#e9f1f8!important}
+:root[data-theme="light"] .stream-hero h1,:root[data-theme="light"] .stream-hero-mark{color:#17263a!important;text-shadow:none!important}
+:root[data-theme="light"] .stream-mylist{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .stream-poster img{background:#edf2f7!important}
+:root[data-theme="light"] .aj-refresh-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .aj-push-overlay{background:#e8eef6d9!important}
+:root[data-theme="light"] .aj-push-dialog{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .loading-logo{background:#e8eff7!important}
+:root[data-theme="light"] .boot-splash{background:#f4f7fb!important}
