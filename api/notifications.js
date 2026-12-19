@@ -1,0 +1,31 @@
+import {db,json,body,userFromRequest} from '../lib/aj.js';
+export default async function handler(req,res){
+ try{
+  const supabase=db(),user=await userFromRequest(req,supabase);
+  if(!user)return json(res,401,{error:'Sign in required.'});
+  if(req.method==='GET'){
+   const {data,error}=await supabase.from('aj_notifications').select('id,title,body,target_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+   if(error)throw error;const rows=data||[];return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length});
+  }
+  if(req.method==='POST'){
+   const input=await body(req),action=String(input.action||'');
+   if(action==='request-movie'){
+    const title=String(input.title||'').trim(),year=input.year?Number(input.year):null,notes=String(input.notes||'').trim().slice(0,500);
+    if(!title||title.length>180)return json(res,400,{error:'Enter a movie title (up to 180 characters).'});
+    if(year!==null&&(!Number.isInteger(year)||year<1900||year>2100))return json(res,400,{error:'Enter a valid release year.'});
+    const {data:request,error}=await supabase.from('aj_movie_requests').insert({user_id:user.id,movie_title:title,release_year:year,notes}).select('id').single();if(error)throw error;
+    const message='The movie you have requested will be added in 48 hours.';
+    const {error:notifyError}=await supabase.from('aj_notifications').insert({user_id:user.id,title:'Movie request received',body:message,target_url:'/notifications',notification_type:'movie_request',related_id:request.id});if(notifyError)throw notifyError;
+    return json(res,201,{ok:true,requestId:request.id,message});
+   }
+   if(action==='read'){
+    const id=String(input.id||'');if(!id)return json(res,400,{error:'Notification ID required.'});
+    const {error}=await supabase.from('aj_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);if(error)throw error;return json(res,200,{ok:true});
+   }
+   if(action==='read-all'){
+    const {error}=await supabase.from('aj_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('user_id',user.id).eq('is_read',false);if(error)throw error;return json(res,200,{ok:true});
+   }
+  }
+  res.setHeader('Allow','GET, POST');return json(res,405,{error:'Method not allowed.'});
+ }catch(error){console.error('AJ TV notifications:',error);return json(res,500,{error:'Notifications are temporarily unavailable.'})}
+}
