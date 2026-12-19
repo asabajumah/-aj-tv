@@ -162,23 +162,34 @@ function play(s){if(!s?.url_resolved)return notice('No playable stream URL for t
 let ajPullRefreshInstalled=false;
 function installPullToRefresh(){
  if(ajPullRefreshInstalled)return;ajPullRefreshInstalled=true;
- let startY=0,active=false,indicator=null;
- const clear=()=>{active=false;if(indicator){indicator.remove();indicator=null}};
+ let startY=0,lastY=0,tracking=false,indicator=null;
+ const atTop=()=>((document.scrollingElement?.scrollTop??window.scrollY??0)<=2);
+ const clear=()=>{tracking=false;if(indicator){indicator.remove();indicator=null}};
+ const show=(distance)=>{
+  if(!indicator){indicator=document.createElement('div');indicator.className='aj-pull-refresh-indicator';indicator.setAttribute('role','status');document.body.append(indicator)}
+  indicator.textContent=distance>=88?'↑ Release to refresh':'↓ Pull down to refresh';
+  indicator.style.transform='translate(-50%,'+Math.min(30,Math.max(0,distance*.32))+'px)';
+ };
  window.addEventListener('touchstart',event=>{
-  if(event.touches.length!==1||window.scrollY>2||document.querySelector('.tv-modal')){active=false;return}
-  if(event.target?.closest?.('.stream-rail,.movie-recommend-rail,.tv-recommend-rail,[data-scroll-lock]')){active=false;return}
-  startY=event.touches[0].clientY;active=true;
+  if(event.touches.length!==1||!atTop()||document.querySelector('.tv-modal,.iptv-player-modal')){tracking=false;return}
+  startY=lastY=event.touches[0].clientY;tracking=true;
  },{passive:true});
  window.addEventListener('touchmove',event=>{
-  if(!active||event.touches.length!==1)return;
-  const distance=event.touches[0].clientY-startY;if(distance<=0)return;
-  if(!indicator){indicator=document.createElement('div');indicator.className='aj-pull-refresh-indicator';indicator.textContent='↓ Pull to refresh';document.body.append(indicator)}
-  indicator.textContent=distance>90?'↑ Release to refresh':'↓ Pull to refresh';
-  indicator.style.transform='translate(-50%,'+Math.min(24,distance*.28)+'px)';
+  if(!tracking||event.touches.length!==1)return;
+  lastY=event.touches[0].clientY;
+  const distance=lastY-startY;
+  if(distance>8&&atTop())show(distance);
+  else if(distance<0)clear();
  },{passive:true});
- window.addEventListener('touchend',event=>{
-  if(!active)return;const distance=event.changedTouches?.[0]?.clientY-startY;
-  if(distance>=90&&!document.querySelector('.tv-modal')){if(indicator)indicator.textContent='Refreshing AJ TV…';window.location.reload();return}
+ window.addEventListener('touchend',()=>{
+  if(!tracking)return;
+  const distance=lastY-startY;
+  if(distance>=88&&atTop()&&!document.querySelector('.tv-modal,.iptv-player-modal')){
+   tracking=false;
+   if(indicator)indicator.textContent='Refreshing AJ TV…';
+   window.location.reload();
+   return;
+  }
   clear();
  },{passive:true});
  window.addEventListener('touchcancel',clear,{passive:true});
