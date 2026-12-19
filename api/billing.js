@@ -17,7 +17,39 @@ export default async function handler(req,res){
     }
     const user=await userFromRequest(req,supabase);
     if(!user)return json(res,401,{error:'Sign in required'});
-    if(req.method==='GET'&&action==='payment-status'){const tx=String(req.query?.tx_ref||'');if(!tx)return json(res,400,{error:'Missing payment reference.'});const {data:payment,error}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();if(error)return json(res,500,{error:'Could not check payment status.'});if(!payment)return json(res,404,{error:'Payment reference not found.'});const subscription=await latestSubscription(supabase,user.id);return json(res,200,{status:payment.status,active:payment.status==='verified'&&activeEntitlement(subscription),payment,subscription:payment.status==='verified'?subscription:null})}
+    if(req.method==='GET'&&action==='payment-status'){
+      const tx=String(req.query?.tx_ref||'');if(!tx)return json(res,400,{error:'Missing payment reference.'});
+      const {data:payment,error}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at,request_response').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();
+      if(error)return json(res,500,{error:'Could not check payment status.'});
+      if(!payment)return json(res,404,{error:'Payment reference not found.'});
+      if(payment.status==='pending'){
+        let saved={};try{saved=typeof payment.request_response==='string'?JSON.parse(payment.request_response):(payment.request_response||{})}catch{}
+        const transactionId=String(saved.jjuma_transaction_id||'');
+        if(transactionId&&process.env.JJUMA_SECRET_KEY){
+          const vr=await fetch('https://api.jjuma.com/api/v1/payments/verify/'+encodeURIComponent(transactionId),{headers:{Authorization:'Bearer '+process.env.JJUMA_SECRET_KEY,Accept:'application/json'}});
+          const vd=await vr.json().catch(()=>({}));
+          const verified=vd?.data||{};
+          if(vr.ok&&verified.status==='successful'&&Number(verified.amount)===Number(payment.amount_ugx)&&String(verified.currency||'').toUpperCase()==='UGX'){
+            const {data:claimed}=await supabase.from('aj_payments').update({status:'processing'}).eq('tx_ref',tx).eq('user_id',user.id).eq('status','pending').select('tx_ref').maybeSingle();
+            if(claimed){
+              const current=await latestSubscription(supabase,user.id);
+              const now=new Date().toISOString();
+              const plan=(await getPlans(supabase))[payment.plan_code];
+              if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
+              const subscriptionRow={user_id:user.id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)};
+              const {error:subError}=await supabase.from('aj_subscriptions').insert(subscriptionRow);
+              if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
+              await supabase.from('aj_payments').update({status:'verified',request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('tx_ref',tx);
+            }
+          }else if(vr.ok&&['failed','cancelled','refunded','reversed'].includes(String(verified.status||''))){
+            await supabase.from('aj_payments').update({status:verified.status}).eq('tx_ref',tx).eq('status','pending');
+          }
+        }
+      }
+      const {data:updated}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();
+      const subscription=await latestSubscription(supabase,user.id);
+      return json(res,200,{status:updated?.status||payment.status,active:updated?.status==='verified'&&activeEntitlement(subscription),payment:updated||payment,subscription:updated?.status==='verified'?subscription:null});
+    }
     if(req.method==='GET'&&action==='me'){
       const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult]=await Promise.all([
         latestSubscription(supabase,user.id),
@@ -58,17 +90,25 @@ export default async function handler(req,res){
       if(!plan)return json(res,400,{error:'Choose a valid plan.'});
       const phone=String(input.phone||'').replace(/[^0-9+]/g,'');
       if(!phone)return json(res,400,{error:'Enter your mobile-money phone number.'});
-      const apiKey=process.env.JPESA_API_KEY;
-      if(!apiKey)return json(res,503,{error:'JPesa is not connected yet. Payment setup will be enabled after merchant credentials are added.'});
+      const secret=process.env.JJUMA_SECRET_KEY;
+      if(!secret)return json(res,503,{error:'JJuma is not connected yet. Add JJUMA_SECRET_KEY to Vercel environment variables.'});
       const tx='AJTV-'+crypto.randomUUID();
-      const callback=new URL('/api/billing?action=jpesa-callback',process.env.APP_BASE_URL||'https://www.asabajumah.top').href;
-      const xml='<?xml version="1.0" encoding="ISO-8859-1"?><g7bill><_key_>'+apiKey+'</_key_><cmd>account</cmd><action>credit</action><pt>mm</pt><mobile>'+phone+'</mobile><amount>'+plan.price+'</amount><callback>'+callback+'</callback><tx>'+tx+'</tx><description>AJ TV '+plan.label+'</description></g7bill>';
+      const base=(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/$/,'');
+      const callback=base+'/?payment=return&tx_ref='+encodeURIComponent(tx);
       const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:plan.price,phone,status:'pending'});
       if(insertError)return json(res,500,{error:'Could not create payment record.'});
-      const response=await fetch('https://jpesa.com/api/',{method:'POST',headers:{'Content-Type':'text/xml'},body:xml});
-      const raw=await response.text();
-      await supabase.from('aj_payments').update({request_response:raw.slice(0,4000)}).eq('tx_ref',tx);
-      return json(res,200,{ok:true,tx_ref:tx,status:'pending',provider_response:raw,message:'Payment request submitted. Access is enabled only after JPesa payment verification.'});
+      const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:Number(plan.price),currency:'UGX',description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,customer_phone:phone,external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,metadata:{aj_tv_user_id:user.id,plan_code:planCode}})});
+      const result=await response.json().catch(()=>({}));
+      const paymentUrl=result?.data?.payment_url||result?.data?.checkout_url;
+      const transactionId=result?.data?.transaction_id;
+      if(!response.ok||!transactionId||!paymentUrl){
+        await supabase.from('aj_payments').update({status:'failed',request_response:JSON.stringify({provider:'jjuma',error:result?.message||result?.detail||'JJuma could not create checkout.'})}).eq('tx_ref',tx);
+        return json(res,response.status>=400&&response.status<600?response.status:502,{error:result?.message||result?.detail||'JJuma could not create the payment. Check that UGX is enabled on your JJuma account.'});
+      }
+      let checkout;try{checkout=new URL(paymentUrl)}catch{return json(res,502,{error:'JJuma returned an invalid checkout link.'});}
+      if(checkout.protocol!=='https:'||checkout.hostname!=='pay.jjuma.com')return json(res,502,{error:'JJuma returned an untrusted checkout link.'});
+      await supabase.from('aj_payments').update({request_response:JSON.stringify({provider:'jjuma',jjuma_transaction_id:transactionId,checkout_url:checkout.toString(),reference:result?.data?.reference||null})}).eq('tx_ref',tx);
+      return json(res,200,{ok:true,tx_ref:tx,status:'pending',payment_url:checkout.toString(),message:'Continue to JJuma checkout. Your AJ TV plan activates only after payment verification.'});
     }
     return json(res,405,{error:'Unsupported action'});
   }catch(e){return json(res,500,{error:e.message||'Server error'});}
