@@ -19,7 +19,8 @@
     "@capacitor/app": "^7.0.1",
     "@capacitor/browser": "^7.0.1",
     "@capacitor/filesystem": "^7.1.0",
-    "@capacitor/file-transfer": "1.0.12"
+    "@capacitor/file-transfer": "1.0.12",
+    "nodemailer": "10.6.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
