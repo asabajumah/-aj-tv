@@ -142,7 +142,7 @@ export default async function handler(req,res){
     if(contentType==='episode'&&(!movie.series_id||!movie.episode_number||movie.episode_number<1||!movie.season_number||movie.season_number<1))return json(res,400,{error:'Select a series and enter valid season and episode numbers.'});
     if(contentType==='episode'){const {data:parent,error:parentError}=await supabase.from('aj_movies').select('id,content_type').eq('id',movie.series_id).maybeSingle();if(parentError)throw parentError;if(!parent||parent.content_type!=='series')return json(res,400,{error:'The selected series could not be found.'});}
     if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
-    if(movie.download_url&&!/^https?:\\/\\//i.test(movie.download_url))return json(res,400,{error:'Download URL must use HTTP or HTTPS.'});
+    if(movie.download_url&&!/^https?:\/\//i.test(movie.download_url))return json(res,400,{error:'Download URL must use HTTP or HTTPS.'});
     let result;
     if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title})}
     else{if(!input.id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_updated',contentType,data.id,{title:data.title})}
