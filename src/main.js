@@ -43,7 +43,7 @@ async function checkForAppUpdate(){
   const [info,response]=await Promise.all([App.getInfo(),fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}})]);
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-build-(\\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
   const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>x.name==='AJ TV.apk');
