@@ -1,6 +1,7 @@
 export function professionalHome(S, helpers) {
   const { esc } = helpers;
   const movies=(S.movies||[]).filter(m=>m.is_published!==false);
+  const series=(S.series||[]).filter(m=>m.is_published!==false);
   const tv=(S.tv||[]).filter(x=>x.is_published!==false);
   const radio=S.stations||[];
   const items=(S.trending||[]).filter(x=>x&&['movie','tv','radio'].includes(x.type)&&x.id&&x.title).slice(0,10);S.homeBannerCount=items.length;
@@ -14,12 +15,14 @@ export function professionalHome(S, helpers) {
   const tvCard=c=>helpers.tvPoster?helpers.tvPoster(c):'<button class="poster-open" data-tvplay="'+esc(c.id)+'"><img src="'+esc(c.logoUrl||'')+'" alt="'+esc(c.name)+'"><span class="poster-ribbon">LIVE TV</span></button><div class="poster-caption"><b>'+esc(c.name)+'</b></div>';
   const radioCard=r=>helpers.radioPoster?helpers.radioPoster(r):'<button class="poster-open" data-play="'+esc(r.stationuuid)+'"><img src="'+esc(r.favicon||'')+'" alt="'+esc(r.name)+'"><span class="poster-ribbon">LIVE RADIO</span></button><div class="poster-caption"><b>'+esc(r.name)+'</b></div>';
   const movieRail=movies.slice(0,18).map(movieCard).join('');
+  const seriesRail=series.slice(0,18).map(m=>helpers.seriesPoster?helpers.seriesPoster(m):'<button class="poster-open" data-series-open="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'"><span class="poster-ribbon">SERIES</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>').join('');
   const tvRail=tv.slice(0,18).map(tvCard).join('');
   const radioRail=radio.slice(0,16).map(radioCard).join('');
   const rail=(title,kicker,items,empty,action)=>'<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">'+kicker+'</span><h2>'+title+'</h2></div><button class="stream-seeall" data-page="'+action+'">See all ›</button></div><div class="poster-grid home-poster-grid">'+(items||empty)+'</div></section>';
   const categoryButtons=['Football','News','Movies','Music','Gospel','Entertainment'].map((x,i)=>'<button class="stream-category" data-interest="'+x.toLowerCase()+'"><span>'+['⚽','◉','▣','♫','✦','✧'][i]+'</span><b>'+x+'</b></button>').join('');
   return '<div class="stream-home">'+banner+
     rail('Latest movies on AJ TV','JUST ADDED',movieRail,'<p class="stream-empty">New movies will appear here when published.</p>','movies')+
+    rail('Series on AJ TV','SEASONS & EPISODES',seriesRail,'<p class="stream-empty">New series will appear here when published.</p>','series')+
     rail('Live TV channels','WATCH LIVE',tvRail,'<p class="stream-empty">TV channels are loading. Please check your connection.</p>','tv')+
     rail('Popular radio stations','LISTEN NOW',radioRail,'<p class="stream-empty">Radio stations are loading.</p>','radio')+
     '<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">FIND SOMETHING TO WATCH</span><h2>Browse categories</h2></div></div><div class="stream-categories">'+categoryButtons+'</div></section>'+
