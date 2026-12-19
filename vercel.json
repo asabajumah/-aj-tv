@@ -3,6 +3,18 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/download/ajtvappadmin",
+      "destination": "/download/ajtvappadmin.html"
+    },
+    {
+      "source": "/download/ajtvappadmin/",
+      "destination": "/download/ajtvappadmin.html"
+    },
+    {
+      "source": "/api/admin-app-update",
+      "destination": "/api/catalog?type=admin-app-update"
+    },
+    {
       "source": "/api/config",
       "destination": "/api/catalog?type=config"
     },
