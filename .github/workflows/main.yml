@@ -180,8 +180,8 @@ jobs:
 
       - name: Set Android app version
         env:
-          VERSION_CODE: \${{ github.run_number }}
-          VERSION_NAME: 1.1.\${{ github.run_number }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -200,7 +200,7 @@ jobs:
                   name_found = True
           if not code_found or not name_found:
               raise SystemExit("Could not safely set Android versionCode/versionName")
-          path.write_text("\\n".join(lines) + "\\n")
+          path.write_text("\n".join(lines) + "\n")
           print("AJ TV version:", os.environ["VERSION_NAME"], "code:", os.environ["VERSION_CODE"])
           PY
 
