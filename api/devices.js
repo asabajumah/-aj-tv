@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 const DEFAULT_LIMITS={two_days:1,one_week:1,two_weeks:2,one_month:3,six_months:5,one_year:8,lifetime:10};
 
 async function sendDeviceReplacementEmail(user,oldDevice,newLabel){
- const gmailUser=process.env.GMAIL_USER,appPassword=String(process.env.GMAIL_APP_PASSWORD||'').replace(/\\s+/g,'');
+ const gmailUser=process.env.GMAIL_USER,appPassword=String(process.env.GMAIL_APP_PASSWORD||'').replace(/\s+/g,'');
  if(!gmailUser||!appPassword||!user.email)return {sent:false,reason:'email_not_configured'};
  const oldLabel=String(oldDevice?.label||'Another device').replace(/[<>]/g,'');
  const currentLabel=String(newLabel||'New device').replace(/[<>]/g,'');
@@ -16,7 +16,8 @@ async function sendDeviceReplacementEmail(user,oldDevice,newLabel){
  const html='<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#18202b"><h2>AJ TV device security notice</h2><p>Hello,</p><p>One of your registered AJ TV devices ('+oldLabel+') has been logged out because your subscription reached its device limit.</p><p>Your new device ('+currentLabel+') has now been added. Please sign in to AJ TV on the new device to continue watching.</p><p>If you did not make this change, please update your password and contact AJ TV support.</p><p>Regards,<br>AJ TV Support</p></div>';
  await transporter.sendMail({from:{name:'AJ TV',address:gmailUser},to:user.email,subject:'AJ TV: one of your devices was logged out',text,html});
  return {sent:true};
-}\nasync function deviceList(supabase,userId){const {data,error}=await supabase.from('aj_user_devices').select('id,device_key,label,first_seen,last_seen').eq('user_id',userId).order('last_seen',{ascending:false});if(error)throw error;return data||[]}
+}
+async function deviceList(supabase,userId){const {data,error}=await supabase.from('aj_user_devices').select('id,device_key,label,first_seen,last_seen').eq('user_id',userId).order('last_seen',{ascending:false});if(error)throw error;return data||[]}
 export default async function handler(req,res){
  try{
   const supabase=db(),user=await userFromRequest(req,supabase);
