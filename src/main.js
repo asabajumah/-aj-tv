@@ -63,38 +63,23 @@ async function loadWorldwideTV(){
   if(S.tvWorldLoading)return;
   S.tvWorldLoading=true;render();
   try{
-    const response=await fetch('https://iptv-org.github.io/iptv/index.country.m3u',{cache:'no-cache'});
-    if(!response.ok)throw new Error('HTTP '+response.status);
-    const lines=(await response.text()).replace(/^\uFEFF/,'').split(/\r?\n/);
-    const imported=[];let meta=null;
-    for(const raw of lines){
-      const line=raw.trim();if(!line)continue;
-      if(line.startsWith('#EXTINF:')){
-        const comma=line.lastIndexOf(',');
-        const attrs=line.slice(0,comma>-1?comma:undefined);
-        const get=key=>{const m=attrs.match(new RegExp('(?:^|\\s)'+key+'="([^"]*)"','i'));return m?m[1]:''};
-        meta={name:(comma>-1?line.slice(comma+1).trim():'')||get('tvg-name')||'TV channel',logo:get('tvg-logo'),country:get('group-title')||'Worldwide',id:get('tvg-id')||''};
-        continue;
-      }
-      if(line.startsWith('#')||!meta)continue;
-      try{
-        const u=new URL(line);if(!['http:','https:'].includes(u.protocol)){meta=null;continue}
-        imported.push({id:'world-'+(meta.id||u.href),name:meta.name,country:meta.country,category:'Worldwide',website:'',streamUrl:u.href,embedUrl:'',logoText:meta.name.split(' ').map(x=>x[0]).slice(0,3).join(''),logoUrl:meta.logo,source:'iptv-org'});
-      }catch{}
-      meta=null;
-    }
-    if(!imported.length)throw new Error('No channels were found in the worldwide playlist.');
-    try{const managed=await fetch('/api/content?type=channels').then(r=>r.ok?r.json():{channels:[]});for(const x of managed.channels||[])imported.unshift({id:'aj-'+x.id,name:x.name,country:x.country,category:x.category,website:x.website,streamUrl:x.stream_url,embedUrl:x.embed_url,logoText:x.logo_text,logoUrl:x.logo_url,isPremium:!!x.is_premium,source:'aj-managed'})}catch{}
-
-    const keep=S.tv.filter(c=>c.source!=='iptv-org');
-    let failed=[];try{failed=JSON.parse(localStorage.getItem('aj-unavailable-tv')||'[]')}catch{}
-    const seen=new Set(imported.map(c=>c.id));
-    S.tv=[...keep,...imported.filter(c=>!keep.some(k=>k.id===c.id))].filter(c=>!failed.includes(String(c.id)));
+    // Only channels explicitly added and published by the AJ TV owner are listed.
+    // The unverified public IPTV directory has been removed from the app.
+    const response=await fetch('/api/content?type=channels',{cache:'no-store'});
+    if(!response.ok)throw new Error('Could not load AJ TV approved channels.');
+    const managed=await response.json();
+    S.tv=(managed.channels||[]).filter(x=>{
+      const stream=String(x.stream_url||'').trim(),embed=String(x.embed_url||'').trim();
+      return (stream.startsWith('https://')||stream.startsWith('http://')||embed.startsWith('https://')||embed.startsWith('http://'));
+    }).map(x=>({id:'aj-'+x.id,name:x.name,country:x.country,category:x.category,website:x.website,streamUrl:x.stream_url,embedUrl:x.embed_url,logoText:x.logo_text,logoUrl:x.logo_url,isPremium:!!x.is_premium,source:'aj-managed'}));
     saveOffline('tv',S.tv);
     S.tvWorldLoaded=true;S.tvCat='All';S.tvCountry='All';S.tvSearch='';refreshChannelPicks();
-    notice('Worldwide directory loaded: '+imported.length+' channels.');
-  }catch(error){const cached=await readOffline('tv');if(Array.isArray(cached)&&cached.length){S.tv=cached;S.tvWorldLoaded=true;refreshChannelPicks();notice('Offline mode: showing your saved channel directory.')}else{notice('Could not load worldwide channels. Connect to the internet to load the guide.');}}
-  finally{S.tvWorldLoading=false;render()}
+    notice(S.tv.length?'Loaded '+S.tv.length+' AJ TV approved channels.':'No approved working channels are listed yet. Add verified channels in Admin.');
+  }catch(error){
+    S.tv=[];saveOffline('tv',[]);
+    S.tvWorldLoaded=true;refreshChannelPicks();
+    notice('Could not load approved TV channels. Please try again later.');
+  }finally{S.tvWorldLoading=false;render()}
 }
 
 function isPremiumChannel(c){const n=String(c?.name||'').toLowerCase(),cat=String(c?.category||'').toLowerCase();return /(espn|sky sports|tnt sports|bein sports|dazn|fox sports|supersport|super sport|premier sports|eurosport|f1 tv|formula 1|ufc fight pass|nba tv|nfl network|mlb network|nhl network|hbo|cinemax|showtime|starz|amc\b|sky cinema|sky movies|star movies|zee cinema|sony max|sony pix|movies?\b|cinema\b|film\b)/i.test(n)||/(sports?|movies?|cinema|films?)/i.test(cat)}
