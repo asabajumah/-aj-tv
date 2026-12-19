@@ -19,7 +19,7 @@
     "@capacitor/app": "^7.0.1",
     "@capacitor/browser": "^7.0.1",
     "@capacitor/filesystem": "^7.1.0",
-    "@capacitor/file-transfer": "^7.0.0"
+    "@capacitor/file-transfer": "1.0.12"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
