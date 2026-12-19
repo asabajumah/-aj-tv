@@ -8,7 +8,7 @@ export function professionalHome(S, helpers) {
     ...tv.map(c=>({type:'tv',id:String(c.id),title:c.name,image:c.logoUrl||'',country:c.country||'TV',plays:0})),
     ...radio.map(r=>({type:'radio',id:String(r.stationuuid),title:r.name,image:r.favicon||'',country:r.country||'Radio',plays:0}))
   ];
-  const items=(S.trending?.length?S.trending:fallback).slice(0,10);
+  const items=(S.trending?.length?S.trending:fallback).slice(0,10);S.homeBannerCount=items.length;
   const index=Math.max(0,Math.min(Number(S.trendingIndex)||0,Math.max(0,items.length-1)));
   const active=items[index]||items[0];
   const image=active?.image||'https://placehold.co/1200x700/10243a/ffffff?text=AJ+TV';
