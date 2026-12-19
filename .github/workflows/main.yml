@@ -50,6 +50,11 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Apply official AJ TV Android launcher icon
+        run: |
+          python3 -m pip install --user pillow cairosvg
+          python3 scripts/generate-android-icons.py android/app/src/main/res
+
       - name: Configure Google AdMob application ID
         run: |
           python3 - <<'PY'
@@ -178,6 +183,8 @@ jobs:
           <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AJ TV Admin</title></head><body>Connecting to AJ TV Admin…</body></html>
           EOF
           npx cap add android
+          python3 -m pip install --user pillow cairosvg
+          python3 ../scripts/generate-android-icons.py android/app/src/main/res
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
