@@ -68,12 +68,12 @@ jobs:
               if not manifest.exists():
                   continue
               content = manifest.read_text()
-              match = re.search(r"<application\\b[^>]*>", content, flags=re.DOTALL)
+              match = re.search(r"<application\b[^>]*>", content, flags=re.DOTALL)
               if not match:
                   raise SystemExit(f"Android application tag not found: {manifest}")
               tag = match.group(0)
-              tag = re.sub(r'\\s+android:icon="[^"]*"', "", tag)
-              tag = re.sub(r'\\s+android:roundIcon="[^"]*"', "", tag)
+              tag = re.sub(r'\s+android:icon="[^"]*"', "", tag)
+              tag = re.sub(r'\s+android:roundIcon="[^"]*"', "", tag)
               tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
               content = content[:match.start()] + tag + content[match.end():]
               manifest.write_text(content)
