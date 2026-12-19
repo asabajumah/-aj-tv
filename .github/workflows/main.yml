@@ -254,6 +254,10 @@ jobs:
           GRADLE
           echo "Permanent AJ TV signing configured."
       - name: Build APK
+        env:
+          AJTV_KEYSTORE_PASSWORD: ${{ secrets.AJTV_KEYSTORE_PASSWORD }}
+          AJTV_KEY_ALIAS: ${{ secrets.AJTV_KEY_ALIAS }}
+          AJTV_KEY_PASSWORD: ${{ secrets.AJTV_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
