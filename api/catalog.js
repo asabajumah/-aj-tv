@@ -32,10 +32,35 @@ async function appUpdate(req,res){
  }
 }
 
+
+async function adminAppUpdate(req,res){
+ res.setHeader('Cache-Control','no-store, max-age=0');
+ try{
+  const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
+  if(!response.ok)throw new Error('Admin update service returned HTTP '+response.status);
+  const releases=await response.json();
+  const release=(releases||[]).find(item=>String(item.tag_name||'').startsWith('aj-tv-admin-build-')&&!item.draft);
+  if(!release){json(res,404,{error:'Latest AJ TV Admin APK has not been published yet.'});return;}
+  const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk');
+  if(!apk){json(res,404,{error:'Latest AJ TV Admin APK is not available.'});return;}
+  if(req.query?.download==='1'){
+   const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
+   if(!fileResponse.ok)throw new Error('Admin APK download returned HTTP '+fileResponse.status);
+   const bytes=Buffer.from(await fileResponse.arrayBuffer());
+   res.setHeader('Content-Type','application/vnd.android.package-archive');
+   res.setHeader('Content-Disposition','attachment; filename="AJ TV Admin.apk"');
+   res.setHeader('Content-Length',String(bytes.length));
+   res.status(200).send(bytes);return;
+  }
+  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV Admin.apk',size:apk.size}],download_url:'/api/admin-app-update?download=1'});
+ }catch(error){console.error('AJ TV Admin update proxy:',error);json(res,503,{error:'AJ TV Admin update service is temporarily unavailable.'});}
+}
+
 export default async function handler(req,res){
  if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
  const type=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type')||'channels';
  if(type==='app-update')return appUpdate(req,res);
+ if(type==='admin-app-update')return adminAppUpdate(req,res);
  try{
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
