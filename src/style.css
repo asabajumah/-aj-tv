@@ -447,3 +447,69 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-payment-announcement-card h2{margin:8px 0;font-size:21px}
 .aj-payment-announcement-card p{color:var(--muted);line-height:1.55;margin:0 0 20px}
 .aj-payment-announcement-card button{min-width:120px}
+
+
+/* AJ TV streaming-style home inspired by the supplied reference video */
+.stream-home{display:flex;flex-direction:column;gap:7px;min-width:0}
+.stream-hero{position:relative;isolation:isolate;min-height:390px;display:flex;align-items:flex-end;overflow:hidden;border-radius:15px;background:#101827 var(--stream-hero-image) center 35%/cover no-repeat;margin:0!important;border:1px solid #ffffff16}
+.stream-hero:before{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--stream-hero-image);background-position:center 35%;background-size:cover;filter:brightness(.78)}
+.stream-hero-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(2,7,15,.96) 0%,rgba(2,7,15,.72) 43%,rgba(2,7,15,.08) 100%),linear-gradient(0deg,#050b14 0%,transparent 58%)}
+.stream-hero-copy{position:relative;max-width:620px;padding:clamp(22px,4vw,42px);padding-bottom:30px}
+.stream-eyebrow{display:block;color:#ff554b;font-size:9px;font-weight:1000;letter-spacing:.18em;margin-bottom:9px}
+.stream-hero h1{font:800 clamp(30px,5vw,52px)/1.05 Manrope,sans-serif;letter-spacing:-.04em;margin:0 0 12px;color:#fff}
+.stream-hero p{max-width:470px;color:#d2d9e3;font-size:12px;line-height:1.65;margin:0 0 18px}
+.stream-hero-actions{display:flex;gap:9px;flex-wrap:wrap}
+.stream-watch,.stream-mylist{border:0;border-radius:7px;padding:11px 16px;font-size:11px;font-weight:900}
+.stream-watch{background:#f0443d;color:white}
+.stream-mylist{background:#ffffff22;color:#fff;border:1px solid #ffffff35}
+.stream-hero-mark{position:absolute;right:22px;top:20px;color:#fff;font-weight:1000;font-size:13px;letter-spacing:.16em}
+.stream-hero-empty{background:radial-gradient(ellipse at 75% 25%,#164e70,#071321 65%)}
+.stream-section{margin:21px 0 0!important;min-width:0}
+.stream-section-head{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:0 0 11px}
+.stream-section-head h2{font:800 17px Manrope,sans-serif;margin:0;color:var(--text)}
+.stream-section-head .stream-eyebrow{font-size:8px;margin-bottom:4px}
+.stream-seeall{border:0;background:none;color:#fa5b52;font-size:10px;font-weight:900;white-space:nowrap}
+.stream-rail{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:2px 1px 10px;scrollbar-width:none}
+.stream-rail::-webkit-scrollbar{display:none}
+.stream-poster{position:relative;flex:0 0 112px;min-width:0;padding:0 0 9px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);text-align:left;scroll-snap-align:start}
+.stream-poster img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#111b2a}
+.stream-poster .poster-title{display:block;padding:8px 7px 2px;color:var(--text);font-size:10px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stream-poster small{display:block;padding:0 7px;color:var(--muted);font-size:8px}
+.stream-tv-card{flex:0 0 142px;min-height:120px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);text-align:left;scroll-snap-align:start}
+.stream-tv-card img,.stream-tv-initial{width:48px;height:48px;object-fit:contain;border-radius:8px;background:#fff;padding:4px}
+.stream-tv-initial{display:grid;place-items:center;background:var(--panel2);color:var(--blue);font-weight:900}
+.stream-tv-card b{width:100%;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stream-tv-card small{color:var(--muted);font-size:9px}
+.stream-radio-card{flex:0 0 205px;min-width:0;display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);text-align:left;scroll-snap-align:start}
+.stream-radio-card img{width:43px;height:43px;object-fit:cover;border-radius:8px;background:var(--panel2);flex:none}
+.stream-radio-card span{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.stream-radio-card b{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stream-radio-card small{font-size:9px;color:var(--muted)}
+.stream-radio-card i{font-style:normal;color:#f05249;font-size:12px}
+.stream-empty{color:var(--muted);font-size:11px;padding:15px}
+.stream-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.stream-category{display:flex;align-items:center;gap:9px;min-width:0;padding:13px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);text-align:left}
+.stream-category span{font-size:17px;color:#f05249}
+.stream-category b{font-size:10px}
+.stream-bottom-promo{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:24px 0 10px!important;padding:18px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(110deg,#10263c,#111b2b)}
+.stream-bottom-promo h2{font-size:17px;margin:0 0 6px}
+.stream-bottom-promo p{font-size:10px;color:var(--muted);margin:0}
+.profile-danger-zone{margin-top:22px;padding:16px;border:1px solid #ef444455;border-radius:12px;background:#ef44440a}
+.profile-danger-zone>b{font-size:13px;color:#f87171}
+.profile-danger-zone p{margin:7px 0 12px}
+.profile-delete-btn{padding:11px 15px;border:1px solid #ef444477;border-radius:9px;background:#b91c1c;color:#fff;font-size:11px;font-weight:900}
+.profile-delete-btn:disabled{opacity:.6;cursor:wait}
+.profile-security .profile-auth{max-width:100%}
+@media(max-width:650px){
+ .stream-hero{min-height:300px;border-radius:11px}
+ .stream-hero-copy{padding:20px 16px}
+ .stream-hero h1{font-size:31px;max-width:85%}
+ .stream-hero p{max-width:88%;font-size:11px}
+ .stream-section{margin-top:17px!important}
+ .stream-section-head h2{font-size:15px}
+ .stream-poster{flex-basis:105px}
+ .stream-tv-card{flex-basis:126px}
+ .stream-radio-card{flex-basis:185px}
+ .stream-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stream-bottom-promo{align-items:flex-start;flex-direction:column}
+}
