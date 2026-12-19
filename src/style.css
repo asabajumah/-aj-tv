@@ -788,3 +788,57 @@ body:has(.iptv-player-modal){overflow:hidden}
 :root[data-theme="light"] .connection-status{background:#f3f6fa!important;color:#68788d!important;border-color:#dce5ef!important}
 :root[data-theme="light"] footer{background:#f3f6fa!important;color:#68788d!important;border-color:#dce5ef!important}
 @media(max-width:850px){.mobile-nav{justify-content:flex-start!important;overflow-x:auto!important;gap:4px;padding-left:7px!important;padding-right:7px!important}.mobile-nav button{flex:0 0 auto;min-width:54px;padding:4px 5px}}
+
+
+/* AJ TV official branding and in-app update prompt */
+.brand-logo{width:42px;height:42px;object-fit:contain;border-radius:11px;flex:none;background:#06102b;padding:2px}
+.brand-wordmark{gap:11px}
+.aj-update-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:#020817d9;backdrop-filter:blur(8px)}
+.aj-update-card{width:min(420px,100%);padding:28px;border-radius:22px;background:var(--panel);border:1px solid var(--line);color:var(--text);box-shadow:0 24px 80px #0007;text-align:center}
+.aj-update-mark{width:58px;height:58px;margin:0 auto 15px;display:grid;place-items:center;border-radius:17px;background:#06102b url('/icons/aj-tv-radio.png') center/contain no-repeat;color:#fff;font-weight:900}
+.aj-update-card h2{margin:9px 0;font-size:25px}
+.aj-update-card p{color:var(--muted);font-size:13px;line-height:1.65}
+.aj-update-versions{display:flex;justify-content:space-between;gap:12px;margin:18px 0;padding:12px;border-radius:11px;background:var(--bg);color:var(--muted);font-size:10px}
+.aj-update-card #aj-update-now{width:100%;min-height:47px}
+.aj-update-later{margin-top:12px;border:0;background:transparent;color:var(--muted);font-size:12px;padding:10px}
+
+/* Full light palette: no dark-only surfaces remain when Light Mode is selected */
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#e8eff7;--text:#17263a;--muted:#62748a;--line:#1d38551b}
+:root[data-theme="light"] body,:root[data-theme="light"] #app{background:#f4f7fb!important;color:#17263a!important}
+:root[data-theme="light"] .top{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important;box-shadow:0 3px 14px #18314d0b}
+:root[data-theme="light"] .top .brand,:root[data-theme="light"] .top .brand span,:root[data-theme="light"] .top .brand b{color:#17263a!important}
+:root[data-theme="light"] .top .brand small{color:#62748a!important}
+:root[data-theme="light"] .top .top-actions button{background:#f1f5fa!important;color:#26384d!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .connection-status{background:#edf3f9!important;color:#52657b!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .nav{background:transparent!important}
+:root[data-theme="light"] .nav button,:root[data-theme="light"] .mobile-nav button{color:#62748a!important}
+:root[data-theme="light"] .nav button.active,:root[data-theme="light"] .nav button:hover,:root[data-theme="light"] .mobile-nav button.active{background:#e5edf6!important;color:#0878ce!important}
+:root[data-theme="light"] .mobile-nav{background:#fff!important;border-color:#dce5ef!important;box-shadow:0 -4px 16px #18314d0a}
+:root[data-theme="light"] footer{background:#f4f7fb!important;color:#62748a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .hero{background:linear-gradient(120deg,#e7f2ff,#f7fbff 65%,#e8f8f6)!important;border-color:#dce8f4!important;color:#17263a!important}
+:root[data-theme="light"] .hero h1,:root[data-theme="light"] .hero p,:root[data-theme="light"] .hero .eyebrow{color:#17263a!important}
+:root[data-theme="light"] .hero h1 em{color:#0878ce!important}
+:root[data-theme="light"] .hero .ghost{background:#fff!important;color:#1c3854!important;border-color:#cbd9e8!important}
+:root[data-theme="light"] .trending-banner{background-color:#e8eff7!important;color:#17263a!important}
+:root[data-theme="light"] .trending-banner:before,:root[data-theme="light"] .trending-banner:after{opacity:.18}
+:root[data-theme="light"] .player{background:#fff!important;color:#17263a!important;border:1px solid #dce5ef!important;box-shadow:0 12px 40px #18314d20}
+:root[data-theme="light"] .player small{color:#62748a!important}
+:root[data-theme="light"] .player button:last-child{background:#edf2f7!important;color:#26384d!important}
+:root[data-theme="light"] .station,:root[data-theme="light"] .tv-card,:root[data-theme="light"] .filters,:root[data-theme="light"] .movie-request-panel,:root[data-theme="light"] .notifications-page,:root[data-theme="light"] .notice,:root[data-theme="light"] .prose,:root[data-theme="light"] .tv-world-tools,:root[data-theme="light"] .tv-empty-state,:root[data-theme="light"] .profile-panel,:root[data-theme="light"] .profile-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .filters label,:root[data-theme="light"] .series-episode,:root[data-theme="light"] .movie-request-page input,:root[data-theme="light"] .movie-request-page textarea{background:#f4f7fb!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .filters input,:root[data-theme="light"] .movie-request-panel input,:root[data-theme="light"] .movie-request-panel textarea{color:#17263a!important}
+:root[data-theme="light"] .chips button{background:#fff!important;color:#52657b!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .chips button.chosen,:root[data-theme="light"] .chips button:hover{background:#147bd1!important;color:#fff!important}
+:root[data-theme="light"] .series-detail-modal,:root[data-theme="light"] .tv-modal,:root[data-theme="light"] .tv-player-modal,:root[data-theme="light"] .iptv-player-modal{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .series-detail-head p,:root[data-theme="light"] .series-detail-meta,:root[data-theme="light"] .series-episode-play small{color:#62748a!important}
+:root[data-theme="light"] .series-episode{background:#f4f7fb!important}
+:root[data-theme="light"] .series-detail-head>button{background:#edf2f7!important;color:#26384d!important}
+:root[data-theme="light"] .notification-item{border-color:#dce5ef!important}
+:root[data-theme="light"] .notification-item button{background:#edf2f7!important;color:#26384d!important}
+:root[data-theme="light"] .tv-logo{background:linear-gradient(135deg,#d9edff,#c5e1fa)!important;color:#17527f!important}
+:root[data-theme="light"] .pagehead p,:root[data-theme="light"] .fine,:root[data-theme="light"] .notice,:root[data-theme="light"] .prose{color:#62748a!important}
+:root[data-theme="light"] .toast{background:#fff!important;color:#17263a!important;border:1px solid #dce5ef!important;box-shadow:0 8px 30px #18314d20}
+:root[data-theme="light"] .aj-update-overlay{background:#e8eef6d9}
+:root[data-theme="light"] .aj-update-card{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
+:root[data-theme="light"] .aj-update-versions{background:#f2f6fa!important;color:#62748a!important}
+@media(max-width:850px){:root[data-theme="light"] .nav{background:#fff!important;box-shadow:0 10px 40px #18314d22!important}}
