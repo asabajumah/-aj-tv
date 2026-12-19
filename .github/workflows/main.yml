@@ -266,6 +266,21 @@ jobs:
           <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AJ TV Admin</title></head><body>Connecting to AJ TV Admin…</body></html>
           EOF
           npx cap add android
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          lines = path.read_text().splitlines()
+          changed = False
+          for index, line in enumerate(lines):
+              if line.strip().startswith("minSdkVersion "):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[index] = indent + "minSdkVersion 24"
+                  changed = True
+          if not changed:
+              raise SystemExit("Could not set Admin Android minimum SDK to 24")
+          path.write_text("\n".join(lines) + "\n")
+          print("AJ TV Admin minimum Android version set to Android 7.0 (API 24)")
+          PY
           python3 -m pip install --user pillow cairosvg
           python3 ../scripts/generate-android-icons.py android/app/src/main/res
           cd android
