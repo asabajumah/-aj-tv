@@ -5,6 +5,10 @@
     {
       "source": "/api/config",
       "destination": "/api/catalog?type=config"
+    },
+    {
+      "source": "/api/presence",
+      "destination": "/api/notifications?action=presence"
     }
   ]
 }
