@@ -882,3 +882,13 @@ body:has(.iptv-player-modal){overflow:hidden}
 :root[data-theme="light"] .aj-push-dialog{background:#fff!important;color:#17263a!important;border-color:#dce5ef!important}
 :root[data-theme="light"] .loading-logo{background:#e8eff7!important}
 :root[data-theme="light"] .boot-splash{background:#f4f7fb!important}
+
+
+/* AJ TV sign-in action notices */
+.auth-action-notices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;text-align:left}
+.auth-action-notice{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
+.auth-action-notice b{font-size:10px;color:var(--text);letter-spacing:.02em}
+.auth-action-notice span{font-size:10px;line-height:1.55;color:var(--muted)}
+.profile-auth-message{min-height:0;margin:10px 0 0;padding:0;color:var(--muted);font-size:11px;line-height:1.6;text-align:left}
+.profile-auth-message:not(:empty){padding:11px 12px;border:1px solid #289eeb55;border-radius:10px;background:#1689d014;color:var(--text)}
+@media(max-width:520px){.auth-action-notices{grid-template-columns:1fr}}
