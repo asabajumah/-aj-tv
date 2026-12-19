@@ -88,8 +88,13 @@ export default async function handler(req,res){
     if(req.method==='POST'&&action==='pay'){
       const input=await body(req);const planCode=String(input.planCode||'');const currentPlans=await getPlans(supabase);const plan=currentPlans[planCode];
       if(!plan)return json(res,400,{error:'Choose a valid plan.'});
-      const phone=String(input.phone||'').replace(/[^0-9+]/g,'');
-      if(!phone)return json(res,400,{error:'Enter your mobile-money phone number.'});
+      const rawPhone=String(input.phone||'').trim();
+      const digits=rawPhone.replace(/\\D/g,'');
+      let phone='';
+      if(/^0[37]\\d{8}$/.test(digits))phone='+256'+digits.slice(1);
+      else if(/^256[37]\\d{8}$/.test(digits))phone='+'+digits;
+      else if(/^[37]\\d{8}$/.test(digits))phone='+256'+digits;
+      else return json(res,400,{error:'Enter a valid Uganda mobile number, for example 0771234567 or 256771234567.'});
       const secret=process.env.JJUMA_SECRET_KEY;
       if(!secret)return json(res,503,{error:'JJuma is not connected yet. Add JJUMA_SECRET_KEY to Vercel environment variables.'});
       const tx='AJTV-'+crypto.randomUUID();
@@ -97,7 +102,7 @@ export default async function handler(req,res){
       const callback=base+'/?payment=return&tx_ref='+encodeURIComponent(tx);
       const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:plan.price,phone,status:'pending'});
       if(insertError)return json(res,500,{error:'Could not create payment record.'});
-      const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:Number(plan.price),currency:'UGX',description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,customer_phone:phone,external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,metadata:{aj_tv_user_id:user.id,plan_code:planCode}})});
+      const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:Number(plan.price),currency:'UGX',description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,customer_phone:phone,payment_method:'mobile_money',external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,metadata:{aj_tv_user_id:user.id,plan_code:planCode}})});
       const result=await response.json().catch(()=>({}));
       const paymentUrl=result?.data?.payment_url||result?.data?.checkout_url;
       const transactionId=result?.data?.transaction_id;
