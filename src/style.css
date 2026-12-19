@@ -600,3 +600,34 @@ body:has(.iptv-player-modal){overflow:hidden}
  transform:translate(-50%,0);
  transition:transform .08s linear;
 }
+
+/* AJ TV Trending Now cinematic carousel */
+.trending-banner{position:relative;isolation:isolate;min-height:560px;height:min(78vh,760px);max-height:760px;margin:0 0 34px;border-radius:0 0 18px 18px;overflow:hidden;background:#071321 var(--trending-image) center 28%/cover no-repeat;color:#fff}
+.trending-banner:before{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--trending-image);background-position:center 28%;background-size:cover;transform:scale(1.015)}
+.trending-banner-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.38) 0%,rgba(0,0,0,.04) 34%,rgba(0,0,0,.38) 57%,#050609 100%),linear-gradient(90deg,rgba(0,0,0,.58),transparent 82%)}
+.trending-banner-top{position:absolute;top:24px;left:24px;right:24px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+.trending-brand{font-weight:1000;font-size:21px;letter-spacing:-1px;color:#20d8e7;text-shadow:0 2px 8px #000}
+.trending-nav-label{font-size:13px;font-weight:700;letter-spacing:.04em;text-shadow:0 2px 8px #000}
+.trending-status{font-size:10px;font-weight:900;letter-spacing:.12em;color:#ff4b3f}
+.trending-banner-copy{position:absolute;left:26px;right:24px;bottom:27px;z-index:2;max-width:700px}
+.trending-kicker{display:block;color:#ff453a;font-size:11px;font-weight:900;letter-spacing:.14em;margin-bottom:12px;text-transform:uppercase}
+.trending-banner-copy h1{font-size:clamp(25px,5vw,48px);line-height:1.08;font-weight:900;letter-spacing:-.035em;text-transform:uppercase;margin:0 0 10px;max-width:720px;text-shadow:0 3px 18px #000}
+.trending-banner-copy p{margin:0 0 20px;color:#e2e8f0;font-size:13px;text-shadow:0 2px 8px #000}
+.trending-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.trending-watch,.trending-list{border:0;border-radius:12px;padding:15px 22px;font-size:14px;font-weight:900;cursor:pointer}
+.trending-watch{background:#ff2118;color:#fff;box-shadow:0 8px 24px #0005}
+.trending-list{background:#222630e8;color:#fff;border:1px solid #ffffff35}
+.trending-dots{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:22px;max-width:340px}
+.trending-dot{width:8px;height:8px;padding:0;border:0;border-radius:50%;background:#ffffff70;cursor:pointer}
+.trending-dot.active{width:25px;border-radius:8px;background:#ff3028}
+.trending-empty{background:linear-gradient(140deg,#08182a,#123a57 58%,#071321)}
+@media(max-width:640px){
+ .trending-banner{height:68vh;min-height:490px;max-height:680px;margin-left:-14px;margin-right:-14px;border-radius:0 0 14px 14px;background-position:center 24%}
+ .trending-banner-top{top:18px;left:18px;right:18px}
+ .trending-nav-label{font-size:11px}
+ .trending-status{font-size:9px}
+ .trending-banner-copy{left:20px;right:18px;bottom:24px}
+ .trending-banner-copy h1{font-size:29px}
+ .trending-watch,.trending-list{padding:14px 17px}
+ .trending-dots{margin-top:18px}
+}
