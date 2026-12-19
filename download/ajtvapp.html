@@ -42,7 +42,8 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 <div class="stats">
 <div class="stat"><strong>Entertainment</strong><span>Category</span></div>
 <div class="stat"><strong id="version">Latest</strong><span>Version</span></div>
-<div class="stat"><strong>Android</strong><span>Platform</span></div>
+<div class="stat"><strong id="downloads">—</strong><span>Downloads</span></div>
+<div class="stat"><strong>Android 7+</strong><span>Supported OS</span></div>
 </div>
 <a class="download" id="download" href="/api/app-update?download=1"><span aria-hidden="true">↓</span> Download latest AJ TV</a>
 <div class="status" id="status" role="status" aria-live="polite">Checking the latest release…</div>
@@ -70,6 +71,7 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||'Latest release unavailable');
   version.textContent=data.version||data.tag_name||'Latest';
+  document.getElementById('downloads').textContent=Number(data.downloads||0).toLocaleString();
   if(data.updated_at){
    const date=new Date(data.updated_at);
    updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(date);
