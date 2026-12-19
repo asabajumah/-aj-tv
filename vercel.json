@@ -3,6 +3,14 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/download/ajtvapp",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
+      "source": "/download/ajtvapp/",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
       "source": "/download/ajtvappadmin",
       "destination": "/download/ajtvappadmin.html"
     },
