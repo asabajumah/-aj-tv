@@ -81,6 +81,11 @@ export default async function handler(req,res){
   }
   if(req.method==='GET'&&action==='channels'){const {data,error}=await supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{channels:data||[]})}
   if(req.method==='GET'&&action==='radio'){const {data,error}=await supabase.from('aj_radio_stations').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{stations:data||[]})}
+  if(req.method==='GET'&&action==='movie-requests'){
+   const {data,error}=await supabase.from('aj_movie_requests').select('*').order('created_at',{ascending:false}).limit(500);if(error)throw error;
+   const rows=[];for(const item of data||[]){const [profile,user]=await Promise.all([supabase.from('aj_profiles').select('display_name,phone').eq('user_id',item.user_id).maybeSingle(),supabase.auth.admin.getUserById(item.user_id)]);rows.push({...item,display_name:profile.data?.display_name||'',phone:profile.data?.phone||'',email:user.data?.user?.email||''})}
+   return json(res,200,{requests:rows});
+  }
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
@@ -109,6 +114,13 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req);
+   if(action==='update-movie-request'){
+    const id=String(input.id||''),status=String(input.status||'');
+    if(!id||!['requested','approved','added','declined'].includes(status))return json(res,400,{error:'Valid request ID and status are required.'});
+    const {data,error}=await supabase.from('aj_movie_requests').update({status,updated_at:new Date().toISOString()}).eq('id',id).select().single();if(error)throw error;
+    if(status==='added'){const {error:notifyError}=await supabase.from('aj_notifications').insert({user_id:data.user_id,title:'Your movie is now available',body:'The movie you requested has been added to AJ TV. Open Movies to watch it.',target_url:'/movies',notification_type:'movie_request',related_id:data.id});if(notifyError)throw notifyError}
+    await audit(supabase,actor,'movie_request_updated','movie_request',id,{status});return json(res,200,{ok:true,request:data});
+   }
    if(['create-channel','update-channel','delete-channel'].includes(action)){
     if(action==='delete-channel'){if(!input.id)return json(res,400,{error:'Channel ID required.'});const {error}=await supabase.from('aj_tv_channels').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'channel_deleted','channel',input.id,{});return json(res,200,{ok:true})}
     const row={name:String(input.name||'').trim(),country:String(input.country||'Worldwide'),category:String(input.category||'General'),website:String(input.website||''),stream_url:String(input.streamUrl||''),embed_url:String(input.embedUrl||''),logo_text:String(input.logoText||''),logo_url:String(input.logoUrl||''),is_premium:!!input.isPremium,is_published:input.isPublished!==false,updated_at:new Date().toISOString()};
