@@ -25,7 +25,7 @@ async function appUpdate(req,res){
    res.status(200).send(bytes);
    return;
   }
-  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV.apk',size:apk.size}],download_url:'/api/app-update?download=1'});
+  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV.apk',size:apk.size}],downloads:Number(apk.download_count||0),download_url:'/api/app-update?download=1'});
  }catch(error){
   console.error('AJ TV update proxy:',error);
   json(res,503,{error:'AJ TV update service is temporarily unavailable.'});
@@ -52,7 +52,7 @@ async function adminAppUpdate(req,res){
    res.setHeader('Content-Length',String(bytes.length));
    res.status(200).send(bytes);return;
   }
-  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV Admin.apk',size:apk.size}],download_url:'/api/admin-app-update?download=1'});
+  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV Admin.apk',size:apk.size}],downloads:Number(apk.download_count||0),download_url:'/api/admin-app-update?download=1'});
  }catch(error){console.error('AJ TV Admin update proxy:',error);json(res,503,{error:'AJ TV Admin update service is temporarily unavailable.'});}
 }
 
