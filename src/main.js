@@ -39,14 +39,14 @@ async function init(){
   await restoreOAuthSession();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   const [cachedTV,cachedStations,cachedCountries,cachedTags]=await Promise.all([readOffline('tv'),readOffline('stations'),readOffline('countries'),readOffline('tags')]);
-  if(Array.isArray(cachedTV)){let failed=[];try{failed=JSON.parse(localStorage.getItem('aj-unavailable-tv')||'[]')}catch{}S.tv=cachedTV.filter(c=>!failed.includes(String(c.id)));}
+  S.tv=[];saveOffline('tv',[]);try{localStorage.removeItem('aj-unavailable-tv')}catch{}
   if(Array.isArray(cachedStations))S.stations=cachedStations;
   if(Array.isArray(cachedCountries))S.countries=cachedCountries;
   if(Array.isArray(cachedTags))S.tags=cachedTags;
   S.country='Worldwide';if(S.tv.length)refreshChannelPicks();render();
   try{
-    const [countries,tags,tv]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100'),fetch('/tv-channels.json').then(r=>{if(!r.ok)throw Error('TV data unavailable');return r.json()})]);
-    S.countries=countries;S.tags=tags;if(Array.isArray(tv)&&tv.length&&!S.tv.length)S.tv=tv;
+    const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);
+    S.countries=countries;S.tags=tags;
     saveOffline('countries',S.countries);saveOffline('tags',S.tags);if(S.tv.length)saveOffline('tv',S.tv);
   }catch{}
   await stations();await Promise.all([loadWorldwideTV(),loadMovies()]);await loadTrending();if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive)handleAppForeground(()=>!!S.profile?.adFree)}).catch(()=>{});const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
