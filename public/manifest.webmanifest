@@ -7,12 +7,4 @@
   "display": "standalone",
   "background_color": "#06102b",
   "theme_color": "#06102b",
-  "icons": [
-    {
-      "src": "/icons/aj-tv-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+  "icons": [\n    {\n      "src": "/icons/aj-tv-radio.png",\n      "type": "image/png",\n      "purpose": "any maskable"\n    }\n  ]\n}
