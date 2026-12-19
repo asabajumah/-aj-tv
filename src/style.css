@@ -570,3 +570,33 @@ body:has(.iptv-player-modal){overflow:hidden}
 .tv-watch-modal .tv-recommend-logo{display:grid;place-items:center;color:#38bdf8;font-size:20px;font-weight:900}
 .tv-watch-modal .tv-recommend-card b{white-space:normal;line-height:1.35;min-height:30px}
 @media(max-width:600px){.tv-watch-modal .tv-movie-screen{max-height:42vh}.tv-watch-modal .tv-recommend-card{flex-basis:125px}.tv-watch-modal .tv-player-tools{gap:7px}}
+
+/* Keep the video visible while the player details scroll underneath */
+.movie-watch-modal .movie-player-screen{
+ position:sticky;
+ top:58px;
+ z-index:3;
+ flex:none;
+ box-shadow:0 8px 22px #0008;
+}
+.movie-watch-modal .tv-modal-head{z-index:5}
+@media(max-width:600px){
+ .movie-watch-modal .movie-player-screen{top:51px;max-height:42vh}
+}
+.aj-pull-refresh-indicator{
+ position:fixed;
+ z-index:10080;
+ top:8px;
+ left:50%;
+ padding:9px 16px;
+ border:1px solid #ffffff24;
+ border-radius:999px;
+ background:#101827;
+ color:#fff;
+ font-size:12px;
+ font-weight:800;
+ box-shadow:0 8px 24px #0008;
+ pointer-events:none;
+ transform:translate(-50%,0);
+ transition:transform .08s linear;
+}
