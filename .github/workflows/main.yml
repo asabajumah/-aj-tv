@@ -221,6 +221,38 @@ jobs:
           print("AJ TV version:", os.environ["VERSION_NAME"], "code:", os.environ["VERSION_CODE"])
           PY
 
+      - name: Configure permanent AJ TV APK signing
+        env:
+          AJTV_KEYSTORE_BASE64: ${{ secrets.AJTV_KEYSTORE_BASE64 }}
+          AJTV_KEYSTORE_PASSWORD: ${{ secrets.AJTV_KEYSTORE_PASSWORD }}
+          AJTV_KEY_ALIAS: ${{ secrets.AJTV_KEY_ALIAS }}
+          AJTV_KEY_PASSWORD: ${{ secrets.AJTV_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$AJTV_KEYSTORE_BASE64" ] || [ -z "$AJTV_KEYSTORE_PASSWORD" ] || [ -z "$AJTV_KEY_ALIAS" ] || [ -z "$AJTV_KEY_PASSWORD" ]; then
+            echo "Missing permanent AJ TV signing secrets. Add AJTV_KEYSTORE_BASE64, AJTV_KEYSTORE_PASSWORD, AJTV_KEY_ALIAS, and AJTV_KEY_PASSWORD in GitHub Actions secrets."
+            exit 1
+          fi
+          echo "$AJTV_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ajtv-release.jks"
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  ajtvRelease {
+                      storeFile file(System.getenv("RUNNER_TEMP") + "/ajtv-release.jks")
+                      storePassword System.getenv("AJTV_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("AJTV_KEY_ALIAS")
+                      keyPassword System.getenv("AJTV_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.ajtvRelease
+                  }
+              }
+          }
+          GRADLE
+          echo "Permanent AJ TV signing configured."
       - name: Build APK
         run: |
           cd android
