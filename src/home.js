@@ -1,5 +1,5 @@
 export function professionalHome(S, helpers) {
-  const { radioCard, tvCard, esc } = helpers;
+  const { esc } = helpers;
   const movies=(S.movies||[]).filter(m=>m.is_published!==false);
   const tv=(S.tv||[]).filter(x=>x.is_published!==false);
   const radio=S.stations||[];
