@@ -40,14 +40,15 @@ async function loadTrending(){try{const r=await fetch('/api/trending',{cache:'no
 async function checkForAppUpdate(){
  if(!Capacitor.isNativePlatform())return;
  try{
-  const [info,response]=await Promise.all([App.getInfo(),fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}})]);
+  const [info,response]=await Promise.all([App.getInfo(),fetch('/api/app-update',{cache:'no-store',headers:{Accept:'application/json'}})]);
   if(!response.ok)return;
   const release=await response.json();
   const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
   const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>x.name==='AJ TV.apk');
-  const url=apk?.browser_download_url||'https://github.com/asabajumah/-aj-tv/releases/latest';
+  if(!apk)return;
+  const url=location.origin+'/api/app-update?download=1';
   if(document.getElementById('aj-app-update'))return;
   const overlay=document.createElement('div');overlay.id='aj-app-update';overlay.className='aj-update-overlay';
   overlay.innerHTML='<section class="aj-update-card" role="dialog" aria-modal="true" aria-labelledby="aj-update-title"><div class="aj-update-mark">AJ</div><span class="eyebrow">NEW VERSION AVAILABLE</span><h2 id="aj-update-title">Update AJ TV</h2><p>A newer version of AJ TV is ready. Update now to get the latest improvements and fixes.</p><div class="aj-update-versions"><span>Installed: '+esc(info.version||'Current')+'</span><span>Latest: '+esc(release.name||release.tag_name)+'</span></div><button type="button" class="profile-primary" id="aj-update-now">Update AJ TV</button><button type="button" class="aj-update-later" id="aj-update-later">Update later</button></section>';
