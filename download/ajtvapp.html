@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18">
+<title>Download AJ TV</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#090d18;color:#f7f8fc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#172447 0,#090d18 58%)}
+main{width:min(100%,440px);padding:32px 26px;border:1px solid #293653;border-radius:24px;background:#111a2b;box-shadow:0 24px 80px #0008;text-align:center}
+.logo{width:88px;height:88px;margin:0 auto 20px;border-radius:22px;display:grid;place-items:center;background:#202f53;color:#fff;font-size:30px;font-weight:900;letter-spacing:-2px}
+h1{font-size:30px;margin:0 0 8px}p{color:#aab6cb;line-height:1.55;margin:0 0 20px}
+.version{font-size:13px;color:#c5d2e8;margin:14px 0 22px}
+a{display:block;text-decoration:none;background:#3478f6;color:white;font-weight:750;padding:16px 18px;border-radius:14px}
+small{display:block;color:#8f9db5;line-height:1.5;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<div class="logo" aria-label="AJ TV">AJ</div>
+<h1>Download AJ TV</h1>
+<p>Watch live TV, listen to radio and enjoy entertainment on your Android device.</p>
+<div class="version" id="version">Checking the latest version…</div>
+<a id="download" href="/api/app-update?download=1">Download AJ TV for Android</a>
+<small>Android APK · The download is provided by the official AJ TV update service. If you already have AJ TV installed, keep the same app installed while updating.</small>
+</main>
+<script>
+(async()=>{const v=document.getElementById('version');try{const r=await fetch('/api/app-update',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Unavailable');v.textContent='Latest release: '+(d.name||d.tag_name)+' · '+(Math.round((d.assets?.[0]?.size||0)/1048576*10)/10)+' MB';}catch(e){v.textContent='Latest version information is temporarily unavailable. You can still try the download button.';}})();
+</script>
+</body>
+</html>

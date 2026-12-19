@@ -1,11 +1,44 @@
 import {db,json} from '../lib/aj.js';
 
+const OWNER='asabajumah';
+const REPO='-aj-tv';
+function githubHeaders(accept='application/vnd.github+json'){
+ const headers={Accept:accept,'X-GitHub-Api-Version':'2022-11-28','User-Agent':'AJ-TV-Updater'};
+ if(process.env.GITHUB_TOKEN)headers.Authorization='Bearer '+process.env.GITHUB_TOKEN;
+ return headers;
+}
+async function appUpdate(req,res){
+ res.setHeader('Cache-Control','no-store, max-age=0');
+ try{
+  const releaseResponse=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases/latest',{headers:githubHeaders()});
+  if(!releaseResponse.ok)throw new Error('Update service returned HTTP '+releaseResponse.status);
+  const release=await releaseResponse.json();
+  const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
+  if(!apk){json(res,404,{error:'Latest AJ TV APK is not available.'});return;}
+  if(req.query?.download==='1'){
+   const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
+   if(!fileResponse.ok)throw new Error('APK download returned HTTP '+fileResponse.status);
+   const bytes=Buffer.from(await fileResponse.arrayBuffer());
+   res.setHeader('Content-Type','application/vnd.android.package-archive');
+   res.setHeader('Content-Disposition','attachment; filename="AJ TV.apk"');
+   res.setHeader('Content-Length',String(bytes.length));
+   res.status(200).send(bytes);
+   return;
+  }
+  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,assets:[{name:'AJ TV.apk',size:apk.size}],download_url:'/api/app-update?download=1'});
+ }catch(error){
+  console.error('AJ TV update proxy:',error);
+  json(res,503,{error:'AJ TV update service is temporarily unavailable.'});
+ }
+}
+
 export default async function handler(req,res){
  if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+ const type=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type')||'channels';
+ if(type==='app-update')return appUpdate(req,res);
  try{
-  const type=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type')||'channels';
-  const supabase=db();
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
+  const supabase=db();
   if(type==='channels'){
    const {data,error}=await supabase.from('aj_tv_channels').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
    if(error)throw error;return json(res,200,{channels:data||[]});
