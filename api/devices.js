@@ -20,11 +20,20 @@ export default async function handler(req,res){
     if(error)throw error;
     return json(res,200,{ok:true,limit,devices:await deviceList(supabase,user.id)});
    }
-   const devices=await deviceList(supabase,user.id);
-   if(devices.length>=limit)return json(res,403,{error:'This plan allows '+limit+' device'+(limit===1?'':'s')+'. Remove an old device or upgrade your subscription.',limit,plan:planKey,devices});
+   let devices=await deviceList(supabase,user.id),replacedDevice=null;
+   if(devices.length>=limit){
+    // Replace the least recently active device so a returning user can sign in
+    // on the current device without getting locked out by an old registration.
+    const oldest=devices.slice().sort((a,b)=>new Date(a.last_seen||a.first_seen||0)-new Date(b.last_seen||b.first_seen||0))[0];
+    if(oldest){
+     const {error:removeError}=await supabase.from('aj_user_devices').delete().eq('id',oldest.id).eq('user_id',user.id);
+     if(removeError)throw removeError;
+     replacedDevice=oldest;
+    }
+   }
    const {error}=await supabase.from('aj_user_devices').insert({user_id:user.id,device_key:deviceKey,label});
    if(error)throw error;
-   return json(res,200,{ok:true,limit,devices:await deviceList(supabase,user.id)});
+   return json(res,200,{ok:true,limit,replacedDevice:replacedDevice?{label:replacedDevice.label,last_seen:replacedDevice.last_seen}:null,devices:await deviceList(supabase,user.id)});
   }
   if(req.method==='POST'&&action==='remove'){
    const input=await body(req),id=String(input.id||'');
