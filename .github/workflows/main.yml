@@ -55,6 +55,31 @@ jobs:
           python3 -m pip install --user pillow cairosvg
           python3 scripts/generate-android-icons.py android/app/src/main/res
 
+      - name: Force AJ TV branded launcher icon in Android manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          for manifest in (
+              Path("android/app/src/main/AndroidManifest.xml"),
+              Path("admin-native/android/app/src/main/AndroidManifest.xml"),
+          ):
+              if not manifest.exists():
+                  continue
+              content = manifest.read_text()
+              match = re.search(r"<application\\b[^>]*>", content, flags=re.DOTALL)
+              if not match:
+                  raise SystemExit(f"Android application tag not found: {manifest}")
+              tag = match.group(0)
+              tag = re.sub(r'\\s+android:icon="[^"]*"', "", tag)
+              tag = re.sub(r'\\s+android:roundIcon="[^"]*"', "", tag)
+              tag = tag[:-1] + ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">'
+              content = content[:match.start()] + tag + content[match.end():]
+              manifest.write_text(content)
+              print(f"Configured branded launcher icon: {manifest}")
+          PY
+
       - name: Configure Google AdMob application ID
         run: |
           python3 - <<'PY'
