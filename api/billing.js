@@ -89,11 +89,11 @@ export default async function handler(req,res){
       const input=await body(req);const planCode=String(input.planCode||'');const currentPlans=await getPlans(supabase);const plan=currentPlans[planCode];
       if(!plan)return json(res,400,{error:'Choose a valid plan.'});
       const rawPhone=String(input.phone||'').trim();
-      const digits=rawPhone.replace(/\\D/g,'');
+      const digits=rawPhone.replace(/\D/g,'');
       let phone='';
-      if(/^0[37]\\d{8}$/.test(digits))phone='+256'+digits.slice(1);
-      else if(/^256[37]\\d{8}$/.test(digits))phone='+'+digits;
-      else if(/^[37]\\d{8}$/.test(digits))phone='+256'+digits;
+      if(/^0[37]\d{8}$/.test(digits))phone='+256'+digits.slice(1);
+      else if(/^256[37]\d{8}$/.test(digits))phone='+'+digits;
+      else if(/^[37]\d{8}$/.test(digits))phone='+256'+digits;
       else return json(res,400,{error:'Enter a valid Uganda mobile number, for example 0771234567 or 256771234567.'});
       const secret=process.env.JJUMA_SECRET_KEY;
       if(!secret)return json(res,503,{error:'JJuma is not connected yet. Add JJUMA_SECRET_KEY to Vercel environment variables.'});
