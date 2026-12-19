@@ -9,9 +9,10 @@
   "description": "Private AJ TV owner control centre",
   "icons": [
     {
-      "src": "/favicon.ico",
+      "src": "/icons/aj-tv-icon.svg",
       "sizes": "any",
-      "type": "image/x-icon"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
