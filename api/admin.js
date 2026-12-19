@@ -92,6 +92,36 @@ export default async function handler(req,res){
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
+  if(req.method==='POST'&&action==='verify-payment'){
+   const input=await body(req),paymentId=String(input.paymentId||'');
+   if(!paymentId)return json(res,400,{error:'Payment ID is required.'});
+   const {data:payment,error:paymentError}=await supabase.from('aj_payments').select('*').eq('id',paymentId).maybeSingle();
+   if(paymentError)throw paymentError;if(!payment)return json(res,404,{error:'Payment not found.'});
+   if(payment.status==='verified')return json(res,200,{ok:true,status:'verified',alreadyVerified:true});
+   let saved={};try{saved=typeof payment.request_response==='string'?JSON.parse(payment.request_response):(payment.request_response||{})}catch{}
+   const transactionId=String(saved.jjuma_transaction_id||'');
+   if(!transactionId||!process.env.JJUMA_SECRET_KEY)return json(res,409,{error:'This payment has no JJuma transaction ID to verify.'});
+   const response=await fetch('https://api.jjuma.com/api/v1/payments/verify/'+encodeURIComponent(transactionId),{headers:{Authorization:'Bearer '+process.env.JJUMA_SECRET_KEY,Accept:'application/json'}});
+   const result=await response.json().catch(()=>({})),verified=result?.data||{};
+   if(!response.ok)return json(res,502,{error:'JJuma could not verify this transaction right now.'});
+   if(verified.status!=='successful'||Number(verified.amount)!==Number(payment.amount_ugx)||String(verified.currency||'').toUpperCase()!=='UGX'){
+    const status=['failed','cancelled','refunded','reversed'].includes(String(verified.status||''))?'failed':'review_required';
+    await supabase.from('aj_payments').update({status,callback_payload:result}).eq('id',paymentId).neq('status','verified');
+    return json(res,409,{status:verified.status||'pending',error:'JJuma has not confirmed a successful payment matching this amount and currency.'});
+   }
+   const {data:claimed,error:claimError}=await supabase.from('aj_payments').update({status:'processing'}).eq('id',paymentId).in('status',['pending','review_required']).select('id').maybeSingle();
+   if(claimError)throw claimError;
+   if(!claimed)return json(res,409,{error:'This payment is already being processed. Refresh the payment list.'});
+   const plan=(await getPlans(supabase))[payment.plan_code];
+   if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);return json(res,409,{error:'The original plan configuration is missing. Payment held for review.'});}
+   const now=new Date().toISOString();
+   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)});
+   if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);throw subError;}
+   const {error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now,callback_payload:result,request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('id',paymentId);
+   if(updateError)throw updateError;
+   await audit(supabase,actor,'payment_verified','payment',paymentId,{tx_ref:payment.tx_ref,plan_code:payment.plan_code,amount_ugx:payment.amount_ugx});
+   return json(res,200,{ok:true,status:'verified',message:'JJuma confirmed the payment and the subscription is active.'});
+  }
   if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
   if(req.method==='GET'&&action==='staff'){
    const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
