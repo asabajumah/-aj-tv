@@ -679,3 +679,44 @@ body:has(.iptv-player-modal){overflow:hidden}
  .unified-search-section{margin:14px 0 24px}
  .unified-search-heading b{font-size:15px}
 }
+
+/* Fix player Back control stacking: keep it fully above the player header */
+.movie-watch-modal .tv-modal-head,
+.premium-gate-modal .tv-modal-head{
+ position:sticky!important;
+ top:0!important;
+ z-index:120!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:space-between!important;
+ gap:14px!important;
+ min-height:62px;
+ padding:12px 16px!important;
+ overflow:visible!important;
+ isolation:isolate;
+ background:#080b11!important;
+ border-bottom:1px solid #ffffff20!important;
+}
+.movie-watch-modal .tv-player-back,
+.premium-gate-modal .tv-player-back{
+ position:relative!important;
+ z-index:121!important;
+ display:inline-flex!important;
+ flex:0 0 auto!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+ min-width:84px!important;
+ min-height:44px!important;
+ margin-left:auto!important;
+ padding:9px 14px!important;
+ color:#fff!important;
+ background:#263244!important;
+ border:1px solid #ffffff55!important;
+ box-shadow:0 2px 10px #0009!important;
+ border-radius:12px!important;
+}
+.movie-watch-modal .tv-player-back span,
+.premium-gate-modal .tv-player-back span{display:inline-block!important;color:#fff!important;font-size:25px!important;line-height:1!important}
+.movie-watch-modal .tv-player-back b,
+.premium-gate-modal .tv-player-back b{display:inline-block!important;color:#fff!important;font-size:12px!important}
