@@ -720,3 +720,31 @@ body:has(.iptv-player-modal){overflow:hidden}
 .premium-gate-modal .tv-player-back span{display:inline-block!important;color:#fff!important;font-size:25px!important;line-height:1!important}
 .movie-watch-modal .tv-player-back b,
 .premium-gate-modal .tv-player-back b{display:inline-block!important;color:#fff!important;font-size:12px!important}
+
+/* Compact Trending Now hero: keep the banner from taking over the home screen */
+.trending-banner{
+ min-height:0!important;
+ height:390px!important;
+ max-height:390px!important;
+ margin:0 0 24px!important;
+ border-radius:16px!important;
+}
+.trending-banner-top{top:16px!important;left:18px!important;right:18px!important}
+.trending-banner-copy{left:20px!important;right:18px!important;bottom:18px!important}
+.trending-kicker{margin-bottom:8px!important;font-size:10px!important}
+.trending-banner-copy h1{font-size:clamp(22px,3.4vw,34px)!important;line-height:1.08!important;margin-bottom:7px!important}
+.trending-banner-copy p{font-size:12px!important;margin-bottom:12px!important}
+.trending-watch,.trending-list{padding:10px 15px!important;font-size:12px!important}
+.trending-dots{margin-top:12px!important}
+@media(max-width:640px){
+ .trending-banner{height:290px!important;min-height:290px!important;max-height:290px!important;margin:0 0 20px!important;border-radius:14px!important}
+ .trending-banner-top{top:12px!important;left:14px!important;right:14px!important}
+ .trending-brand{font-size:16px!important}
+ .trending-nav-label{font-size:9px!important}
+ .trending-status{font-size:8px!important}
+ .trending-banner-copy{left:15px!important;right:14px!important;bottom:14px!important}
+ .trending-banner-copy h1{font-size:23px!important;line-height:1.08!important}
+ .trending-banner-copy p{font-size:11px!important;margin-bottom:9px!important}
+ .trending-watch,.trending-list{padding:9px 12px!important;font-size:11px!important;border-radius:9px!important}
+ .trending-dots{margin-top:9px!important;gap:7px!important}
+}
