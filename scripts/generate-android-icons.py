@@ -1,51 +1,49 @@
 #!/usr/bin/env python3
-"""Generate AJ TV branded Android launcher icons for Capacitor APK builds."""
+"""Generate AJ TV Android launcher icons from the exact in-app AJ TV logo."""
 from pathlib import Path
-import re
 import sys
-import cairosvg
-from PIL import Image
+from PIL import Image, ImageOps
 
 root = Path(__file__).resolve().parents[1]
-svg_path = root / "public/icons/aj-tv-icon.svg"
+source = root / "public/icons/aj-tv-radio.png"
+if not source.exists():
+    raise SystemExit(f"Official AJ TV logo not found: {source}")
+logo = Image.open(source).convert("RGBA")
 res = Path(sys.argv[1])
-svg = svg_path.read_text(encoding="utf-8")
+BG = (6, 16, 43, 255)
 
-# Standard launcher icons use the complete official AJ TV logo.
-for density, size in {
-    "mdpi": 48, "hdpi": 72, "xhdpi": 96,
-    "xxhdpi": 144, "xxxhdpi": 192
-}.items():
+def make_icon(size, inset=0.84, circular=False):
+    canvas = Image.new("RGBA", (size, size), BG)
+    max_side = int(size * inset)
+    fitted = ImageOps.contain(logo, (max_side, max_side), method=Image.Resampling.LANCZOS)
+    canvas.alpha_composite(fitted, ((size-fitted.width)//2, (size-fitted.height)//2))
+    if circular:
+        mask = Image.new("L", (size, size), 0)
+        from PIL import ImageDraw
+        ImageDraw.Draw(mask).ellipse((0, 0, size-1, size-1), fill=255)
+        canvas.putalpha(mask)
+    return canvas
+
+for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
     folder = res / f"mipmap-{density}"
     folder.mkdir(parents=True, exist_ok=True)
-    png = cairosvg.svg2png(bytestring=svg.encode(), output_width=size, output_height=size)
-    (folder / "ic_launcher.png").write_bytes(png)
-    (folder / "ic_launcher_round.png").write_bytes(png)
+    make_icon(size).save(folder / "ic_launcher.png")
+    make_icon(size, circular=True).save(folder / "ic_launcher_round.png")
 
-# Adaptive icon foreground: remove the baked background, then fit the AJ mark
-# inside Android's central safe area so launcher masks cannot crop it.
-transparent_svg = re.sub(r'<rect width="512" height="512" rx="112" fill="url\(#bg\)"/>', "", svg, count=1)
-raw = cairosvg.svg2png(bytestring=transparent_svg.encode(), output_width=512, output_height=512)
-mark = Image.open(__import__("io").BytesIO(raw)).convert("RGBA")
-bbox = mark.getbbox()
-if bbox:
-    mark = mark.crop(bbox)
-mark.thumbnail((300, 300), Image.Resampling.LANCZOS)
-foreground = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
-foreground.alpha_composite(mark, ((432-mark.width)//2, (432-mark.height)//2))
+# Android adaptive foreground: the complete official logo stays inside the safe area.
 drawable = res / "drawable"
 drawable.mkdir(parents=True, exist_ok=True)
-foreground.save(drawable / "ic_launcher_foreground.png")
+make_icon(432, inset=0.70).save(drawable / "ic_launcher_foreground.png")
 
 values = res / "values"
 values.mkdir(parents=True, exist_ok=True)
 colors = values / "colors.xml"
-if colors.exists():
-    content = colors.read_text(encoding="utf-8")
-    if 'name="aj_icon_background"' not in content:
-        content = content.replace("</resources>", '    <color name="aj_icon_background">#06102B</color>\n</resources>')
+content = colors.read_text(encoding="utf-8") if colors.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+import re
+if 'name="aj_icon_background"' in content:
+    content = re.sub(r'<color name="aj_icon_background">.*?</color>', '<color name="aj_icon_background">#06102B</color>', content)
 else:
-    content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="aj_icon_background">#06102B</color>\n</resources>\n'
+    content = content.replace("</resources>", '    <color name="aj_icon_background">#06102B</color>\n</resources>')
 colors.write_text(content, encoding="utf-8")
 
 adaptive = res / "mipmap-anydpi-v26"
@@ -58,4 +56,4 @@ xml = '''<?xml version="1.0" encoding="utf-8"?>
 '''
 (adaptive / "ic_launcher.xml").write_text(xml, encoding="utf-8")
 (adaptive / "ic_launcher_round.xml").write_text(xml, encoding="utf-8")
-print(f"Generated official AJ TV launcher icons in {res}")
+print(f"Generated all launcher icon densities from {source}")
