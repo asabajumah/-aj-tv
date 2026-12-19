@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request']);
+  const ownerOnly=new Set(['create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -86,6 +86,9 @@ export default async function handler(req,res){
    const rows=[];for(const item of data||[]){const [profile,user]=await Promise.all([supabase.from('aj_profiles').select('display_name,phone').eq('user_id',item.user_id).maybeSingle(),supabase.auth.admin.getUserById(item.user_id)]);rows.push({...item,display_name:profile.data?.display_name||'',phone:profile.data?.phone||'',email:user.data?.user?.email||''})}
    return json(res,200,{requests:rows});
   }
+  if(req.method==='GET'&&action==='vj-names'){
+   const {data,error}=await supabase.from('aj_vj_names').select('id,name').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
+  }
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
@@ -114,6 +117,11 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req);
+   if(action==='add-vj-name'){
+    const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
+    const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
+    const {data,error}=await supabase.from('aj_vj_names').insert({name}).select('id,name').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name});return json(res,200,{ok:true,vjName:data});
+   }
    if(action==='update-movie-request'){
     const id=String(input.id||''),status=String(input.status||'');
     if(!id||!['requested','approved','added','declined'].includes(status))return json(res,400,{error:'Valid request ID and status are required.'});
