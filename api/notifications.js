@@ -8,7 +8,7 @@ export default async function handler(req,res){
    if(error)throw error;const rows=data||[];return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length});
   }
   if(req.method==='POST'){
-   const input=await body(req),action=String(input.action||'');
+   const input=await body(req),action=String(input.action||req.query?.action||'');
    if(action==='presence'){
     const {error}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
     if(error)throw error;res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true});
