@@ -654,3 +654,28 @@ body:has(.iptv-player-modal){overflow:hidden}
 @media(max-width:1100px){.poster-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}}
 @media(max-width:700px){.poster-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}.poster-open{border-radius:15px}.poster-ribbon{top:6px;padding:5px 8px;font-size:8px}.poster-caption{padding-top:6px}.poster-caption b{font-size:11px}.poster-caption small{font-size:8px}}
 @media(max-width:360px){.poster-grid{gap:15px 8px}.poster-open{border-radius:12px}.poster-caption b{font-size:10px}}
+
+/* One search for all entertainment and consistent poster cards on every page */
+.unified-search-page{width:100%;padding:8px 0 30px}
+.unified-search-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel,#111827);border:1px solid var(--line,#263244);border-radius:15px;margin:4px 0 16px}
+.unified-search-bar>span{display:flex;color:var(--muted);width:22px}
+.unified-search-bar input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text,#fff);font:inherit;padding:9px 2px}
+.unified-search-bar button{border:0;border-radius:10px;padding:11px 16px;background:#e92d28;color:white;font-weight:800}
+.unified-search-tabs{display:flex;gap:8px;overflow-x:auto;padding:0 0 14px}
+.unified-search-tabs button{border:1px solid var(--line,#263244);border-radius:20px;background:var(--panel,#111827);color:var(--text,#fff);padding:8px 16px;white-space:nowrap}
+.unified-search-tabs button.active{background:#ed332c;border-color:#ed332c;color:#fff}
+.unified-search-hint{color:var(--muted);text-align:center;padding:35px 12px}
+.unified-search-section{margin:18px 0 28px}
+.unified-search-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.unified-search-heading b{font-size:17px;font-weight:850}
+.unified-search-heading span{font-size:11px;color:var(--muted)}
+.unified-search-section .poster-grid{margin:0}
+.home-poster-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 13px}
+.home-poster-grid .poster-caption b{font-size:12px}
+@media(max-width:700px){
+ .home-poster-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}
+ .unified-search-bar{gap:7px;padding:8px 9px}
+ .unified-search-bar button{padding:10px 12px}
+ .unified-search-section{margin:14px 0 24px}
+ .unified-search-heading b{font-size:15px}
+}
