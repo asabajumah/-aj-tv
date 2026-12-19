@@ -22,7 +22,7 @@ export default async function handler(req,res){
       const {data:payment,error}=await supabase.from('aj_payments').select('tx_ref,status,plan_code,amount_ugx,created_at,request_response').eq('tx_ref',tx).eq('user_id',user.id).maybeSingle();
       if(error)return json(res,500,{error:'Could not check payment status.'});
       if(!payment)return json(res,404,{error:'Payment reference not found.'});
-      if(payment.status==='pending'){
+      if(['pending','review_required'].includes(payment.status)){
         let saved={};try{saved=typeof payment.request_response==='string'?JSON.parse(payment.request_response):(payment.request_response||{})}catch{}
         const transactionId=String(saved.jjuma_transaction_id||'');
         if(transactionId&&process.env.JJUMA_SECRET_KEY){
@@ -30,7 +30,7 @@ export default async function handler(req,res){
           const vd=await vr.json().catch(()=>({}));
           const verified=vd?.data||{};
           if(vr.ok&&verified.status==='successful'&&Number(verified.amount)===Number(payment.amount_ugx)&&String(verified.currency||'').toUpperCase()==='UGX'){
-            const {data:claimed}=await supabase.from('aj_payments').update({status:'processing'}).eq('tx_ref',tx).eq('user_id',user.id).eq('status','pending').select('tx_ref').maybeSingle();
+            const {data:claimed}=await supabase.from('aj_payments').update({status:'processing'}).eq('tx_ref',tx).eq('user_id',user.id).in('status',['pending','review_required']).select('tx_ref').maybeSingle();
             if(claimed){
               const current=await latestSubscription(supabase,user.id);
               const now=new Date().toISOString();
@@ -42,7 +42,7 @@ export default async function handler(req,res){
               await supabase.from('aj_payments').update({status:'verified',request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('tx_ref',tx);
             }
           }else if(vr.ok&&['failed','cancelled','refunded','reversed'].includes(String(verified.status||''))){
-            await supabase.from('aj_payments').update({status:verified.status}).eq('tx_ref',tx).eq('status','pending');
+            await supabase.from('aj_payments').update({status:verified.status}).eq('tx_ref',tx).in('status',['pending','review_required']);
           }
         }
       }
