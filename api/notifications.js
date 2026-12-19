@@ -9,6 +9,10 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req),action=String(input.action||'');
+   if(action==='presence'){
+    const {error}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
+    if(error)throw error;res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true});
+   }
    if(action==='request-movie'){
     const title=String(input.title||'').trim(),year=input.year?Number(input.year):null,notes=String(input.notes||'').trim().slice(0,500);
     if(!title||title.length>180)return json(res,400,{error:'Enter a movie title (up to 180 characters).'});
@@ -19,8 +23,7 @@ export default async function handler(req,res){
     return json(res,201,{ok:true,requestId:request.id,message});
    }
    if(action==='read'){
-    const id=String(input.id||'');if(!id)return json(res,400,{error:'Notification ID required.'});
-    const {error}=await supabase.from('aj_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);if(error)throw error;return json(res,200,{ok:true});
+    const id=String(input.id||'');if(!id)return json(res,400,{error:'Notification ID required.'});const {error}=await supabase.from('aj_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);if(error)throw error;return json(res,200,{ok:true});
    }
    if(action==='read-all'){
     const {error}=await supabase.from('aj_notifications').update({is_read:true,read_at:new Date().toISOString()}).eq('user_id',user.id).eq('is_read',false);if(error)throw error;return json(res,200,{ok:true});
