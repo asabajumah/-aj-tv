@@ -513,3 +513,36 @@ body:has(.iptv-player-modal){overflow:hidden}
  .stream-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stream-bottom-promo{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Movie player layout matched to the supplied AJ TV reference */
+.movie-watch-modal{width:min(100%,760px)!important;max-height:min(94vh,1100px)!important;overflow-y:auto!important;background:#050505!important;color:#f7f7f7!important;border:1px solid #242424!important;border-radius:15px!important}
+.movie-watch-modal .tv-modal-head{position:sticky;top:0;z-index:4;background:#080808!important;border-bottom:1px solid #222!important}
+.movie-watch-modal .tv-modal-head button{color:#fff!important}
+.movie-player-screen{position:relative;width:100%;aspect-ratio:16/9;max-height:48vh;background:#000;overflow:hidden}
+.movie-player-screen video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.movie-player-details{padding:18px 20px 12px}
+.movie-player-details h1{font-size:clamp(22px,4vw,30px);font-weight:800;letter-spacing:-.035em;margin:0 0 12px;color:#fff}
+.movie-player-meta{display:flex;align-items:center;gap:9px;color:#c4c4c4;font-size:12px;margin:0 0 15px}
+.movie-player-meta i{font-style:normal;color:#ff3045;font-size:17px}
+.movie-player-meta b{font-weight:700;color:#eee}
+.movie-player-tags{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 17px}
+.movie-player-tags span{padding:8px 12px;border-radius:24px;background:#171717;color:#e8e8e8;font-size:10px;font-weight:700}
+.movie-player-tags .movie-player-highlight{color:#ff4050;border:1px solid #bd1c31;background:#16090c}
+.movie-player-actions{display:flex;align-items:center;gap:12px;margin:4px 0 18px}
+.movie-player-watch{min-height:48px;flex:1;max-width:410px;border:0;border-radius:28px;background:#f10d20;color:#fff;display:flex;justify-content:center;align-items:center;gap:12px;font-size:16px;font-weight:800;letter-spacing:.02em}
+.movie-player-icon{width:52px;height:52px;border:0;border-radius:50%;background:#171717;color:#fff;font-size:23px}
+.movie-player-description{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#c7c7c7;font-size:13px;line-height:1.8;margin:0}
+.movie-player-description.expanded{-webkit-line-clamp:unset}
+.movie-description-more{display:block;border:0;background:none;color:#fa4051;padding:8px 0;font-size:12px;font-weight:800}
+.movie-player-recommend{padding:14px 20px 24px;border-top:1px solid #1c1c1c}
+.movie-player-recommend .player-browser-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+.movie-player-recommend .player-browser-heading h3{font-size:20px;color:#fff;margin:5px 0}
+.movie-player-recommend .section-kicker{font-size:9px;color:#f04452;font-weight:900;letter-spacing:.14em}
+.movie-recommend-rail{display:flex;gap:12px;overflow-x:auto;padding:2px 1px 12px;scrollbar-width:none}
+.movie-recommend-rail::-webkit-scrollbar{display:none}
+.movie-recommend-card{flex:0 0 132px;min-width:0;padding:0 0 8px;overflow:hidden;text-align:left;border:1px solid #292929;border-radius:9px;background:#111;color:#fff}
+.movie-recommend-card img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#191919}
+.movie-recommend-card b{display:block;padding:8px 8px 3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.movie-recommend-card small{display:block;padding:0 8px;color:#999;font-size:9px}
+@media(max-width:600px){.movie-watch-modal{width:calc(100vw - 18px)!important;max-height:94dvh!important;border-radius:12px!important}.movie-player-screen{max-height:42vh}.movie-player-details{padding:15px 16px 10px}.movie-player-details h1{font-size:23px}.movie-player-watch{min-height:46px;font-size:14px}.movie-player-icon{width:49px;height:49px}.movie-player-recommend{padding:13px 16px 22px}.movie-recommend-card{flex-basis:116px}}
