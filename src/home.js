@@ -2,8 +2,8 @@ export function professionalHome(S, helpers) {
   const { esc } = helpers;
   const movies=(S.movies||[]).filter(m=>m.is_published!==false);
   const series=(S.series||[]).filter(m=>m.is_published!==false);
-  const tv=(S.tv||[]).filter(x=>x.is_published!==false);
-  const radio=S.stations||[];
+  const tv=(S.homeTvPicks||[]).filter(x=>x.is_published!==false);
+  const radio=(S.homeRadioPicks||[]).filter(x=>x.url_resolved);
   const items=(S.trending||[]).filter(x=>x&&['movie','tv','radio'].includes(x.type)&&x.id&&x.title).slice(0,10);S.homeBannerCount=items.length;
   const index=Math.max(0,Math.min(Number(S.trendingIndex)||0,Math.max(0,items.length-1)));
   const active=items[index]||items[0];
