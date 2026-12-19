@@ -1,6 +1,17 @@
 import {db,json,body,userFromRequest,latestSubscription,activeEntitlement,getPlans} from '../lib/aj.js';
 const DEFAULT_LIMITS={two_days:1,one_week:1,two_weeks:2,one_month:3,six_months:5,one_year:8,lifetime:10};
-async function deviceList(supabase,userId){const {data,error}=await supabase.from('aj_user_devices').select('id,device_key,label,first_seen,last_seen').eq('user_id',userId).order('last_seen',{ascending:false});if(error)throw error;return data||[]}
+
+async function sendDeviceReplacementEmail(user,oldDevice,newLabel){
+ const apiKey=process.env.RESEND_API_KEY,from=process.env.AJ_TV_EMAIL_FROM;
+ if(!apiKey||!from||!user.email)return {sent:false,reason:'email_not_configured'};
+ const oldLabel=String(oldDevice?.label||'Another device').replace(/[<>]/g,'');
+ const currentLabel=String(newLabel||'New device').replace(/[<>]/g,'');
+ const html='<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#18202b"><h2>AJ TV device security notice</h2><p>Hello,</p><p>One of your registered AJ TV devices ('+oldLabel+') has been logged out because your subscription reached its device limit.</p><p>Your new device ('+currentLabel+') has now been added. Please sign in to AJ TV on the new device to continue watching.</p><p>If you did not make this change, please update your password and contact AJ TV support.</p><p>Regards,<br>AJ TV Support</p></div>';
+ const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[user.email],subject:'AJ TV: one of your devices was logged out',html,text:'One of your registered AJ TV devices ('+oldLabel+') has been logged out because your subscription reached its device limit. Your new device ('+currentLabel+') has been added. Please sign in on the new device to continue watching. If you did not make this change, update your password and contact AJ TV support.'})});
+ if(!response.ok){const detail=await response.text().catch(()=> '');throw new Error('Email provider rejected device notice: '+detail.slice(0,250));}
+ return {sent:true};
+}
+\nasync function deviceList(supabase,userId){const {data,error}=await supabase.from('aj_user_devices').select('id,device_key,label,first_seen,last_seen').eq('user_id',userId).order('last_seen',{ascending:false});if(error)throw error;return data||[]}
 export default async function handler(req,res){
  try{
   const supabase=db(),user=await userFromRequest(req,supabase);
@@ -33,7 +44,9 @@ export default async function handler(req,res){
    }
    const {error}=await supabase.from('aj_user_devices').insert({user_id:user.id,device_key:deviceKey,label});
    if(error)throw error;
-   return json(res,200,{ok:true,limit,replacedDevice:replacedDevice?{label:replacedDevice.label,last_seen:replacedDevice.last_seen}:null,devices:await deviceList(supabase,user.id)});
+   let emailNotice={sent:false};
+   if(replacedDevice){try{emailNotice=await sendDeviceReplacementEmail(user,replacedDevice,label);}catch(mailError){console.error('AJ TV device replacement email failed:',mailError.message);emailNotice={sent:false,reason:'send_failed'};}}
+   return json(res,200,{ok:true,limit,replacedDevice:replacedDevice?{label:replacedDevice.label,last_seen:replacedDevice.last_seen}:null,emailNotice,devices:await deviceList(supabase,user.id)});
   }
   if(req.method==='POST'&&action==='remove'){
    const input=await body(req),id=String(input.id||'');
