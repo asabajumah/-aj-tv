@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -175,6 +178,135 @@ jobs:
               path.write_text(content)
           PY
 
+      - name: Set Android app version
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.1.${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          source, code_count = re.subn(r'(?m)^([ \\t]*)versionCode\\s+\\d+\\s*
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "AJ TV.apk"
+
+      - name: Publish latest AJ TV APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aj-tv-build-${{ github.run_number }}
+          name: AJ TV build ${{ github.run_number }}
+          body: "AJ TV Android update. Install over the existing app when the signing certificate matches."
+          files: AJ TV.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build separate AJ TV Admin Android app
+        run: |
+          mkdir -p admin-native/www
+          cd admin-native
+          npm init -y
+          npm install @capacitor/core@^7.4.3 @capacitor/android@^7.4.3 @capacitor/cli@^7.4.3
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "top.asabajumah.ajtvadmin",
+            "appName": "AJ TV Admin",
+            "webDir": "www",
+            "server": {
+              "url": "https://radio.asabajumah.top/admin-app.html",
+              "cleartext": false,
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          cat > www/index.html <<'EOF'
+          <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AJ TV Admin</title></head><body>Connecting to AJ TV Admin…</body></html>
+          EOF
+          npx cap add android
+          python3 -m pip install --user pillow cairosvg
+          python3 ../scripts/generate-android-icons.py android/app/src/main/res
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../../AJ TV Admin.apk"
+
+      - name: Upload AJ TV Admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AJ TV Admin Android
+          path: AJ TV Admin.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AJ TV
+          path: AJ TV.apk
+          if-no-files-found: error
+          retention-days: 7
+, lambda m: m.group(1) + 'versionCode ' + os.environ['VERSION_CODE'], source, count=1)
+          source, name_count = re.subn(r'(?m)^([ \\t]*)versionName\\s+["\\'][^"\\']*["\\']\\s*
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "AJ TV.apk"
+
+
+      - name: Build separate AJ TV Admin Android app
+        run: |
+          mkdir -p admin-native/www
+          cd admin-native
+          npm init -y
+          npm install @capacitor/core@^7.4.3 @capacitor/android@^7.4.3 @capacitor/cli@^7.4.3
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "top.asabajumah.ajtvadmin",
+            "appName": "AJ TV Admin",
+            "webDir": "www",
+            "server": {
+              "url": "https://radio.asabajumah.top/admin-app.html",
+              "cleartext": false,
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          cat > www/index.html <<'EOF'
+          <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AJ TV Admin</title></head><body>Connecting to AJ TV Admin…</body></html>
+          EOF
+          npx cap add android
+          python3 -m pip install --user pillow cairosvg
+          python3 ../scripts/generate-android-icons.py android/app/src/main/res
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../../AJ TV Admin.apk"
+
+      - name: Upload AJ TV Admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AJ TV Admin Android
+          path: AJ TV Admin.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AJ TV
+          path: AJ TV.apk
+          if-no-files-found: error
+          retention-days: 7
+, lambda m: m.group(1) + 'versionName "' + os.environ['VERSION_NAME'] + '"', source, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not safely set Android versionCode/versionName in build.gradle")
+          path.write_text(source)
+          print("AJ TV version:", os.environ['VERSION_NAME'], "code:", os.environ['VERSION_CODE'])
+          PY
       - name: Build APK
         run: |
           cd android
