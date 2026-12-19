@@ -437,3 +437,13 @@ body:has(.iptv-player-modal){overflow:hidden}
 /* Subscription discount and device-limit labels */
 .plan-deal{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:#0d8b651a;color:#07845d;font-size:10px;font-style:normal;font-weight:900;letter-spacing:.02em}
 .profile-plan small{line-height:1.45}
+
+/* In-app payment result announcement */
+.aj-payment-announcement{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:20px;background:rgba(2,6,23,.72);backdrop-filter:blur(5px)}
+.aj-payment-announcement-card{width:min(100%,390px);padding:26px 22px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);text-align:center;box-shadow:0 24px 80px #0005}
+.aj-payment-result{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;font-size:48px;font-weight:900}
+.aj-payment-result.success{background:#16a34a20;color:#16a34a;border:2px solid #16a34a}
+.aj-payment-result.failed{background:#dc262620;color:#dc2626;border:2px solid #dc2626}
+.aj-payment-announcement-card h2{margin:8px 0;font-size:21px}
+.aj-payment-announcement-card p{color:var(--muted);line-height:1.55;margin:0 0 20px}
+.aj-payment-announcement-card button{min-width:120px}
