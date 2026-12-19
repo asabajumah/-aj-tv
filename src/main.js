@@ -57,20 +57,23 @@ async function checkForAppUpdate(){
  }catch(error){console.warn('AJ TV update check:',error)}
 }
 async function init(){
-  await restoreOAuthSession();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-  const [cachedTV,cachedStations,cachedCountries,cachedTags]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags')]);
-  S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();try{localStorage.removeItem('aj-unavailable-tv')}catch{}
+  // Restore the visible offline snapshot before waiting for authentication or network calls.
+  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
+  S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
   if(Array.isArray(cachedStations))S.stations=cachedStations;
   if(Array.isArray(cachedCountries))S.countries=cachedCountries;
   if(Array.isArray(cachedTags))S.tags=cachedTags;
-  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();render();
-  try{
-    const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);
-    S.countries=countries;S.tags=tags;
-    saveOffline('countries',S.countries);saveOffline('tags',S.tags);if(S.tv.length)saveOffline('tv',S.tv);
-  }catch{}
-  await Promise.all([stations(),loadWorldwideTV(),loadMovies()]);await loadTrending();checkForAppUpdate();refreshHomeDiscovery();if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive)handleAppForeground(()=>!!S.profile?.adFree)}).catch(()=>{});const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
+  if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
+  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();
+  // Authentication and catalogue refreshes run after the cached screen is already visible.
+  const authTask=restoreOAuthSession();
+  const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
+  await Promise.all([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
+  await loadTrending();checkForAppUpdate();refreshHomeDiscovery();if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
+  if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}
+  render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive)handleAppForeground(()=>!!S.profile?.adFree)}).catch(()=>{});
+  const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
 }
 async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetch('/api/catalog?type=radio').then(r=>r.ok?r.json():{stations:[]});const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
 async function downloadContent(url,name){if(!url)return notice('No download file is available for this title.');if(/\.m3u8(?:$|[?#])/i.test(url))return notice('This is an HLS stream. Add a direct MP4 download link in Admin to enable downloads.');const filename=(String(name||'AJ-TV').replace(/[^a-z0-9 _.-]/gi,'').trim()||'AJ-TV')+'.mp4';if(Capacitor.isNativePlatform()){try{await Filesystem.mkdir({directory:Directory.Documents,path:'AJ TV Downloads',recursive:true}).catch(()=>{});const target=await Filesystem.getUri({directory:Directory.Documents,path:'AJ TV Downloads/'+filename});await FileTransfer.downloadFile({url,path:target.uri,progress:true});notice('Saved to Documents / AJ TV Downloads on your phone.');return}catch(error){console.warn('AJ TV download:',error);notice(error?.message||'Could not save this file to phone storage.');return}}const a=document.createElement('a');a.href=url;a.download=filename;a.rel='noopener';a.target='_blank';document.body.append(a);a.click();a.remove();notice('Download opened. If it plays instead, use your browser menu to download the video.');}
