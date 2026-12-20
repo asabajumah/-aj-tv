@@ -64,14 +64,19 @@ function githubHeaders(accept='application/vnd.github+json'){
 async function appUpdate(req,res){
  res.setHeader('Cache-Control','no-store, max-age=0');
  try{
-  const releaseResponse=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases/latest',{headers:githubHeaders()});
-  if(!releaseResponse.ok)throw new Error('Update service returned HTTP '+releaseResponse.status);
-  const release=await releaseResponse.json();
-  const allResponse=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
-  const allReleases=allResponse.ok?await allResponse.json():[release];
-  const totalDownloads=(allReleases||[]).filter(item=>String(item.tag_name||'').startsWith('aj-tv-build-')).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  // AJ TV Admin releases must never be mistaken for the AJ TV player APK.
+  const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
+  if(!response.ok)throw new Error('Update service returned HTTP '+response.status);
+  const releases=await response.json();
+  const candidates=(releases||[]).filter(item=>{
+   const tag=String(item.tag_name||'');
+   return !item.draft&&!item.prerelease&&/^aj-tv-build-\\d+$/i.test(tag)&&
+    (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
+  }).sort((a,b)=>Number(String(b.tag_name).match(/(\\d+)$/)?.[1]||0)-Number(String(a.tag_name).match(/(\\d+)$/)?.[1]||0));
+  const release=candidates[0];
+  if(!release){json(res,404,{error:'Latest AJ TV APK has not been published yet.'});return;}
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  if(!apk){json(res,404,{error:'Latest AJ TV APK is not available.'});return;}
+  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-build-\\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
   if(req.query?.download==='1'){
    const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
    if(!fileResponse.ok)throw new Error('APK download returned HTTP '+fileResponse.status);
@@ -88,7 +93,6 @@ async function appUpdate(req,res){
   json(res,503,{error:'AJ TV update service is temporarily unavailable.'});
  }
 }
-
 
 async function adminAppUpdate(req,res){
  res.setHeader('Cache-Control','no-store, max-age=0');
