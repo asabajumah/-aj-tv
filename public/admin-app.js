@@ -21,7 +21,7 @@ if(section==='movies'){
   if(!file){notice('Choose a movie or episode file first.',true);return}
   if(!form.elements.title.value.trim()){notice('Enter the movie title or select it from TMDB first.',true);form.elements.title.focus();return}
   if(form.elements.contentType.value==='series'){notice('Choose Movie or Series episode to upload a video file.',true);return}
-  const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=file.type||({mkv:'video/x-matroska',avi:'video/x-msvideo',mov:'video/quicktime',wmv:'video/x-ms-wmv',flv:'video/x-flv',mp4:'video/mp4',m4v:'video/x-m4v',webm:'video/webm',mpeg:'video/mpeg',mpg:'video/mpeg',3gp:'video/3gpp'}[ext]||'');
+  const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=file.type||({mkv:'video/x-matroska',avi:'video/x-msvideo',mov:'video/quicktime',wmv:'video/x-ms-wmv',flv:'video/x-flv',mp4:'video/mp4',m4v:'video/x-m4v',webm:'video/webm',mpeg:'video/mpeg',mpg:'video/mpeg','3gp':'video/3gpp'}[ext]||'');
   if(!mime.startsWith('video/')){notice('This file type is not recognized as a video. Choose MP4, MOV, MKV, AVI, WebM or another video format.',true);return}
   button.disabled=true;button.textContent='Preparing…';bar.style.display='block';bar.value=0;status.textContent='Creating a secure Bunny upload…';
   try{
