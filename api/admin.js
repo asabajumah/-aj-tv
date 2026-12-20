@@ -151,7 +151,7 @@ export default async function handler(req,res){
     const title=String(input.title||'').trim(),fileName=String(input.fileName||'').trim(),fileType=String(input.fileType||'').trim();
     const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),apiKey=String(process.env.BUNNY_STREAM_API_KEY||'');
     if(!libraryId||!apiKey)return json(res,503,{error:'Bunny Stream is not configured in Vercel.'});
-    if(!/^\\d+$/.test(libraryId))return json(res,503,{error:'Bunny Stream library ID is invalid.'});
+    if(!/^\d+$/.test(libraryId))return json(res,503,{error:'Bunny Stream library ID is invalid.'});
     if(!title||title.length>180||!fileName||fileName.length>240)return json(res,400,{error:'A valid movie title and file name are required.'});
     if(!fileType.startsWith('video/'))return json(res,400,{error:'Choose a video file to upload.'});
     const response=await fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos',{method:'POST',headers:{AccessKey:apiKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({title})});
