@@ -251,7 +251,7 @@ jobs:
                   }
               }
               buildTypes {
-                  debug {
+                  release {
                       signingConfig signingConfigs.ajtvRelease
                   }
               }
@@ -266,12 +266,12 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleRelease
 
       - name: Verify the packaged AJ TV launcher icon
         run: |
           set -e
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          APK="android/app/build/outputs/apk/release/app-release.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | grep -q "application-icon"
@@ -297,7 +297,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk "AJ TV.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "AJ TV.apk"
 
       - name: Publish latest AJ TV APK release
         uses: softprops/action-gh-release@v2
