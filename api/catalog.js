@@ -39,7 +39,8 @@ async function publicIptvChannels(){
   try{const response=await fetch(url,{headers:{Accept:'text/plain'},signal:AbortSignal.timeout(9000)});if(!response.ok)return [];return parsePublicPlaylist(await response.text(),region)}catch{return []}
  }));
  const seen=new Set(),channels=[];
- for(const channel of results.flat()){
+ const extra=[{id:'iptv-sparktv-ug',name:'Spark TV',country:'Uganda',category:'Entertainment',website:'https://www.ntv.co.ug/',stream_url:'https://uvotv-aniview.global.ssl.fastly.net/hls/live/2119694/sparktv/playlist.m3u8',embed_url:'',logo_text:'',logo_url:'https://i.imgur.com/c4pthr9.png',is_premium:false,source:'iptv-org'}];
+ for(const channel of [...results.flat(),...extra]){
   const key=channel.stream_url.toLowerCase();if(seen.has(key))continue;seen.add(key);channels.push(channel);
   if(channels.length>=1500)break;
  }
