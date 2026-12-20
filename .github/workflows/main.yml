@@ -29,14 +29,19 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm install
+      - name: Cache npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ajtv-npm-\${{ runner.os }}-\${{ hashFiles('package.json') }}
+          restore-keys: |
+            ajtv-npm-\${{ runner.os }}-
 
-      - name: Install Capacitor Android
-        run: npm install @capacitor/android@^7.4.3
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Install Local Notifications
-        run: npm install @capacitor/local-notifications@^7.0.2
+      - name: Install app dependencies once
+        run: npm install --no-audit --no-fund @capacitor/local-notifications@^7.0.2
 
       - name: Run JavaScript syntax checks
         run: npm run check
@@ -262,6 +267,33 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify the packaged AJ TV launcher icon
+        run: |
+          set -e
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -q "application-icon"
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          from PIL import Image
+          import io
+
+          apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
+          with ZipFile(apk) as archive:
+              candidates = [name for name in archive.namelist() if name.endswith("/ic_launcher.png") and "mipmap-xxxhdpi" in name]
+              if not candidates:
+                  raise SystemExit("FAIL: packaged AJ TV launcher icon is missing")
+              icon = Image.open(io.BytesIO(archive.read(candidates[0]))).convert("RGB")
+              if icon.size != (192, 192):
+                  raise SystemExit(f"FAIL: unexpected launcher icon size {icon.size}")
+              colors = icon.getcolors(192 * 192)
+              if not colors or len(colors) < 20:
+                  raise SystemExit("FAIL: launcher icon appears blank or generic")
+          print("PASS: APK contains a non-empty 192x192 AJ TV launcher icon.")
+          PY
 
       - name: Rename APK
         run: |
