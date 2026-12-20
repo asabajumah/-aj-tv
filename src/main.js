@@ -67,13 +67,15 @@ async function init(){
   if(Array.isArray(cachedTags))S.tags=cachedTags;
   if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
   S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();
+  // Check for a newer native APK immediately after the first screen appears.
+  checkForAppUpdate();
   // Authentication and catalogue refreshes run after the cached screen is already visible.
   const authTask=restoreOAuthSession();
   const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
   await Promise.all([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
-  await loadTrending();checkForAppUpdate();refreshHomeDiscovery();if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
+  await loadTrending();refreshHomeDiscovery();if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
   if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}
-  render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive)handleAppForeground(()=>!!S.profile?.adFree)}).catch(()=>{});
+  render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive){checkForAppUpdate();handleAppForeground(()=>!!S.profile?.adFree)}}).catch(()=>{});
   const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
 }
 async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetch('/api/catalog?type=radio').then(r=>r.ok?r.json():{stations:[]});const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
