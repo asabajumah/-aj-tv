@@ -124,7 +124,7 @@ async function loadWorldwideTV(){
     let managed=null,lastError=null;
     for(let attempt=0;attempt<2;attempt++){
       try{
-        const response=await fetchApi('/api/catalog?type=channels,{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
+        const response=await fetchApi('/api/catalog?type=channels',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
         if(!response.ok){let detail='';try{const body=await response.json();detail=body.error||''}catch{}throw new Error(detail||'Server returned HTTP '+response.status);}
         managed=await response.json();
         if(!managed||!Array.isArray(managed.channels))throw new Error('The channel service returned an unexpected response.');
