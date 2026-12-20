@@ -33,13 +33,13 @@ if(section==='movies'){
    if(!create.ok)throw Error('Bunny rejected the upload setup ('+create.status+'). Check your Stream library and API key.');
    const location=create.headers.get('Location');if(!location)throw Error('Bunny did not return an upload location.');
    const uploadUrl=new URL(location,endpoint).href;let offset=Number(create.headers.get('Upload-Offset')||0);const chunkSize=8*1024*1024;
-   const headOffset=async()=>{const h=await fetch(uploadUrl,{method:'HEAD',headers:{'Tus-Resumable':'1.0.0'}});if(!h.ok)throw Error('Could not resume the Bunny upload.');return Number(h.headers.get('Upload-Offset')||0)};
+   const authHeaders={AuthorizationSignature:credentials.signature,AuthorizationExpire:String(credentials.expirationTime),LibraryId:String(credentials.libraryId),VideoId:credentials.videoId};const headOffset=async()=>{const h=await fetch(uploadUrl,{method:'HEAD',headers:{'Tus-Resumable':'1.0.0',...authHeaders}});if(!h.ok)throw Error('Could not resume the Bunny upload.');return Number(h.headers.get('Upload-Offset')||0)};
    while(offset<file.size){
     const end=Math.min(offset+chunkSize,file.size),chunk=file.slice(offset,end);let completed=false,lastError=null;
     for(let attempt=0;attempt<3&&!completed;attempt++){
      try{
       await new Promise((resolve,reject)=>{
-       const xhr=new XMLHttpRequest();xhr.open('PATCH',uploadUrl);xhr.setRequestHeader('Tus-Resumable','1.0.0');xhr.setRequestHeader('Upload-Offset',String(offset));xhr.setRequestHeader('Content-Type','application/offset+octet-stream');
+       const xhr=new XMLHttpRequest();xhr.open('PATCH',uploadUrl);xhr.setRequestHeader('Tus-Resumable','1.0.0');xhr.setRequestHeader('Upload-Offset',String(offset));xhr.setRequestHeader('Content-Type','application/offset+octet-stream');xhr.setRequestHeader('AuthorizationSignature',credentials.signature);xhr.setRequestHeader('AuthorizationExpire',String(credentials.expirationTime));xhr.setRequestHeader('LibraryId',String(credentials.libraryId));xhr.setRequestHeader('VideoId',credentials.videoId);
        xhr.upload.onprogress=e=>{if(e.lengthComputable){const pct=Math.min(100,((offset+e.loaded)/file.size)*100);bar.value=pct;status.textContent='Uploading to Bunny… '+Math.round(pct)+'%'}};
        xhr.onload=()=>xhr.status===204?resolve():reject(new Error('Bunny upload failed ('+xhr.status+').'));
        xhr.onerror=()=>reject(new Error('Network interrupted during upload.'));
