@@ -996,3 +996,7 @@ body:has(.iptv-player-modal){overflow:hidden}
  .movie-player-screen{width:100%;aspect-ratio:16/9;max-height:46vh;min-height:190px}
  .movie-player-screen iframe{height:100%!important}
 }
+
+
+/* Shared flame-style update actions */
+.aj-update-card .aj-update-action{display:flex;align-items:center;justify-content:center;width:100%;min-height:49px;margin:9px 0 0;padding:13px 16px;border:1px solid #ffb05a;border-radius:12px;background:linear-gradient(115deg,#ff4b18 0%,#ff7a18 48%,#ffb12b 100%);color:#fff;font-size:13px;font-weight:900;letter-spacing:.01em;box-shadow:0 7px 22px #ff5b1d45,inset 0 1px #ffffff55;text-shadow:0 1px 2px #8c250d;transition:filter .18s,transform .18s}.aj-update-card .aj-update-action:hover{filter:brightness(1.12);transform:translateY(-1px)}.aj-update-card .aj-update-action:disabled{opacity:.7;cursor:wait;transform:none}.aj-update-card #aj-update-store{margin-top:10px}
