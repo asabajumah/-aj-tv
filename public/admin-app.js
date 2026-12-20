@@ -28,7 +28,7 @@ if(section==='movies'){
    const credentials=await api('bunny-create-upload','POST',{title:form.elements.title.value.trim(),fileName:file.name,fileType:mime});
    const endpoint='https://video.bunnycdn.com/tusupload';
    const enc=value=>btoa(unescape(encodeURIComponent(value)));
-   const metadata='filetype '+enc(mime)+',title '+enc(file.name);
+   const metadata='filetype '+enc(mime)+',title '+enc(form.elements.title.value.trim());
    const create=await fetch(endpoint,{method:'POST',headers:{'Tus-Resumable':'1.0.0','Upload-Length':String(file.size),'Upload-Metadata':metadata,AuthorizationSignature:credentials.signature,AuthorizationExpire:String(credentials.expirationTime),LibraryId:String(credentials.libraryId),VideoId:credentials.videoId}});
    if(!create.ok)throw Error('Bunny rejected the upload setup ('+create.status+'). Check your Stream library and API key.');
    const location=create.headers.get('Location');if(!location)throw Error('Bunny did not return an upload location.');
