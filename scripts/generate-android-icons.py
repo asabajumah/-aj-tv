@@ -30,10 +30,15 @@ for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
     make_icon(size).save(folder / "ic_launcher.png")
     make_icon(size, circular=True).save(folder / "ic_launcher_round.png")
 
-# Android adaptive foreground: the complete official logo stays inside the safe area.
-drawable = res / "drawable"
-drawable.mkdir(parents=True, exist_ok=True)
-make_icon(432, inset=0.70).save(drawable / "ic_launcher_foreground.png")
+# Android adaptive foreground: override Capacitor's default robot vector.
+# drawable-v24 has higher priority than drawable on Android 7+; leaving
+# ic_launcher_foreground.xml here would silently replace our PNG with the robot.
+drawable_v24 = res / "drawable-v24"
+drawable_v24.mkdir(parents=True, exist_ok=True)
+robot_vector = drawable_v24 / "ic_launcher_foreground.xml"
+if robot_vector.exists():
+    robot_vector.unlink()
+make_icon(432, inset=0.70).save(drawable_v24 / "ic_launcher_foreground.png")
 
 values = res / "values"
 values.mkdir(parents=True, exist_ok=True)
