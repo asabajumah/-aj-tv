@@ -961,3 +961,12 @@ body:has(.iptv-player-modal){overflow:hidden}
 }
 .profile-payment select,
 .profile-payment input{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+
+
+/* Professional plan cards: keep duration and device allowance in a clear right-side panel. */
+.profile-plan-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;min-width:0}
+.profile-plan-heading>b{min-width:0;flex:1;font-size:12px;line-height:1.35}
+.profile-plan-meta{display:grid;justify-items:end;gap:4px;flex:0 0 auto;max-width:58%;text-align:right}
+.profile-plan-meta span{display:inline-flex;align-items:center;justify-content:flex-end;padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--muted);font-size:9px;font-weight:750;line-height:1.25;white-space:normal}
+.profile-plan strong{margin-top:3px}
+@media(max-width:420px){.profile-plan{padding:11px}.profile-plan-heading{gap:6px}.profile-plan-meta{max-width:60%}.profile-plan-meta span{font-size:8px;padding:4px 5px}}
