@@ -70,13 +70,13 @@ async function appUpdate(req,res){
   const releases=await response.json();
   const candidates=(releases||[]).filter(item=>{
    const tag=String(item.tag_name||'');
-   return !item.draft&&!item.prerelease&&/^aj-tv-build-\\d+$/i.test(tag)&&
+   return !item.draft&&!item.prerelease&&/^aj-tv-build-\d+$/i.test(tag)&&
     (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  }).sort((a,b)=>Number(String(b.tag_name).match(/(\\d+)$/)?.[1]||0)-Number(String(a.tag_name).match(/(\\d+)$/)?.[1]||0));
+  }).sort((a,b)=>Number(String(b.tag_name).match(/(\d+)$/)?.[1]||0)-Number(String(a.tag_name).match(/(\d+)$/)?.[1]||0));
   const release=candidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV APK has not been published yet.'});return;}
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-build-\\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-build-\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
   if(req.query?.download==='1'){
    const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
    if(!fileResponse.ok)throw new Error('APK download returned HTTP '+fileResponse.status);
