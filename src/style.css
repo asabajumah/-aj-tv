@@ -932,3 +932,32 @@ body:has(.iptv-player-modal){overflow:hidden}
  z-index:220!important;
 }
 
+
+
+/* Keep the subscription payment action fully inside narrow phone screens */
+.profile-payment{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.profile-payment>*{min-width:0;max-width:100%;box-sizing:border-box}
+.profile-payment .profile-primary,
+.profile-payment #profilePay{
+  display:flex;
+  grid-column:1/-1;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+  padding:14px 12px;
+  font-size:12px;
+}
+.profile-payment select,
+.profile-payment input{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
