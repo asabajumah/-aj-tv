@@ -11,10 +11,10 @@
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0e1118;--surface:#171c27;--surface2:#202736;--text:#f4f6fb;--muted:#a7b0c0;--line:#2b3444;--accent:#82adff;--accent2:#233653;--shadow:0 12px 36px #0005}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 header{height:64px;display:flex;align-items:center;gap:12px;padding:0 max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line);background:var(--surface)}
-.brand-icon{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#236be7,#7c4be8);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:900;letter-spacing:-1px}
+.brand-icon{width:38px;height:38px;border-radius:12px;object-fit:contain;background:#06102b;padding:2px}
 .brand{font-weight:750;font-size:18px;letter-spacing:-.3px}.wrap{max-width:760px;margin:0 auto;padding:34px 20px 60px}
 .crumb{font-size:13px;color:var(--muted);margin:0 0 24px}
-.app{display:flex;gap:20px;align-items:center}.app-icon{width:104px;height:104px;flex:0 0 104px;border-radius:25px;background:linear-gradient(145deg,#236be7,#7c4be8);display:grid;place-items:center;color:white;font-size:37px;font-weight:900;letter-spacing:-3px;box-shadow:var(--shadow)}
+.app{display:flex;gap:20px;align-items:center}.app-icon{width:104px;height:104px;flex:0 0 104px;border-radius:25px;object-fit:contain;background:#06102b;padding:5px;box-shadow:var(--shadow)}
 h1{font-size:30px;letter-spacing:-.8px;margin:0 0 5px}.developer{color:var(--accent);font-weight:650;font-size:15px}.subtitle{color:var(--muted);font-size:14px;margin-top:8px}
 .stats{display:flex;gap:0;flex-wrap:wrap;margin:26px 0 20px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .stat{flex:1;min-width:120px;padding:0 15px;border-right:1px solid var(--line)}.stat:first-child{padding-left:0}.stat:last-child{border:0}
@@ -32,11 +32,11 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 </style>
 </head>
 <body>
-<header><div class="brand-icon" aria-hidden="true">AJ</div><div class="brand">AJ TV</div></header>
+<header><img class="brand-icon" src="/icons/aj-tv-radio.png" alt="AJ TV logo"><div class="brand">AJ TV</div></header>
 <main class="wrap">
 <p class="crumb">Apps &nbsp;›&nbsp; Entertainment &nbsp;›&nbsp; AJ TV</p>
 <section class="app" aria-label="AJ TV app">
-<div class="app-icon" aria-hidden="true">AJ</div>
+<img class="app-icon" src="/icons/aj-tv-radio.png" alt="Official AJ TV app logo">
 <div><h1>AJ TV</h1><div class="developer">Asaba Jumah</div><div class="subtitle">Live TV, radio, movies and series</div></div>
 </section>
 <div class="stats">
