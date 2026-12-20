@@ -120,6 +120,7 @@ async function adminAppUpdate(req,res){
 
 export default async function handler(req,res){
  if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+ res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
  const type=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type')||'channels';
  if(type==='app-update')return appUpdate(req,res);
  if(type==='admin-app-update')return adminAppUpdate(req,res);
