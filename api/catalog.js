@@ -6,7 +6,16 @@ const REPO='-aj-tv';
 const IPTV_PLAYLISTS=[
  ['Uganda','https://iptv-org.github.io/iptv/countries/ug.m3u'],
  ['East Africa','https://iptv-org.github.io/iptv/regions/eaf.m3u'],
- ['Africa','https://iptv-org.github.io/iptv/regions/afr.m3u']
+ ['Africa','https://iptv-org.github.io/iptv/regions/afr.m3u'],
+ ['Kenya','https://iptv-org.github.io/iptv/countries/ke.m3u'],
+ ['Tanzania','https://iptv-org.github.io/iptv/countries/tz.m3u'],
+ ['Rwanda','https://iptv-org.github.io/iptv/countries/rw.m3u'],
+ ['South Africa','https://iptv-org.github.io/iptv/countries/za.m3u'],
+ ['Nigeria','https://iptv-org.github.io/iptv/countries/ng.m3u'],
+ ['Ghana','https://iptv-org.github.io/iptv/countries/gh.m3u'],
+ ['United Kingdom','https://iptv-org.github.io/iptv/countries/uk.m3u'],
+ ['United States','https://iptv-org.github.io/iptv/countries/us.m3u'],
+ ['Germany','https://iptv-org.github.io/iptv/countries/de.m3u']
 ];
 function parsePublicPlaylist(text,region){
  const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
