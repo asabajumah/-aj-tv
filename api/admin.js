@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
+  const ownerOnly=new Set(['bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -121,6 +121,30 @@ export default async function handler(req,res){
    if(updateError)throw updateError;
    await audit(supabase,actor,'payment_verified','payment',paymentId,{tx_ref:payment.tx_ref,plan_code:payment.plan_code,amount_ugx:payment.amount_ugx});
    return json(res,200,{ok:true,status:'verified',message:'JJuma confirmed the payment and the subscription is active.'});
+  }
+  if(req.method==='POST'&&action==='manual-approve-payment'){
+   const input=await body(req),paymentId=String(input.paymentId||''),reason=String(input.reason||'').trim().slice(0,500);
+   if(!paymentId||!reason)return json(res,400,{error:'Payment ID and a reason for manual approval are required.'});
+   const {data:payment,error:paymentError}=await supabase.from('aj_payments').select('*').eq('id',paymentId).maybeSingle();
+   if(paymentError)throw paymentError;if(!payment)return json(res,404,{error:'Payment not found.'});
+   if(payment.status==='verified')return json(res,200,{ok:true,status:'verified',alreadyVerified:true});
+   const {data:claimed,error:claimError}=await supabase.from('aj_payments').update({status:'processing'}).eq('id',paymentId).in('status',['pending','review_required','failed']).select('id').maybeSingle();
+   if(claimError)throw claimError;if(!claimed)return json(res,409,{error:'This payment cannot be manually approved from its current status. Refresh the payment list.'});
+   const plan=(await getPlans(supabase))[payment.plan_code];
+   if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);return json(res,409,{error:'The original plan configuration is missing. Payment held for review.'});}
+   const now=new Date().toISOString();
+   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)});
+   if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);throw subError;}
+   const {error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now,request_response:JSON.stringify({manual_approval:{approved_by:actor.label,approved_at:now,reason}})}).eq('id',paymentId);
+   if(updateError)throw updateError;
+   await audit(supabase,actor,'payment_manually_approved','payment',paymentId,{tx_ref:payment.tx_ref,plan_code:payment.plan_code,amount_ugx:payment.amount_ugx,reason});
+   return json(res,200,{ok:true,status:'verified',message:'Payment manually approved and subscription activated. Confirm the funds were actually received before using this action.'});
+  }
+  if(req.method==='POST'&&action==='cancel-pending-payments'){
+   const {data,error}=await supabase.from('aj_payments').update({status:'cancelled'}).in('status',['pending','processing','review_required']).select('id');
+   if(error)throw error;const cancelled=(data||[]).length;
+   await audit(supabase,actor,'pending_payments_cancelled','payment',null,{count:cancelled});
+   return json(res,200,{ok:true,cancelled,message:cancelled+' pending/review-required payment(s) cancelled.'});
   }
   if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
   if(req.method==='GET'&&action==='staff'){
