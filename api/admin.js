@@ -141,7 +141,7 @@ export default async function handler(req,res){
    return json(res,200,{ok:true,status:'verified',message:'Payment manually approved and subscription activated. Confirm the funds were actually received before using this action.'});
   }
   if(req.method==='POST'&&action==='cancel-pending-payments'){
-   const {data,error}=await supabase.from('aj_payments').update({status:'cancelled'}).in('status',['pending','processing','review_required']).select('id');
+   const {data,error}=await supabase.from('aj_payments').update({status:'cancelled'}).in('status',['pending','review_required']).select('id');
    if(error)throw error;const cancelled=(data||[]).length;
    await audit(supabase,actor,'pending_payments_cancelled','payment',null,{count:cancelled});
    return json(res,200,{ok:true,cancelled,message:cancelled+' pending/review-required payment(s) cancelled.'});
