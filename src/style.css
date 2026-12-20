@@ -912,3 +912,23 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 /* Centered account feedback for password reset and duplicate-email notices */
 .profile-auth-message.auth-feedback-centered{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100500;width:min(90vw,420px);min-height:0;margin:0;padding:20px 22px!important;text-align:center!important;border:1px solid #289eeb88;border-radius:16px;background:var(--panel)!important;color:var(--text)!important;box-shadow:0 0 0 100vmax rgba(0,0,0,.62),0 18px 60px rgba(0,0,0,.35);font-size:14px;line-height:1.6}
+
+/* Keep player overlays and their back buttons above the fixed app header */
+.tv-backdrop,
+.iptv-backdrop{
+ z-index:200!important;
+}
+.tv-modal,
+.movie-watch-modal,
+.tv-watch-modal,
+.iptv-player-modal{
+ z-index:210!important;
+}
+.tv-modal .tv-modal-head,
+.movie-watch-modal .tv-modal-head,
+.tv-watch-modal .tv-modal-head{
+ position:sticky!important;
+ top:0!important;
+ z-index:220!important;
+}
+
