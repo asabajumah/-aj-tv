@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
+  const ownerOnly=new Set(['bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -147,6 +147,21 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req);
+   if(action==='bunny-create-upload'){
+    const title=String(input.title||'').trim(),fileName=String(input.fileName||'').trim(),fileType=String(input.fileType||'').trim();
+    const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),apiKey=String(process.env.BUNNY_STREAM_API_KEY||'');
+    if(!libraryId||!apiKey)return json(res,503,{error:'Bunny Stream is not configured in Vercel.'});
+    if(!/^\\d+$/.test(libraryId))return json(res,503,{error:'Bunny Stream library ID is invalid.'});
+    if(!title||title.length>180||!fileName||fileName.length>240)return json(res,400,{error:'A valid movie title and file name are required.'});
+    if(!fileType.startsWith('video/'))return json(res,400,{error:'Choose a video file to upload.'});
+    const response=await fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos',{method:'POST',headers:{AccessKey:apiKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({title})});
+    const video=await response.json().catch(()=>({}));
+    if(!response.ok||!video.guid)return json(res,502,{error:'Bunny could not create the video upload. Check the Stream API key permissions and library.'});
+    const expirationTime=Math.floor(Date.now()/1000)+86400;
+    const signature=crypto.createHash('sha256').update(libraryId+apiKey+expirationTime+video.guid).digest('hex');
+    await audit(supabase,actor,'bunny_upload_created','video',video.guid,{title,fileName});
+    return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
+   }
    if(action==='add-vj-name'){
     const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
     const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
