@@ -51,7 +51,7 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 <section class="section">
 <h2>About this app</h2>
 <p style="color:var(--muted);font-size:14px;line-height:1.6;margin:0">Enjoy entertainment in one app. Discover television channels, listen to radio stations, and explore movies and series from your Android device.</p>
-<div class="updated"><span>Last updated</span><strong id="updated" style="color:var(--text);font-weight:650">Checking…</strong></div>
+<div class="updated"><span>Last updated <small style="display:block;margin-top:4px">Device local date &amp; time</small></span><strong id="updated" style="color:var(--text);font-weight:650">Checking…</strong></div>
 </section>
 <section class="section">
 <h2>What you can do</h2>
@@ -76,7 +76,7 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
   document.getElementById('downloads').textContent=Number(data.downloads||0).toLocaleString();
   if(data.updated_at){
    const date=new Date(data.updated_at);
-   updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(date);
+   updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(date);
   }else updated.textContent='Unavailable';
   status.textContent='Latest version ready · '+(Math.max(1,Math.round((data.assets?.[0]?.size||0)/1048576*10)/10))+' MB';
   button.href=data.download_url||'/api/app-update?download=1';
