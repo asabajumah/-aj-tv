@@ -37,7 +37,28 @@ async function loadNotifications(){const token=await refreshAuthSession();if(!to
 async function markAllNotificationsRead(){const token=await refreshAuthSession();if(!token)return;try{await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'read-all'})});await loadNotifications()}catch{}}
 async function markNotificationRead(id){const token=await refreshAuthSession();if(!token)return notice('Sign in to view notifications.');try{const r=await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'read',id})});if(!r.ok)throw Error();await loadNotifications();render()}catch{notice('Could not update notification.')}}
 async function requestMovie(title,year,notes){const token=await refreshAuthSession();if(!token){S.page='profile';render();notice('Please sign in before requesting a movie.');return}try{const r=await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'request-movie',title,year,notes})});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not submit movie request');await loadNotifications();render();notice('Movie request submitted. Check your notifications.')}catch(e){notice(e.message||'Could not submit request.')}}
-async function loadMovies(){const cached=await readOffline('managed-movies');if(Array.isArray(cached)){S.movies=cached.filter(x=>(x.content_type||'movie')==='movie');S.series=cached.filter(x=>x.content_type==='series');S.episodes=cached.filter(x=>x.content_type==='episode');if(S.page==='movies'||S.page==='series')render()}try{const r=await fetchApi('/api/catalog?type=movies',{cache:'no-store'});if(!r.ok)throw Error('Movies unavailable');const d=await r.json(),rows=Array.isArray(d.movies)?d.movies:[];S.movies=rows.filter(x=>(x.content_type||'movie')==='movie');S.series=rows.filter(x=>x.content_type==='series');S.episodes=rows.filter(x=>x.content_type==='episode');await saveOffline('managed-movies',rows);return S.movies}catch{return S.movies||[]}}
+async function loadMovies(){
+ const cached=await readOffline('managed-movies');
+ if(Array.isArray(cached)){S.movies=cached.filter(x=>(x.content_type||'movie')==='movie');S.series=cached.filter(x=>x.content_type==='series');S.episodes=cached.filter(x=>x.content_type==='episode')}
+ let lastError=null;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const response=await fetchApi('/api/catalog?type=movies&_='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
+   if(!response.ok)throw Error('Movie catalogue returned HTTP '+response.status);
+   const data=await response.json();
+   if(!data||!Array.isArray(data.movies))throw Error('Movie catalogue response is invalid.');
+   const rows=data.movies;
+   S.movies=rows.filter(x=>(x.content_type||'movie')==='movie');
+   S.series=rows.filter(x=>x.content_type==='series');
+   S.episodes=rows.filter(x=>x.content_type==='episode');
+   await saveOffline('managed-movies',rows);
+   S.catalogErrors={...(S.catalogErrors||{}),movies:null};
+   return S.movies;
+  }catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}
+ }
+ S.catalogErrors={...(S.catalogErrors||{}),movies:String(lastError?.message||'Movie catalogue unavailable')};
+ return S.movies||[];
+}
 async function loadTrending(){try{const r=await fetchApi('/api/trending',{cache:'no-store'});if(!r.ok)throw Error('Trending unavailable');const d=await r.json();S.trending=Array.isArray(d.items)?d.items:[]}catch{S.trending=[]}S.trendingIndex=0;}
 async function checkForAppUpdate(){
  if(!Capacitor.isNativePlatform())return;
@@ -75,10 +96,14 @@ async function init(){
   // Authentication and catalogue refreshes run after the cached screen is already visible.
   const authTask=restoreOAuthSession();
   const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
-  await Promise.all([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
-  await loadTrending();refreshHomeDiscovery();if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
+  await Promise.allSettled([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
+  await loadTrending();refreshHomeDiscovery();
+  if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
+  // Keep the installed Android app in sync with the same live catalogues as the website.
+  if(!window.ajLiveCatalogRefresh)window.ajLiveCatalogRefresh=setInterval(async()=>{if(!navigator.onLine)return;await Promise.allSettled([loadWorldwideTV(),loadMovies()]);if(S.page==='home'||S.page==='movies'||S.page==='series'||S.page==='tv')render()},3*60*1000);
+  if(!window.ajLiveNetworkRefresh){window.ajLiveNetworkRefresh=true;window.addEventListener('online',async()=>{await Promise.allSettled([loadWorldwideTV(),loadMovies(),stations()]);if(S.page==='home'||S.page==='movies'||S.page==='series'||S.page==='tv')render()})}
   if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}
-  render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive){checkForAppUpdate();handleAppForeground(()=>!!S.profile?.adFree)}}).catch(()=>{});
+  render();initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive){checkForAppUpdate();handleAppForeground(()=>!!S.profile?.adFree);Promise.allSettled([loadWorldwideTV(),loadMovies()]).then(()=>{if(['home','movies','series','tv'].includes(S.page))render()});if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token'))loadProfile()}}).catch(()=>{});
   const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
 }
 async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetchApi('/api/catalog?type=radio').then(r=>r.ok?r.json():{stations:[]});const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
