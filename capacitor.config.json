@@ -1,5 +1,11 @@
 {
   "appId": "top.asabajumah.ajradiotv",
   "appName": "AJ TV",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "url": "https://radio.asabajumah.top",
+    "cleartext": false,
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  }
 }
