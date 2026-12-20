@@ -72,10 +72,11 @@ export default async function handler(req,res){
         latestSubscription(supabase,user.id),
         getPlans(supabase),
         supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle(),
-        supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20),
+        supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,amount,currency,exchange_rate,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20),
         supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle(),
         supabase.from('aj_referrals').select('status').eq('referrer_id',user.id),
-        supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id)
+        supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id),
+        ugxToUsdRate().then(rate=>({rate})).catch(()=>({rate:null}))
       ]);
       const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count, fxRate=fxRateResult.rate;
       const referralCode=profile?.referral_code||user.id.slice(0,8);
