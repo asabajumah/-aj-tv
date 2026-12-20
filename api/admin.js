@@ -146,7 +146,7 @@ export default async function handler(req,res){
    await audit(supabase,actor,'pending_payments_cancelled','payment',null,{count:cancelled});
    return json(res,200,{ok:true,cancelled,message:cancelled+' pending/review-required payment(s) cancelled.'});
   }
-  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
+  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,amount,currency,exchange_rate,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
   if(req.method==='GET'&&action==='staff'){
    const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
    const rows=[];for(const s of data||[]){const {data:u}=await supabase.auth.admin.getUserById(s.user_id);rows.push({...s,email:u?.user?.email||'Unknown account'})}
