@@ -970,3 +970,29 @@ body:has(.iptv-player-modal){overflow:hidden}
 .profile-plan-meta span{display:inline-flex;align-items:center;justify-content:flex-end;padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--muted);font-size:9px;font-weight:750;line-height:1.25;white-space:normal}
 .profile-plan strong{margin-top:3px}
 @media(max-width:420px){.profile-plan{padding:11px}.profile-plan-heading{gap:6px}.profile-plan-meta{max-width:60%}.profile-plan-meta span{font-size:8px;padding:4px 5px}}
+
+
+/* Ensure Bunny Stream and other official movie embeds fill the complete AJ TV player frame. */
+.movie-player-screen iframe{
+ display:block!important;
+ position:absolute!important;
+ inset:0!important;
+ width:100%!important;
+ height:100%!important;
+ min-width:100%!important;
+ min-height:100%!important;
+ max-width:none!important;
+ border:0!important;
+ background:#000!important;
+}
+.movie-player-screen video{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ object-fit:contain;
+}
+@media(max-width:600px){
+ .movie-player-screen{width:100%;aspect-ratio:16/9;max-height:46vh;min-height:190px}
+ .movie-player-screen iframe{height:100%!important}
+}
