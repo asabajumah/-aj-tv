@@ -73,7 +73,7 @@ jobs:
           content = manifest.read_text()
           permission = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if "android.permission.REQUEST_INSTALL_PACKAGES" not in content:
-              content = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    ' + permission, content, count=1)
+              content = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    ' + permission, content, count=1)
           manifest.write_text(content)
 
           paths = Path("android/app/src/main/res/xml/file_paths.xml")
