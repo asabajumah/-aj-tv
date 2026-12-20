@@ -201,7 +201,7 @@ async function sendPasswordReset(){
   try{
     const email=$('#profileEmail')?.value.trim();if(!email)throw Error('Enter your email address first.');
     const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured.');
-    const response=await fetch(cfg.url.replace(/\\/$/,'')+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+'/reset-password.html'),{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.anonKey},body:JSON.stringify({email})});
+    const response=await fetch(cfg.url.replace(/\/$/,'')+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+'/reset-password.html'),{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.anonKey},body:JSON.stringify({email})});
     const data=await responseJson(response);
     if(!response.ok){const detail=data.msg||data.message||data.error_description||'Could not send reset email.';if(/error sending recovery email/i.test(detail))throw Error('AJ TV could not send the password recovery email. Email delivery is unavailable right now. The administrator must check the Supabase SMTP settings.');throw Error(detail);}
     const el=$('#profileAuthMessage');
