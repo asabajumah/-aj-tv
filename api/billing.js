@@ -6,14 +6,17 @@ export default async function handler(req,res){
     const supabase=db();
     const action=String(req.query?.action||'');
     if(req.method==='GET'&&action==='plans')return json(res,200,{plans:await getPlans(supabase)});
-    if(req.method==='POST'&&action==='jpesa-callback'){
+    if(req.method==='POST'&&(action==='jpesa-callback'||action==='jjuma-webhook')){
       const payload=await body(req);
-      const tx=String(payload.tx||payload.transaction||payload.reference||'');
-      if(!tx)return json(res,400,{ok:false,error:'Missing transaction reference'});
-      // A callback is only evidence to review. It does NOT activate a subscription.
-      const {error}=await supabase.from('aj_payments').update({status:'review_required',callback_payload:payload}).eq('tx_ref',tx);
-      if(error)return json(res,500,{ok:false,error:'Could not record callback'});
-      return json(res,200,{ok:true,received:true});
+      const eventData=payload?.data&&typeof payload.data==='object'?payload.data:payload;
+      const metadata=eventData?.metadata||payload?.metadata||{};
+      const tx=String(metadata.aj_tv_tx_ref||eventData.external_order_id||payload.external_order_id||eventData.merchant_reference||payload.merchant_reference||eventData.tx_ref||payload.tx_ref||'');
+      if(!tx.startsWith('AJTV-'))return json(res,200,{ok:true,ignored:true});
+      // Webhook payloads only wake up the authenticated status checker. A subscription
+      // is never activated from a callback; the server verifies the transaction with JJuma.
+      const update=await supabase.from('aj_payments').update({status:'review_required',callback_payload:payload}).eq('tx_ref',tx).in('status',['pending','review_required']).select('tx_ref').maybeSingle();
+      if(update.error)return json(res,500,{ok:false,error:'Could not record payment notification'});
+      return json(res,200,{ok:true,received:!!update.data});
     }
     const user=await userFromRequest(req,supabase);
     if(!user)return json(res,401,{error:'Sign in required'});
@@ -102,7 +105,7 @@ export default async function handler(req,res){
       const callback=base+'/?payment=return&tx_ref='+encodeURIComponent(tx);
       const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:plan.price,phone,status:'pending'});
       if(insertError)return json(res,500,{error:'Could not create payment record.'});
-      const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:Number(plan.price),currency:'UGX',description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,customer_phone:phone,payment_method:'mobile_money',external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,metadata:{aj_tv_user_id:user.id,plan_code:planCode}})});
+      const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:Number(plan.price),currency:'UGX',description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,customer_phone:phone,payment_method:'mobile_money',external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,webhook_url:base+'/api/billing?action=jjuma-webhook',metadata:{aj_tv_user_id:user.id,plan_code:planCode,aj_tv_tx_ref:tx}})});
       const result=await response.json().catch(()=>({}));
       const paymentUrl=result?.data?.payment_url||result?.data?.checkout_url;
       const transactionId=result?.data?.transaction_id;
@@ -112,7 +115,7 @@ export default async function handler(req,res){
       }
       let checkout;try{checkout=new URL(paymentUrl)}catch{return json(res,502,{error:'JJuma returned an invalid checkout link.'});}
       if(checkout.protocol!=='https:'||checkout.hostname!=='pay.jjuma.com')return json(res,502,{error:'JJuma returned an untrusted checkout link.'});
-      await supabase.from('aj_payments').update({request_response:JSON.stringify({provider:'jjuma',jjuma_transaction_id:transactionId,checkout_url:checkout.toString(),reference:result?.data?.reference||null})}).eq('tx_ref',tx);
+      await supabase.from('aj_payments').update({provider_reference:transactionId,request_response:JSON.stringify({provider:'jjuma',jjuma_transaction_id:transactionId,checkout_url:checkout.toString(),reference:result?.data?.reference||null})}).eq('tx_ref',tx);
       return json(res,200,{ok:true,tx_ref:tx,status:'pending',payment_url:checkout.toString(),message:'Continue to JJuma checkout. Your AJ TV plan activates only after payment verification.'});
     }
     return json(res,405,{error:'Unsupported action'});
