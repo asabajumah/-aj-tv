@@ -12,7 +12,7 @@ import { initializeAds, syncBannerAds, handleAppForeground } from './ads.js';
 import { iptvPage, bindIptv, closeIptv } from './iptv.js';
 import { professionalHome } from './home.js';
 const API='https://de1.api.radio-browser.info/json';
-const serverUrl=path=>(Capacitor.isNativePlatform()?'https://radio.asabajumah.top':'')+path;
+const serverUrl=path=>'https://radio.asabajumah.top'+path;
 async function fetchApi(path,options){return fetch(serverUrl(path),options)}
 
 const S={page:sessionStorage.getItem('aj-tv-page')||'home',notifications:[],notificationUnread:0,country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],movies:[],series:[],episodes:[],seriesActive:null,trending:[],trendingIndex:0,tvCat:'All',tvCountry:'All',tvSearch:'',tvLimit:80,tvWorldLoaded:false,tvWorldLoading:false,tvWorldError:null,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(JSON.parse(localStorage.getItem('aj-fav')||'[]')),current:null,playing:false,theme:localStorage.getItem('aj-theme')||'dark',prompt:null,searchOpen:false,globalSearch:'',searchStations:[],searchType:'all',profile:null,profileLoading:false,profilePlan:'one_month',deviceStatus:null,paymentWatchTx:null};
