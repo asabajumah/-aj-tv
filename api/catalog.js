@@ -2,6 +2,50 @@ import {db,json} from '../lib/aj.js';
 
 const OWNER='asabajumah';
 const REPO='-aj-tv';
+
+const IPTV_PLAYLISTS=[
+ ['Uganda','https://iptv-org.github.io/iptv/countries/ug.m3u'],
+ ['East Africa','https://iptv-org.github.io/iptv/regions/eaf.m3u'],
+ ['Africa','https://iptv-org.github.io/iptv/regions/afr.m3u']
+];
+function parsePublicPlaylist(text,region){
+ const lines=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/);
+ const out=[];let meta=null;
+ for(const raw of lines){
+  const line=raw.trim();if(!line)continue;
+  if(line.startsWith('#EXTINF:')){
+   const comma=line.lastIndexOf(',');
+   const attrs=line.slice(0,comma>-1?comma:undefined);
+   const name=comma>-1?line.slice(comma+1).trim():'Unnamed channel';
+   const attr=k=>{const m=attrs.match(new RegExp('(?:^|\\s)'+k+'="([^"]*)"','i'));return m?m[1]:''};
+   meta={name:name||attr('tvg-name')||'Unnamed channel',logo:attr('tvg-logo'),group:attr('group-title')||'General',country:attr('tvg-country')||region};
+   continue;
+  }
+  if(line.startsWith('#')||!meta)continue;
+  try{
+   const stream=new URL(line);
+   if(stream.protocol==='https:'&&stream.hostname&&!/^(localhost|127\.|10\.|192\.168\.)/.test(stream.hostname)){
+    const id='iptv-'+Buffer.from(stream.href).toString('base64url').slice(0,32);
+    out.push({id,name:meta.name,country:meta.country,category:meta.group,website:'',stream_url:stream.href,embed_url:'',logo_text:'',logo_url:meta.logo,is_premium:false,source:'iptv-org'});
+   }
+  }catch{}
+  meta=null;
+  if(out.length>=1500)break;
+ }
+ return out;
+}
+async function publicIptvChannels(){
+ const results=await Promise.all(IPTV_PLAYLISTS.map(async([region,url])=>{
+  try{const response=await fetch(url,{headers:{Accept:'text/plain'},signal:AbortSignal.timeout(9000)});if(!response.ok)return [];return parsePublicPlaylist(await response.text(),region)}catch{return []}
+ }));
+ const seen=new Set(),channels=[];
+ for(const channel of results.flat()){
+  const key=channel.stream_url.toLowerCase();if(seen.has(key))continue;seen.add(key);channels.push(channel);
+  if(channels.length>=1500)break;
+ }
+ return channels;
+}
+
 function githubHeaders(accept='application/vnd.github+json'){
  const headers={Accept:accept,'X-GitHub-Api-Version':'2022-11-28','User-Agent':'AJ-TV-Updater'};
  if(process.env.GITHUB_TOKEN)headers.Authorization='Bearer '+process.env.GITHUB_TOKEN;
@@ -69,8 +113,15 @@ export default async function handler(req,res){
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
   if(type==='channels'){
-   const {data,error}=await supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false}).limit(500);
-   if(error)throw error;return json(res,200,{channels:data||[]});
+   const [{data,error},publicChannels]=await Promise.all([
+    supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false}).limit(500),
+    publicIptvChannels()
+   ]);
+   if(error)throw error;
+   const managed=data||[],known=new Set(managed.map(x=>String(x.stream_url||'').toLowerCase()));
+   const imported=publicChannels.filter(x=>!known.has(String(x.stream_url||'').toLowerCase()));
+   res.setHeader('Cache-Control','s-maxage=1800, stale-while-revalidate=3600');
+   return json(res,200,{channels:[...managed,...imported],source:'iptv-org',imported_count:imported.length,refreshed_at:new Date().toISOString()});
   }
   if(type==='radio'){
    const {data,error}=await supabase.from('aj_radio_stations').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
