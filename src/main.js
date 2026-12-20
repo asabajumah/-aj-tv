@@ -99,7 +99,7 @@ async function loadWorldwideTV(){
       }catch(error){lastError=error;if(attempt<1)await new Promise(resolve=>setTimeout(resolve,250));}
     }
     if(!managed)throw lastError||new Error('The channel service could not be reached.');
-    S.tv=managed.channels.filter(x=>{const stream=String(x.stream_url||'').trim(),embed=String(x.embed_url||'').trim();return x.is_published!==false&&(stream.startsWith('https://')||stream.startsWith('http://')||embed.startsWith('https://')||embed.startsWith('http://'));}).map(x=>({id:'aj-'+x.id,name:x.name,country:x.country,category:x.category,website:x.website,streamUrl:x.stream_url,embedUrl:x.embed_url,logoText:x.logo_text,logoUrl:x.logo_url,isPremium:!!x.is_premium,source:'aj-managed'}));
+    S.tv=managed.channels.filter(x=>{const stream=String(x.stream_url||'').trim(),embed=String(x.embed_url||'').trim();return (stream.startsWith('https://')||stream.startsWith('http://')||embed.startsWith('https://')||embed.startsWith('http://'));}).map(x=>({id:'aj-'+x.id,name:x.name,country:x.country,category:x.category,website:x.website,streamUrl:x.stream_url,embedUrl:x.embed_url,logoText:x.logo_text,logoUrl:x.logo_url,isPremium:!!x.is_premium,source:'aj-managed'}));
     saveOffline('managed-tv',S.tv);S.tvWorldLoaded=true;S.tvWorldError=null;S.tvCat='All';S.tvCountry='All';S.tvSearch='';refreshChannelPicks();
     
   }catch(error){
