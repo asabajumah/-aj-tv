@@ -571,17 +571,29 @@ body:has(.iptv-player-modal){overflow:hidden}
 .tv-watch-modal .tv-recommend-card b{white-space:normal;line-height:1.35;min-height:30px}
 @media(max-width:600px){.tv-watch-modal .tv-movie-screen{max-height:42vh}.tv-watch-modal .tv-recommend-card{flex-basis:125px}.tv-watch-modal .tv-player-tools{gap:7px}}
 
-/* Keep the video visible while the player details scroll underneath */
-.movie-watch-modal .movie-player-screen{
+/* Keep every player screen directly BELOW its sticky header while scrolling */
+.movie-watch-modal .movie-player-screen,
+.tv-watch-modal .tv-movie-screen{
  position:sticky;
- top:58px;
+ top:62px;
  z-index:3;
  flex:none;
+ scroll-margin-top:62px;
  box-shadow:0 8px 22px #0008;
 }
-.movie-watch-modal .tv-modal-head{z-index:5}
+.movie-watch-modal .tv-modal-head,
+.tv-watch-modal .tv-modal-head{
+ position:sticky!important;
+ top:0!important;
+ z-index:5!important;
+ min-height:62px;
+}
 @media(max-width:600px){
- .movie-watch-modal .movie-player-screen{top:51px;max-height:42vh}
+ .movie-watch-modal .movie-player-screen,
+ .tv-watch-modal .tv-movie-screen{
+  top:62px;
+  max-height:42vh;
+ }
 }
 .aj-pull-refresh-indicator{
  position:fixed;
