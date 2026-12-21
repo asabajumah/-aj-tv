@@ -23,7 +23,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - One-time 24-hour trial claim per account.
 - Subscription plan catalogue and server-side entitlement checks.
 - Refer five friends: referral rewards are issued when referred users confirm their email; each group of five confirmed referrals earns one extra day.
-- Free users see Adsterra placements; an active ad-free subscription suppresses supported in-app ad placements.
+- Android ads are currently wired through Capacitor AdMob. The checked-in `src/ads.js` is deliberately using Google's official demo banner unit for diagnostics; replace it with AJ TV's approved live AdMob unit only after testing and review. Ads require consent where applicable. Supported ad placements are suppressed for eligible ad-free subscriptions.
 - The account and billing API uses Supabase server-side service-role access. Never expose the service-role key in frontend code.
 
 ### Admin
@@ -45,7 +45,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 
 ## Subscription plans
 
-Default plan values seeded by the billing SQL migration (UGX):
+Default plan values defined in `lib/aj.js` (UGX). The admin dashboard can override these values:
 
 | Plan | Duration | Price |
 |---|---:|---:|
@@ -78,7 +78,7 @@ Create a Supabase project and configure the following environment variables in V
 | `APP_BASE_URL` | Canonical deployed app URL, e.g. `https://radio.asabajumah.top` |
 | `ADMIN_PASSWORD` | Admin login password |
 | `ADMIN_SESSION_SECRET` | Long, random secret used to sign admin sessions |
-| `JPESA_API_KEY` | Optional; only required for the current JPesa request scaffold |
+| `JJUMA_SECRET_KEY` | Server-only JJuma Global Pay secret used to create and verify payments |
 | `VAPID_PUBLIC_KEY` | Public Web Push application server key |
 | `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |
 | `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
@@ -126,6 +126,15 @@ npm run build
 npm run preview
 ```
 
+
+
+### App startup splash and live website updates
+
+- The startup splash is rendered by `index.html` using the poster at `public/images/aj-tv-splash.jpg`. It displays a loading indicator and is dismissed by `src/main.js` after the app has had at least 3.5 seconds to initialize and the splash image has decoded.
+- Keep the splash image at the exact path and filename `public/images/aj-tv-splash.jpg`. Replacing this file changes the splash artwork on the next successful website deployment; it does not require a new Android APK.
+- The Capacitor Android shell is configured with `server.url` pointing to `https://radio.asabajumah.top`. Consequently, normal website and admin-published content changes are served to the installed app when it loads the live site. A new APK is needed for native Android changes (for example, app ID, native plugins, permissions or native configuration), not for ordinary website content or styling changes.
+- The Android package ID is `top.asabajumah.ajradiotv`. Preserve this ID and the existing signing identity for upgrade installs.
+
 ## Android APK build
 
 A GitHub Actions workflow at `.github/workflows/main.yml` runs on pushes to `main` and can also be started manually from the Actions tab. It runs JavaScript syntax checks, builds the Vite app, syncs Capacitor Android and builds a debug APK.
@@ -157,11 +166,11 @@ Ad placements are configured in `src/monetization.js`. The current implementatio
 ## Important production checks
 
 - Run all four SQL migrations in order and confirm all required tables/bucket/policies exist.
-- Set all Vercel environment variables; keep service-role, VAPID private key and admin secrets private. Configure a Supabase SMS provider before testing phone OTP. Generate a VAPID key pair and set the three push variables in Vercel.
+- Set all required Vercel environment variables; keep service-role, JJuma secret, VAPID private key and admin secrets private. Configure a Supabase SMS provider before testing phone OTP. Generate a VAPID key pair and set the three push variables in Vercel.
 - Configure Supabase Auth email confirmation and password-reset redirect URLs.
 - Test registration, sign-in, password reset, profile image upload and referrals with test accounts.
 - Test premium gating and subscription expiry using verified test subscriptions.
-- Verify payment provider status server-to-server before enabling paid entitlements. Card checkout is not yet available.
+- Verify JJuma payment status, amount and currency server-to-server before enabling paid entitlements; test mobile-money and card flows before production launch.
 - Confirm all TV/radio streams are authorized, operational and appropriate for the regions where the app is offered.
 - Test web and Android playback on real devices; codecs, WebView support, broadcaster policies and network conditions vary.
 
