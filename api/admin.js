@@ -174,11 +174,13 @@ export default async function handler(req,res){
    const input=await body(req);
    if(action==='bunny-create-upload'){
     const title=String(input.title||'').trim(),fileName=String(input.fileName||'').trim(),fileType=String(input.fileType||'').trim();
-    const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),apiKey=String(process.env.BUNNY_STREAM_API_KEY||'');
-    if(!libraryId||!apiKey)return json(res,503,{error:'Bunny Stream is not configured in Vercel.'});
+    const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),apiKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
+    if(!libraryId||!apiKey||!accountKey)return json(res,503,{error:'Bunny Stream upload and watermarked downloads need BUNNY_STREAM_LIBRARY_ID, BUNNY_STREAM_API_KEY and BUNNY_ACCOUNT_API_KEY in Vercel.'});
     if(!/^\d+$/.test(libraryId))return json(res,503,{error:'Bunny Stream library ID is invalid.'});
     if(!title||title.length>180||!fileName||fileName.length>240)return json(res,400,{error:'A valid movie title and file name are required.'});
     if(!fileType.startsWith('video/'))return json(res,400,{error:'Choose a video file to upload.'});
+    const librarySettings=await fetch('https://api.bunny.net/videolibrary/'+encodeURIComponent(libraryId),{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
+    if(!librarySettings.ok)return json(res,502,{error:'Bunny could not enable MP4 downloads and original-file retention. Check the account API key permissions.'});
     const response=await fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos',{method:'POST',headers:{AccessKey:apiKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({title})});
     const video=await response.json().catch(()=>({}));
     if(!response.ok||!video.guid)return json(res,502,{error:'Bunny could not create the video upload. Check the Stream API key permissions and library.'});
@@ -265,12 +267,12 @@ export default async function handler(req,res){
      const match=image.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
      const uploaded=await fetch(accountUrl+'/watermark',{method:'PUT',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':match[1]},body:Buffer.from(match[2],'base64')});
      if(!uploaded.ok)return json(res,502,{error:'Bunny could not upload the burned-in watermark. Check the Bunny account API key and library permissions.'});
-     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:2,WatermarkPositionTop:2,WatermarkWidth:8,WatermarkHeight:8})});
+     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:2,WatermarkPositionTop:2,WatermarkWidth:8,WatermarkHeight:8,EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
      if(!positioned.ok)return json(res,502,{error:'Bunny uploaded the watermark but could not set its top-left position. Check the Bunny account API key.'});
     }else{
      const removed=await fetch(accountUrl+'/watermark',{method:'DELETE',headers:{AccessKey:accountKey,Accept:'application/json'}});
      if(!removed.ok&&removed.status!==404)return json(res,502,{error:'Bunny could not remove the burned-in watermark.'});
-     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:0,WatermarkPositionTop:0,WatermarkWidth:0,WatermarkHeight:0})});
+     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:0,WatermarkPositionTop:0,WatermarkWidth:0,WatermarkHeight:0,EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
      if(!positioned.ok)return json(res,502,{error:'Bunny removed the watermark image but could not clear its position settings.'});
     }
     const {data:videos,error:videoError}=await supabase.from('aj_movies').select('id,video_url').not('video_url','is',null).limit(1000);
