@@ -57,8 +57,9 @@
     .splash-loading {
       position: absolute;
       left: 50%;
-      bottom: max(24px, env(safe-area-inset-bottom));
-      transform: translateX(-50%);
+      top: 50%;
+      bottom: auto;
+      transform: translate(-50%, -50%);
       display: flex;
       align-items: center;
       gap: 7px;
@@ -68,6 +69,12 @@
       letter-spacing: 1.8px;
       text-shadow: 0 1px 5px rgba(0,0,0,.8);
       white-space: nowrap;
+      animation: splash-loading-rise .9s cubic-bezier(.2,.75,.25,1) both;
+    }
+
+    @keyframes splash-loading-rise {
+      from { top: 92%; transform: translate(-50%, -50%); opacity: 0; }
+      to { top: 50%; transform: translate(-50%, -50%); opacity: 1; }
     }
 
     .splash-loading-dots {
@@ -93,7 +100,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .splash-loading-dots span { animation: none; opacity: .8; }
+      .splash-loading { animation: none; opacity: 1; }\n      .splash-loading-dots span { animation: none; opacity: .8; }
     }
 
   </style>
