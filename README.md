@@ -38,7 +38,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 
 ### App experience
 - Responsive mobile-first interface, dark/light theme, Home/Radio/TV/Saved/Profile navigation, About, Contact Us and Disclaimer pages.
-- Contact email displayed in the app: `info@asabajumah.top`.
+- Contact email displayed in the app: `kyakapeyawap@gmail.com`.
 - PWA manifest, service-worker app/data caching and offline access to previously cached directories/favourites. Live streams, sign-in, payments and advertising still require internet.
 - Web Push notifications for subscribed browsers/PWAs. Owners can broadcast new-content and app-update announcements from the admin dashboard. Android WebView/native push support depends on platform notification support and is not a silent APK updater.
 - Capacitor Android configuration uses app ID `top.asabajumah.ajradiotv` and app name `AJ TV`.
@@ -81,7 +81,7 @@ Create a Supabase project and configure the following environment variables in V
 | `JJUMA_SECRET_KEY` | Server-only JJuma Global Pay secret used to create and verify payments |
 | `VAPID_PUBLIC_KEY` | Public Web Push application server key |
 | `VAPID_PRIVATE_KEY` | Private Web Push signing key; keep server-side only |
-| `VAPID_SUBJECT` | Contact URI such as `mailto:info@asabajumah.top` |
+| `VAPID_SUBJECT` | Contact URI such as `mailto:kyakapeyawap@gmail.com` |
 | `WEBEX_INTERACT_API_KEY` | Server-only Webex Interact production access token; never expose it in frontend code |
 | `WEBEX_INTERACT_SENDER` | Approved Webex Interact SMS sender name |
 | `SEND_SMS_HOOK_SECRET` | Supabase Send SMS Hook signing secret; keep identical to the secret configured in Supabase Auth Hooks |
