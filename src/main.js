@@ -81,17 +81,30 @@ async function checkForAppUpdate(){
   const [info,response]=await Promise.all([App.getInfo(),fetchApi('/api/app-update',{cache:'no-store',headers:{Accept:'application/json'}})]);
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-build-(\\d+)$/i);
   const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  if(!apk)return;
+  if(!apk||document.getElementById('aj-app-update'))return;
   const url=serverUrl('/api/app-update?download=1');
-  if(document.getElementById('aj-app-update'))return;
   const overlay=document.createElement('div');overlay.id='aj-app-update';overlay.className='aj-update-overlay';
-  overlay.innerHTML='<section class="aj-update-card" role="dialog" aria-modal="true" aria-labelledby="aj-update-title"><div class="aj-update-mark">AJ</div><span class="eyebrow">OFFICIAL ANNOUNCEMENT</span><h2 id="aj-update-title">AJ TV Announcement</h2><p>A new AJ TV app update is now available! Choose where you want to update from.</p><div class="aj-update-versions"><span>Installed: '+esc(info.version||'Current')+'</span><span>Latest: '+esc(release.name||release.tag_name)+'</span></div><button type="button" class="profile-primary aj-update-action" id="aj-update-now">Update Now</button><button type="button" class="profile-primary aj-update-action" id="aj-update-store">Update from App Store</button><button type="button" class="aj-update-later" id="aj-update-later">Update later</button></section>';
+  overlay.innerHTML='<section class="aj-update-card" role="dialog" aria-modal="true" aria-labelledby="aj-update-title"><div class="aj-update-mark">AJ</div><span class="eyebrow">OFFICIAL ANNOUNCEMENT</span><h2 id="aj-update-title">AJ TV Announcement</h2><p>A new AJ TV app update is now available! Choose where you want to update from.</p><div class="aj-update-versions"><span>Installed: '+esc(info.version||'Current')+'</span><span>Latest: '+esc(release.name||release.tag_name)+'</span></div><div id="aj-update-progress-wrap" hidden style="margin:16px 0;text-align:left"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:8px"><b id="aj-update-stage">Preparing download…</b><b id="aj-update-percent">0%</b></div><div style="height:9px;background:#ffffff25;border-radius:20px;overflow:hidden"><div id="aj-update-progress" style="height:100%;width:0%;background:#35c879;border-radius:20px;transition:width .15s"></div></div><p id="aj-update-detail" style="font-size:12px;opacity:.75;margin:7px 0 0">Please keep AJ TV open.</p></div><button type="button" class="profile-primary aj-update-action" id="aj-update-now">Update Now</button><button type="button" class="profile-primary aj-update-action" id="aj-update-store">Update from App Store</button><button type="button" class="aj-update-later" id="aj-update-later">Update later</button></section>';
   document.body.append(overlay);
-  overlay.querySelector('#aj-update-now').onclick=async()=>{const button=overlay.querySelector('#aj-update-now');button.disabled=true;button.textContent='Downloading update…';try{const target=await Filesystem.getUri({directory:Directory.Cache,path:'aj-tv-update.apk'});await FileTransfer.downloadFile({url,path:target.uri,progress:true});button.textContent='Opening Android installer…';await FileOpener.openFile({path:target.uri,mimeType:'application/vnd.android.package-archive'});button.textContent='Complete installation in Android';}catch(error){console.warn('AJ TV in-app APK update:',error);button.disabled=false;button.textContent='Retry Update';notice('Could not start the Android installer. Check that AJ TV is allowed to install updates from this source, then try again.');}};
+  overlay.querySelector('#aj-update-now').onclick=async()=>{
+   const button=overlay.querySelector('#aj-update-now'),wrap=overlay.querySelector('#aj-update-progress-wrap'),stage=overlay.querySelector('#aj-update-stage'),percent=overlay.querySelector('#aj-update-percent'),bar=overlay.querySelector('#aj-update-progress'),detail=overlay.querySelector('#aj-update-detail');
+   button.disabled=true;button.textContent='Downloading…';wrap.hidden=false;
+   let listener=null;
+   try{
+    const target=await Filesystem.getUri({directory:Directory.Cache,path:'aj-tv-update.apk'});
+    listener=await FileTransfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0){const value=Math.max(0,Math.min(100,Math.round(done/total*100)));percent.textContent=value+'%';bar.style.width=value+'%';stage.textContent='Downloading update';detail.textContent=(done/1048576).toFixed(1)+' MB of '+(total/1048576).toFixed(1)+' MB';}});
+    await FileTransfer.downloadFile({url,path:target.uri,progress:true});
+    percent.textContent='100%';bar.style.width='100%';stage.textContent='Download complete';detail.textContent='Preparing Android package installer…';
+    button.textContent='Opening installer…';stage.textContent='Installing update';percent.textContent='';bar.style.width='100%';bar.style.animation='ajUpdatePulse 1s ease-in-out infinite alternate';detail.textContent='Android will show installation progress and ask you to confirm.';
+    await FileOpener.openFile({path:target.uri,mimeType:'application/vnd.android.package-archive'});
+    button.textContent='Complete installation in Android';detail.textContent='Follow the Android installer to finish.';
+   }catch(error){console.warn('AJ TV in-app APK update:',error);button.disabled=false;button.textContent='Retry Update';stage.textContent='Download or install failed';percent.textContent='';detail.textContent='Check permission to install unknown apps, then retry.';notice('Could not start the Android installer. Check that AJ TV is allowed to install updates from this source, then try again.');}
+   finally{try{await listener?.remove()}catch{}}
+  };
   overlay.querySelector('#aj-update-store').onclick=async()=>{const button=overlay.querySelector('#aj-update-store');button.disabled=true;button.textContent='Opening App Store…';try{await Browser.open({url:'https://radio.asabajumah.top/download/ajtvapp'})}catch{window.open('https://radio.asabajumah.top/download/ajtvapp','_blank','noopener')}button.disabled=false;button.textContent='Update from App Store'};
   overlay.querySelector('#aj-update-later').onclick=()=>overlay.remove();
  }catch(error){console.warn('AJ TV update check:',error)}
