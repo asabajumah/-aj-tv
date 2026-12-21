@@ -195,7 +195,7 @@ async function watchPremiumPayment(txRef){
       try{
         const r=await fetchApi('/api/billing?action=payment-status&tx_ref='+encodeURIComponent(txRef),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
         const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not check payment status.');
-        if(d.status!==lastStatus){lastStatus=d.status;if(d.status==='review_required')paymentReviewAnnouncement(txRef);}
+        if(d.status!==lastStatus){lastStatus=d.status;if(['review_required','failed'].includes(d.status))paymentReviewAnnouncement(txRef);}
         if(d.status==='verified'&&d.active){
           sessionStorage.removeItem('aj-pending-payment');await loadProfile();
           const id=sessionStorage.getItem('aj-return-premium-item'),kind=sessionStorage.getItem('aj-return-premium-type');
