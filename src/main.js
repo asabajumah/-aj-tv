@@ -358,6 +358,7 @@ async function registerNativePush(authToken){
   let permission=await PushNotifications.checkPermissions();
   if(permission.receive!=='granted')permission=await PushNotifications.requestPermissions();
   if(permission.receive!=='granted')return;
+  if(Capacitor.getPlatform()==='android')await PushNotifications.createChannel({id:'ajtv_updates',name:'AJ TV Updates',description:'AJ TV announcements and account updates',importance:5,sound:'default',visibility:1});
   await PushNotifications.register();
  }catch(error){console.warn('AJ TV native notifications are unavailable:',error)}
 }
