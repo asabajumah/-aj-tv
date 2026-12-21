@@ -239,10 +239,10 @@ jobs:
           versions=json.loads(Path("release-versions.json").read_text())
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
               value=str(versions[key]).strip()
-              if not __import__("re").fullmatch(r"\\d+\\.\\d+\\.\\d+\\.\\d+", value):
+              if not __import__("re").fullmatch(r"\d+\.\d+\.\d+\.\d+", value):
                   raise SystemExit(f"Invalid semantic version for {key}: {value}")
               with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                  f.write(f"{output}={value}\\n")
+                  f.write(f"{output}={value}\n")
           PY
 
       - name: Set Android app version
