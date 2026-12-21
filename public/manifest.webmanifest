@@ -1,7 +1,7 @@
 {
   "name": "AJ TV & Radio",
   "short_name": "AJ TV",
-  "description": "AJ TV — worldwide radio and television",
+  "description": "AJ TV: Luganda-translated movies and series, live TV channels, and Uganda radio.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
