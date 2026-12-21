@@ -35,6 +35,14 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 <header><img class="brand-icon" src="/icons/aj-tv-radio.png" alt="AJ TV logo"><div class="brand">AJ TV</div></header>
 <main class="wrap">
 <p class="crumb">Apps &nbsp;›&nbsp; Entertainment &nbsp;›&nbsp; AJ TV</p>
+<section class="section" id="deviceChoices" style="margin:0 0 20px">
+<h2>Choose your device</h2>
+<p style="color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 14px">Use the same AJ TV account and live content on Android and iPhone.</p>
+<a class="download" href="/api/app-update?download=1">▶ &nbsp; Download for Android</a>
+<div style="height:10px"></div>
+<a class="download" id="iosDownload" href="#" aria-disabled="true" style="background:var(--surface2);color:var(--text);box-shadow:none;border:1px solid var(--line);pointer-events:none"> &nbsp; iPhone App Store — Coming soon</a>
+<p id="iosAvailability" class="status" style="margin:10px 0 0">iPhone availability will appear here when the App Store release is ready.</p>
+</section>
 <section class="app" aria-label="AJ TV app">
 <img class="app-icon" src="/icons/aj-tv-radio.png" alt="Official AJ TV app logo">
 <div><h1>AJ TV</h1><div class="developer">AJ TV, INC.</div><div class="subtitle">Live TV, radio, movies and series</div></div>
@@ -62,7 +70,7 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 <div class="feature"><div class="feature-icon">♡</div><div><strong>Saved favourites</strong><span>Keep track of content you want to find again.</span></div></div>
 </div>
 </section>
-<p class="note">This page always offers the newest published AJ TV Android app release. Older builds and admin apps are not listed. To update, install the downloaded APK over your existing AJ TV app; do not uninstall first. Android controls when the installer opens and requires you to confirm the update.</p>
+<p class="note">This page offers the latest AJ TV release for your device. iPhone updates are delivered through Apple App Store or TestFlight; iOS requires the user to confirm the update. Older builds and admin apps are not listed. To update, install the downloaded APK over your existing AJ TV app; do not uninstall first. Android controls when the installer opens and requires you to confirm the update.</p>
 </main>
 <script>
 (async()=>{
@@ -86,6 +94,24 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
   button.setAttribute('aria-disabled','true');
   button.removeAttribute('href');
  }
+})();
+</script>
+<script>
+(async()=>{
+ const button=document.getElementById('iosDownload'),status=document.getElementById('iosAvailability');
+ try{
+  const response=await fetch('/api/ios-app-update',{cache:'no-store'});
+  if(!response.ok)throw new Error('iPhone release details are not ready');
+  const data=await response.json();
+  if(data.available&&data.update_url){
+   button.href=data.update_url;button.removeAttribute('aria-disabled');button.style.pointerEvents='auto';
+   button.style.background='var(--accent)';button.style.color='#fff';button.textContent='  Open iPhone App Store';
+   status.textContent='AJ TV for iPhone · Version '+(data.version||'Latest')+'. Updates are installed by Apple.';
+  }else{
+   button.textContent='  iPhone App Store — Coming soon';
+   status.textContent='The iPhone build pipeline is ready. The App Store/TestFlight link will activate after the signed iPhone release is published.';
+  }
+ }catch(error){status.textContent='iPhone app listing is not published yet.'}
 })();
 </script>
 </body>
