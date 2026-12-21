@@ -24,7 +24,7 @@
     "@capawesome-team/capacitor-file-opener": "7.0.1",
     "@capacitor/ios": "^7.4.3",
     "@capacitor/push-notifications": "^7.0.2",
-    "@vercel/oidc": "^2.0.0",
+    "@vercel/oidc": "^4.0.0",
     "google-auth-library": "^10.5.0"
   },
   "devDependencies": {
