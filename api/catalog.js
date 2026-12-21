@@ -149,16 +149,17 @@ export default async function handler(req,res){
    if(error)throw error;
    const managed=data||[],known=new Set(managed.map(x=>String(x.stream_url||'').toLowerCase()));
    const imported=publicChannels.filter(x=>!known.has(String(x.stream_url||'').toLowerCase()));
+    const {data:watermark}=await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle();
    res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
-   return json(res,200,{channels:[...managed,...imported],source:'iptv-org',imported_count:imported.length,refreshed_at:new Date().toISOString()});
+   return json(res,200,{channels:[...managed,...imported],movieWatermark:watermark?.setting_value||null,source:'iptv-org',imported_count:imported.length,refreshed_at:new Date().toISOString()});
   }
   if(type==='radio'){
    const {data,error}=await supabase.from('aj_radio_stations').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
    if(error)throw error;return json(res,200,{stations:data||[]});
   }
   if(type==='movies'){
-   const {data,error}=await supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
-   if(error)throw error;return json(res,200,{movies:data||[]});
+   const [{data,error},{data:watermark}]=await Promise.all([supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
+   if(error)throw error;return json(res,200,{movies:data||[],movieWatermark:watermark?.setting_value||null});
   }
   return json(res,400,{error:'Unknown content type'});
  }catch(error){return json(res,500,{error:error.message||'Could not load AJ TV content'});}
