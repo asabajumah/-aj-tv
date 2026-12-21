@@ -65,35 +65,22 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 (async()=>{
  const status=document.getElementById('status'),version=document.getElementById('version'),updated=document.getElementById('updated'),button=document.getElementById('download'),downloads=document.getElementById('downloads');
  try{
-  let data=null;
-  try{
-   const response=await fetch('/api/admin-app-update?ts='+Date.now(),{cache:'no-store'});
-   if(response.ok){const candidate=await response.json();if(candidate&&candidate.download_url)data=candidate}
-  }catch{}
-  if(!data){
-   const response=await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-   if(!response.ok)throw new Error('Could not contact the release service');
-   const releases=await response.json();
-   const candidates=releases.filter(item=>!item.draft&&!item.prerelease&&String(item.tag_name||'').toLowerCase().startsWith('aj-tv-admin-v')).map(item=>{
-    const apk=(item.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk');
-    return apk?{release:item,apk}:null;
-   }).filter(Boolean).sort((a,b)=>{
-    const buildCode=item=>Number(String(item.release.body||'').match(/Build code:\s*(\d+)/i)?.[1]||0);
-    return buildCode(b)-buildCode(a)||Date.parse(b.release.published_at||b.release.created_at)-Date.parse(a.release.published_at||a.release.created_at);
-   });
-   const latest=candidates[0];
-   if(!latest)throw new Error('No AJ TV Admin APK has been published yet');
-   const tag=String(latest.release.tag_name||'');
-   data={version:tag.replace(/^aj-tv-admin-v/i,'').replace(/-build-\d+$/i,''),downloads:latest.apk.download_count||0,updated_at:latest.release.published_at||latest.release.created_at,assets:[{size:latest.apk.size}],download_url:latest.apk.browser_download_url};
-  }
+  // Use the same first-party update API as the public AJ TV download page.
+  const response=await fetch('/api/admin-app-update?ts='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Latest Admin release unavailable');
   version.textContent=data.version||data.tag_name||'Latest';
   downloads.textContent=Number(data.downloads||0).toLocaleString();
-  if(data.updated_at){const date=new Date(data.updated_at);updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(date)}else updated.textContent='Unavailable';
-  status.textContent='Latest admin version ready · '+Math.max(1,Math.round((data.assets?.[0]?.size||0)/1048576*10)/10)+' MB';
+  if(data.updated_at){
+   const date=new Date(data.updated_at);
+   updated.textContent=Number.isNaN(date.getTime())?'Unavailable':new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'}).format(date);
+  }else updated.textContent='Unavailable';
+  const size=Number(data.assets?.[0]?.size||data.size||0);
+  status.textContent='Latest admin version ready'+(size?' · '+Math.max(1,Math.round(size/1048576*10)/10)+' MB':'');
   button.href=data.download_url||'/api/admin-app-update?download=1';
   button.removeAttribute('aria-disabled');
  }catch(error){
-  status.textContent=error.message||'Could not check the latest admin release. Please try again later.';
+  status.textContent='Could not check the latest Admin release. Please try again later.';
   updated.textContent='Unavailable';
   button.setAttribute('aria-disabled','true');
   button.removeAttribute('href');
