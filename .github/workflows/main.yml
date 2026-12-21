@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: aj-tv-app-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -269,6 +273,30 @@ jobs:
               content = content[:insert_at] + intent_filter + content[insert_at:]
               path.write_text(content)
           PY
+
+      - name: Increment app versions for this release
+        env:
+          GH_BRANCH: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("release-versions.json")
+          versions = json.loads(path.read_text())
+          for key in ("aj_tv", "aj_tv_admin"):
+              parts = [int(part) for part in str(versions[key]).split(".")]
+              if len(parts) != 4:
+                  raise SystemExit(f"Invalid version for {key}: {versions[key]}")
+              parts[-1] += 1
+              versions[key] = ".".join(map(str, parts))
+          path.write_text(json.dumps(versions, indent=2) + "\\n")
+          print("Release versions:", versions)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-versions.json
+          git commit -m "chore: increment app release versions [skip ci]"
+          git push origin "HEAD:$GH_BRANCH"
 
       - name: Read app release versions
         id: release_versions
