@@ -77,11 +77,27 @@ async function loadMovies(){
 async function loadTrending(){try{const r=await fetchApi('/api/trending',{cache:'no-store'});if(!r.ok)throw Error('Trending unavailable');const d=await r.json();S.trending=Array.isArray(d.items)?d.items:[]}catch{S.trending=[]}S.trendingIndex=0;}
 async function checkForAppUpdate(){
  if(!Capacitor.isNativePlatform())return;
+ const platform=Capacitor.getPlatform();
  try{
-  const [info,response]=await Promise.all([App.getInfo(),fetchApi('/api/app-update',{cache:'no-store',headers:{Accept:'application/json'}})]);
+  const info=await App.getInfo();
+  if(platform==='ios'){
+   const response=await fetchApi('/api/ios-app-update',{cache:'no-store',headers:{Accept:'application/json'}});
+   if(!response.ok)return;
+   const release=await response.json();
+   const latestBuild=Number(release.latest_build||0),installedBuild=Number.parseInt(String(info.build||'0'),10)||0;
+   if(!release.available||!release.update_url||!latestBuild||latestBuild<=installedBuild||document.getElementById('aj-app-update'))return;
+   const overlay=document.createElement('div');overlay.id='aj-app-update';overlay.className='aj-update-overlay';
+   overlay.innerHTML='<section class="aj-update-card" role="dialog" aria-modal="true" aria-labelledby="aj-update-title"><div class="aj-update-mark">AJ</div><span class="eyebrow">APPLE APP UPDATE</span><h2 id="aj-update-title">AJ TV update available</h2><p>A newer version of AJ TV is ready. Update from the Apple App Store to get the latest experience.</p><div class="aj-update-versions"><span>Installed: '+esc(info.version||'Current')+'</span><span>Latest: '+esc(release.version||'Latest')+'</span></div><button type="button" class="profile-primary aj-update-action" id="aj-ios-update-now">Update Now&nbsp; </button><button type="button" class="aj-update-later" id="aj-ios-update-later">Update Later</button></section>';
+   document.body.append(overlay);
+   overlay.querySelector('#aj-ios-update-now').onclick=async()=>{const button=overlay.querySelector('#aj-ios-update-now');button.disabled=true;button.textContent='Opening App Store…';try{await Browser.open({url:release.update_url})}catch{window.open(release.update_url,'_blank','noopener')}button.disabled=false;button.textContent='Update Now  '};
+   overlay.querySelector('#aj-ios-update-later').onclick=()=>overlay.remove();
+   return;
+  }
+  if(platform!=='android')return;
+  const response=await fetchApi('/api/app-update',{cache:'no-store',headers:{Accept:'application/json'}});
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-build-(\\d+)$/i);
   const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
