@@ -98,7 +98,7 @@ async function checkForAppUpdate(){
   if(!response.ok)return;
   const release=await response.json();
   const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
-  const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
+  const latestCode=Number(release.build_code||match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
   if(!apk||document.getElementById('aj-app-update'))return;
