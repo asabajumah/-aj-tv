@@ -87,7 +87,7 @@ async function checkAdminAppUpdate(){
   const [info,response]=await Promise.all([plugins?.App?.getInfo?.(),fetch('/api/admin-app-update',{cache:'no-store'})]);
   if(!info||!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-admin-build-(\\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-admin-build-(\d+)$/i);
   const latest=Number(match?.[1]||0),installed=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latest||latest<=installed||document.getElementById('aj-admin-update'))return;
   const overlay=document.createElement('div');overlay.id='aj-admin-update';
