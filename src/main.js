@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { Browser } from '@capacitor/browser';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
@@ -344,6 +345,12 @@ async function registerNativePush(authToken){
     }catch(error){console.warn('AJ TV native push registration:',error)}
    });
    await PushNotifications.addListener('registrationError',error=>console.warn('AJ TV native push registration failed:',error));
+   await PushNotifications.addListener('pushNotificationReceived',async notification=>{
+    try{
+     await LocalNotifications.schedule({notifications:[{id:Math.floor(Date.now()%2147483647),title:notification.title||'AJ TV',body:notification.body||'You have a new AJ TV update.',schedule:{at:new Date(Date.now()+250)},channelId:'ajtv_updates',smallIcon:'ic_launcher',sound:'default',extra:notification.data||{}}]});
+    }catch(error){notice(notification.body||notification.title||'New AJ TV notification')}
+    loadNotifications();
+   });
    await PushNotifications.addListener('pushNotificationActionPerformed',action=>{
     const target=String(action.notification?.data?.url||'/').trim();
     if(target.startsWith('/')&&!target.startsWith('//')){
