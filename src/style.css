@@ -1007,3 +1007,17 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-player-landscape .tv-modal-head{position:sticky!important;top:0!important;min-height:52px!important;padding:7px 12px!important}
 .aj-player-landscape .movie-player-screen,.aj-player-landscape .tv-watch-modal .tv-movie-screen{width:100vw!important;height:calc(100dvh - 52px)!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;position:relative!important;top:auto!important}
 .aj-player-landscape .movie-player-details,.aj-player-landscape .movie-player-recommend,.aj-player-landscape .tv-backdrop{display:none!important}
+
+
+/* AJ TV app download banner */
+.aj-download-banner{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8500;display:flex;align-items:center;gap:12px;width:min(760px,calc(100vw - 28px));padding:12px 14px;border:1px solid rgba(255,255,255,.13);border-radius:16px;background:linear-gradient(115deg,#101d33f5,#172b49f5);color:#fff;box-shadow:0 12px 38px #0006;backdrop-filter:blur(16px);transition:opacity .2s ease,transform .2s ease}
+.aj-download-banner.is-native{bottom:calc(18px + env(safe-area-inset-bottom))}
+.aj-download-banner.is-closing{opacity:0;transform:translate(-50%,14px)}
+.aj-download-mark{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:#ffffff16;color:#fff}
+.aj-download-mark svg{width:28px;height:28px}
+.aj-download-copy{display:grid;gap:4px;min-width:0;flex:1}
+.aj-download-copy strong{font-size:13px;font-weight:800;line-height:1.25}
+.aj-download-copy span{font-size:10px;color:#c7d4e8;line-height:1.35}
+.aj-download-cta{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border-radius:10px;background:#ff4b78;color:#fff;text-decoration:none;font-size:11px;font-weight:850;white-space:nowrap}
+.aj-download-close{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#ffffff17;color:#fff;font-size:21px;line-height:1;cursor:pointer}
+@media(max-width:420px){.aj-download-banner{gap:8px;padding:10px}.aj-download-mark{width:36px;height:36px;flex-basis:36px}.aj-download-copy strong{font-size:11px}.aj-download-copy span{font-size:9px}.aj-download-cta{min-height:35px;padding:0 9px;font-size:10px}}
