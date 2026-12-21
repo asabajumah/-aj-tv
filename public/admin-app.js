@@ -80,3 +80,33 @@ if(section==='settings'){const d=await api('overview'),plans=d.plans||{};const e
 if(section==='moderators'){const d=await api('staff');c.innerHTML='<div class="panel"><h2>Moderator accounts</h2><p>Users must register with AJ TV before they can be added as moderators.</p><form id="moderatorForm" class="actions"><input id="moderatorEmail" type="email" placeholder="Registered AJ TV email" required><button>Add moderator</button></form><div class="table-wrap"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody>'+((d.staff||[]).map(x=>'<tr><td>'+esc(x.email)+'</td><td>'+esc(x.role)+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><button class="danger" data-remove-staff="'+esc(x.user_id)+'">Remove</button></td></tr>').join('')||'<tr><td colspan="4">No moderators added.</td></tr>')+'</tbody></table></div></div>';$('#moderatorForm').onsubmit=async e=>{e.preventDefault();try{await api('add-moderator','POST',{email:$('#moderatorEmail').value});notice('Moderator added.');await renderSection()}catch(e){notice(e.message,true)}};document.querySelectorAll('[data-remove-staff]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this moderator?'))return;try{await api('remove-moderator','POST',{userId:b.dataset.removeStaff});notice('Moderator removed.');await renderSection()}catch(e){notice(e.message,true)}});return}
 if(section==='audit'){const d=await api('audit');c.innerHTML='<div class="panel"><h2>Recent administrative activity</h2><div class="table-wrap"><table><thead><tr><th>Action</th><th>Target</th><th>When</th></tr></thead><tbody>'+((d.events||[]).map(x=>'<tr><td>'+esc(x.action)+'</td><td>'+esc(x.target_type||'')+' '+esc(x.target_id||'')+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="3">No activity yet.</td></tr>')+'</tbody></table></div></div>';return}
 const labels={channels:'TV channel management',radio:'Radio station management',notifications:'Push notifications',settings:'App settings and plan prices'};c.innerHTML='<div class="panel"><h2>'+labels[section]+'</h2><div class="notice">This module is reserved in the new Admin app. Its secure management API is not yet available in the current AJ TV backend, so this screen will not pretend that changes have been saved.</div></div>'; }catch(e){if(e.message.includes('sign-in required')||e.message.includes('required.')){login();return}c.innerHTML='<div class="notice error">'+esc(e.message)+'</div>'}}async function boot(){try{await api('overview');await render()}catch(e){login()}}boot();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+async function checkAdminAppUpdate(){
+ const cap=window.Capacitor, plugins=cap?.Plugins;
+ if(!cap?.isNativePlatform?.())return;
+ try{
+  const [info,response]=await Promise.all([plugins?.App?.getInfo?.(),fetch('/api/admin-app-update',{cache:'no-store'})]);
+  if(!info||!response.ok)return;
+  const release=await response.json();
+  const match=String(release.tag_name||'').match(/^aj-tv-admin-build-(\\d+)$/i);
+  const latest=Number(match?.[1]||0),installed=Number.parseInt(String(info.build||'0'),10)||0;
+  if(!latest||latest<=installed||document.getElementById('aj-admin-update'))return;
+  const overlay=document.createElement('div');overlay.id='aj-admin-update';
+  overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
+  overlay.innerHTML='<section style="width:min(440px,100%);background:#121d2b;color:#fff;border:1px solid #33445a;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008"><div style="font-weight:900;color:#78aaff;letter-spacing:2px">AJ TV ADMIN</div><h2 style="margin:12px 0 8px">Admin app update available</h2><p style="color:#c1ccda;line-height:1.5">A new secure version is ready. Update the Admin app to continue using the latest tools.</p><p style="font-size:13px;color:#aab8ca">Installed: '+esc(info.version||'Current')+' · Latest: '+esc(release.version||release.tag_name)+'</p><button id="aj-admin-update-now" style="width:100%;padding:14px;border:0;border-radius:12px;background:#2475ed;color:white;font-weight:800;font-size:15px">Update Now</button><button id="aj-admin-update-later" style="width:100%;padding:12px;margin-top:8px;border:0;background:transparent;color:#c1ccda">Update later</button></section>';
+  document.body.append(overlay);
+  overlay.querySelector('#aj-admin-update-later').onclick=()=>overlay.remove();
+  overlay.querySelector('#aj-admin-update-now').onclick=async()=>{
+   const button=overlay.querySelector('#aj-admin-update-now');button.disabled=true;button.textContent='Downloading update…';
+   try{
+    const fs=plugins?.Filesystem, transfer=plugins?.FileTransfer, opener=plugins?.FileOpener;
+    if(!fs||!transfer||!opener)throw new Error('The Admin APK installer is not available in this build.');
+    const target=await fs.getUri({directory:'CACHE',path:'aj-tv-admin-update.apk'});
+    await transfer.downloadFile({url:'/api/admin-app-update?download=1',path:target.uri,progress:true});
+    button.textContent='Opening Android installer…';
+    await opener.openFile({path:target.uri,mimeType:'application/vnd.android.package-archive'});
+    button.textContent='Complete installation in Android';
+   }catch(error){button.disabled=false;button.textContent='Retry Update';alert(error.message||'Could not start the Android installer. Allow AJ TV Admin to install unknown apps, then retry.')}
+  };
+ }catch(error){console.warn('AJ TV Admin update check failed:',error)}
+}
+setTimeout(checkAdminAppUpdate,1800);
