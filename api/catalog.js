@@ -131,7 +131,7 @@ export default async function handler(req,res){
   const version=String(process.env.AJTV_IOS_VERSION||'1.1.0').trim();
   let safeUrl='';
   try{const parsed=new URL(storeUrl);if(parsed.protocol==='https:'&&(parsed.hostname==='apps.apple.com'||parsed.hostname.endsWith('.apps.apple.com')||parsed.hostname==='testflight.apple.com'))safeUrl=parsed.href}catch{}
-  return json(res,200,{platform:'ios',available:!!(latestBuild>0&&safeUrl),latest_build:latestBuild,version,update_url:safeUrl||null,bundle_id:'top.asabajumah.ajtv.ios'});
+  return json(res,200,{platform:'ios',available:!!(latestBuild>0&&safeUrl),latest_build:latestBuild,version,update_url:safeUrl||null,update_page:'https://radio.asabajumah.top/download/iphone',bundle_id:'top.asabajumah.ajtv.ios'});
  }
  try{
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
