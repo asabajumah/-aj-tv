@@ -30,20 +30,18 @@ Redeploy after adding or changing environment variables. Never put the service-r
 
 ## 3. Open the portals
 
-- User registration, trial and subscriptions: `/account`
+- User registration and subscriptions: `/account`
 - Private admin dashboard: `/adminpass`
 
 The admin page is not linked in the normal app navigation. Its API is protected by the server-side admin password and signed HttpOnly session cookie.
 
-## 4. Trial and subscription rules
+## 4. Subscription rules
 
-- A user can claim one 24-hour trial per account.
-- The trial costs UGX 0 and is ad-free.
-- The user selects a plan during trial signup.
-- Trial expiry is calculated from the server-side subscription end time.
-- After trial expiry, the user must manually pay to renew; no automatic debit is attempted.
+- There is no one-day free trial or free one-day subscription plan.
+- Users choose a paid plan to activate premium access.
 - Paid plans use the configured number of days. Lifetime access has no expiry.
 - Expired accounts return to the free, ad-supported experience.
+- Payments must be verified before a subscription is activated.
 
 Default prices: 2 days UGX 300; 1 week UGX 500; 2 weeks UGX 900; 1 month UGX 1,500; 6 months UGX 8,000; 1 year UGX 90,000; lifetime UGX 150,000.
 
