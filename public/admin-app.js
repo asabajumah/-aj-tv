@@ -88,7 +88,7 @@ async function checkAdminAppUpdate(){
   if(!info||!response.ok)return;
   const release=await response.json();
   const match=String(release.tag_name||'').match(/^aj-tv-admin-build-(\d+)$/i);
-  const latest=Number(match?.[1]||0),installed=Number.parseInt(String(info.build||'0'),10)||0;
+  const latest=Number(release.build_code||match?.[1]||0),installed=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latest||latest<=installed||document.getElementById('aj-admin-update'))return;
   const overlay=document.createElement('div');overlay.id='aj-admin-update';
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
