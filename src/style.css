@@ -1031,3 +1031,6 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-footer-links{display:flex;flex-wrap:wrap;gap:10px 18px}
 .aj-footer-links a{color:var(--muted);text-decoration:none}
 .aj-footer-links a:hover{color:var(--blue);text-decoration:underline}
+
+/* Persistent poster cards for AJ TV movie and app-update notifications. */
+.notifications-page{display:grid;gap:12px;padding:12px 0 28px}.notification-item{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--border,rgba(128,128,128,.22));border-radius:14px;background:var(--card,rgba(128,128,128,.06));cursor:pointer;text-align:left}.notification-item.read{opacity:.78}.notification-poster{width:76px;height:108px;flex:0 0 76px;object-fit:cover;border-radius:9px;background:rgba(128,128,128,.15)}.notification-copy{min-width:0;flex:1}.notification-copy b{display:block;font-weight:700}.notification-copy p{margin:5px 0;overflow-wrap:anywhere}.notification-copy small{opacity:.7}.notification-item>span{font-size:11px;white-space:nowrap;opacity:.7}
