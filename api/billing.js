@@ -47,12 +47,12 @@ export default async function handler(req,res){
         if(!cancelled)return json(res,409,{error:'Payment status changed. Refresh your payment status and try again.'});
         return json(res,200,{ok:true,status:'cancelled'});
       }
-      if(!['pending','review_required'].includes(payment.status))return json(res,409,{error:payment.status==='cancelled'?'This payment was cancelled. Start a new payment instead.':'This payment is no longer available to resume.'});
+      if(!['pending','review_required','failed'].includes(payment.status))return json(res,409,{error:payment.status==='cancelled'?'This payment was cancelled. Start a new payment instead.':'This payment is no longer available to resume.'});
       let saved={};try{saved=typeof payment.request_response==='string'?JSON.parse(payment.request_response):(payment.request_response||{})}catch{}
       const checkoutUrl=String(saved.checkout_url||'');
       let checkout;try{checkout=new URL(checkoutUrl)}catch{return json(res,409,{error:'The original checkout link is unavailable. Please start a new payment.'});}
       if(checkout.protocol!=='https:'||checkout.hostname!=='pay.jjuma.com')return json(res,409,{error:'The saved checkout link is not valid. Please start a new payment.'});
-      if(payment.status==='review_required'){
+      if(payment.status!=='pending'){
         const {error:resumeError}=await supabase.from('aj_payments').update({status:'pending'}).eq('tx_ref',tx).eq('user_id',user.id).eq('status','review_required');
         if(resumeError)return json(res,500,{error:'Could not resume this payment.'});
       }
