@@ -347,7 +347,7 @@ jobs:
           mkdir -p admin-native/www
           cd admin-native
           npm init -y
-          npm install @capacitor/core@^7.4.3 @capacitor/android@^7.4.3 @capacitor/cli@^7.4.3 @capacitor/filesystem@^7.1.4 @capacitor/file-transfer@^7.0.2 @capacitor/file-opener@^1.0.8 @capacitor/app@^7.0.1
+          npm install @capacitor/core@^7.4.3 @capacitor/android@^7.4.3 @capacitor/cli@^7.4.3 @capacitor/filesystem@^7.1.4 @capacitor/file-transfer@1.0.12 @capawesome-team/capacitor-file-opener@7.0.1 @capacitor/app@^7.0.1
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "top.asabajumah.ajtvadmin",
