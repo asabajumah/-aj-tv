@@ -68,16 +68,18 @@ jobs:
           IOS_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
-          import os, plistlib
+          import json, os, plistlib
           from pathlib import Path
+          versions = json.loads(Path("release-versions.json").read_text())
+          version = versions["aj_tv"]
           path = Path("ios/App/App/Info.plist")
           with path.open("rb") as f:
               data = plistlib.load(f)
-          data["CFBundleShortVersionString"] = "1.1.0"
+          data["CFBundleShortVersionString"] = version
           data["CFBundleVersion"] = str(int(os.environ["IOS_BUILD_NUMBER"]))
           with path.open("wb") as f:
               plistlib.dump(data, f)
-          print("AJ TV iOS version 1.1.0 build", data["CFBundleVersion"])
+          print("AJ TV iOS version", version, "build", data["CFBundleVersion"])
           PY
       - name: Create unsigned Xcode archive
         run: |
