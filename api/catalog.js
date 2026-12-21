@@ -70,9 +70,10 @@ async function appUpdate(req,res){
   const releases=await response.json();
   const candidates=(releases||[]).filter(item=>{
    const tag=String(item.tag_name||'');
-   return !item.draft&&!item.prerelease&&/^aj-tv-build-\d+$/i.test(tag)&&
+   return !item.draft&&!item.prerelease&&(/^aj-tv-v\\d+\\.\\d+\\.\\d+\\.\\d+$/i.test(tag)||/^aj-tv-build-\\d+$/i.test(tag))&&
     (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  }).sort((a,b)=>Number(String(b.tag_name).match(/(\d+)$/)?.[1]||0)-Number(String(a.tag_name).match(/(\d+)$/)?.[1]||0));
+  }).map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\\s*(\\d+)/i)?.[1]||String(item.tag_name||'').match(/(\\d+)$/)?.[1]||0)}))
+    .sort((a,b)=>b._buildCode-a._buildCode);
   const release=candidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV APK has not been published yet.'});return;}
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
@@ -87,7 +88,8 @@ async function appUpdate(req,res){
    res.status(200).send(bytes);
    return;
   }
-  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV.apk',size:apk.size}],downloads:totalDownloads,download_url:'/api/app-update?download=1'});
+  const version=String(release.tag_name||'').match(/^aj-tv-v(.+)$/i)?.[1]||release.tag_name;
+  json(res,200,{tag_name:release.tag_name,name:release.name||('AJ TV v'+version),version,build_code:release._buildCode,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV.apk',size:apk.size}],downloads:totalDownloads,download_url:'/api/app-update?download=1'});
  }catch(error){
   console.error('AJ TV update proxy:',error);
   json(res,503,{error:'AJ TV update service is temporarily unavailable.'});
@@ -100,9 +102,11 @@ async function adminAppUpdate(req,res){
   const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
   if(!response.ok)throw new Error('Admin update service returned HTTP '+response.status);
   const releases=await response.json();
-  const release=(releases||[]).find(item=>String(item.tag_name||'').startsWith('aj-tv-admin-build-')&&!item.draft);
+  const adminCandidates=(releases||[]).filter(item=>!item.draft&&!item.prerelease&&(/^aj-tv-admin-v\\d+\\.\\d+\\.\\d+\\.\\d+$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\\d+$/i.test(String(item.tag_name||'')))&&(item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk'))
+   .map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\\s*(\\d+)/i)?.[1]||String(item.tag_name||'').match(/(\\d+)$/)?.[1]||0)})).sort((a,b)=>b._buildCode-a._buildCode);
+  const release=adminCandidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV Admin APK has not been published yet.'});return;}
-  const totalDownloads=(releases||[]).filter(item=>String(item.tag_name||'').startsWith('aj-tv-admin-build-')).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-admin-v\\d+\\.\\d+\\.\\d+\\.\\d+$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk');
   if(!apk){json(res,404,{error:'Latest AJ TV Admin APK is not available.'});return;}
   if(req.query?.download==='1'){
@@ -114,7 +118,8 @@ async function adminAppUpdate(req,res){
    res.setHeader('Content-Length',String(bytes.length));
    res.status(200).send(bytes);return;
   }
-  json(res,200,{tag_name:release.tag_name,name:release.name||release.tag_name,version:release.tag_name,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV Admin.apk',size:apk.size}],downloads:totalDownloads,download_url:'/api/admin-app-update?download=1'});
+  const version=String(release.tag_name||'').match(/^aj-tv-admin-v(.+)$/i)?.[1]||release.tag_name;
+  json(res,200,{tag_name:release.tag_name,name:release.name||('AJ TV Admin v'+version),version,build_code:release._buildCode,updated_at:release.published_at||release.created_at||null,assets:[{name:'AJ TV Admin.apk',size:apk.size}],downloads:totalDownloads,download_url:'/api/admin-app-update?download=1'});
  }catch(error){console.error('AJ TV Admin update proxy:',error);json(res,503,{error:'AJ TV Admin update service is temporarily unavailable.'});}
 }
 
