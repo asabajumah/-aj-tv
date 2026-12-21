@@ -399,7 +399,7 @@ jobs:
           text = path.read_text()
           text = re.sub(r'(?m)^([ \\t]*)minSdkVersion \\d+', r'\g<1>minSdkVersion 24', text)
           text = re.sub(r'(?m)^([ \\t]*)versionCode \\d+', r'\g<1>versionCode ' + os.environ["ADMIN_VERSION_CODE"], text)
-          text = re.sub(r'(?m)^([ \\t]*)versionName "[^"]+"', r'\g<1>versionName "1.0.' + os.environ["ADMIN_VERSION_CODE"] + '"', text)
+          text = re.sub(r'(?m)^([ \\t]*)versionName "[^"]+"', r'\g<1>versionName "' + os.environ["ADMIN_VERSION_NAME"] + '"', text)
           path.write_text(text)
           PY
           echo "$AJTV_ADMIN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ajtv-admin-release.jks"
