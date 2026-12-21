@@ -21,7 +21,8 @@
     "@capacitor/filesystem": "^7.1.0",
     "@capacitor/file-transfer": "1.0.12",
     "nodemailer": "10.6.7",
-    "@capawesome-team/capacitor-file-opener": "7.0.1"
+    "@capawesome-team/capacitor-file-opener": "7.0.1",
+    "@capacitor/ios": "^7.4.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
