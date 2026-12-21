@@ -49,22 +49,22 @@ Default plan values defined in `lib/aj.js` (UGX). The admin dashboard can overri
 
 | Plan | Duration | Price |
 |---|---:|---:|
-| 2 Days | 2 days | 300 |
-| 1 Week | 7 days | 500 |
-| 2 Weeks | 14 days | 900 |
-| 1 Month | 30 days | 1,500 |
-| 6 Months | 182 days | 8,000 |
-| 1 Year | 365 days | 90,000 |
+| 2 Days | 2 days | 500 |
+| 1 Week | 7 days | 1,000 |
+| 2 Weeks | 14 days | 1,800 |
+| 1 Month | 30 days | 3,200 |
+| 6 Months | 182 days | 15,360 |
+| 1 Year | 365 days | 24,576 |
 | Lifetime | Lifetime | 150,000 |
 
 Plan prices can be changed through the admin API.
 
 ## Payment status and limitations
 
-- The current billing code contains a JPesa mobile-money request scaffold controlled by the `JPESA_API_KEY` environment variable.
-- JPesa callbacks are recorded as `review_required`; a callback alone does **not** activate a subscription. An admin must verify the payment in the admin panel before an entitlement is created.
-- Visa/Mastercard and Flutterwave checkout are **not yet integrated** in the current code. Add a payment provider only after configuring merchant credentials and implementing server-side payment verification/webhooks. Do not grant subscriptions based only on a browser redirect or unverified callback.
-- Do not store card numbers or CVV in AJ TV.
+- The current billing API creates mobile-money and card payment requests through JJuma Global Pay using the server-only `JJUMA_SECRET_KEY` environment variable.
+- Mobile-money payments are charged in UGX. Card payments are converted from the plan's UGX price to USD using a live exchange-rate service; the applied rate, amount and currency are recorded with the payment.
+- JJuma webhooks only mark a payment for checking. The authenticated payment-status endpoint verifies the transaction directly with JJuma and checks its status, amount and currency before activating a subscription. Never activate an entitlement from a browser redirect or webhook notification alone.
+- Do not store card numbers or CVV in AJ TV. Test the complete checkout and verification flow with the merchant account before announcing card payments as production-ready.
 
 ## Supabase setup
 
