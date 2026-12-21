@@ -124,6 +124,15 @@ export default async function handler(req,res){
  const type=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type')||'channels';
  if(type==='app-update')return appUpdate(req,res);
  if(type==='admin-app-update')return adminAppUpdate(req,res);
+ if(type==='ios-app-update'){
+  res.setHeader('Cache-Control','no-store, max-age=0');
+  const latestBuild=Number.parseInt(String(process.env.AJTV_IOS_LATEST_BUILD||'0'),10)||0;
+  const storeUrl=String(process.env.AJTV_IOS_APP_STORE_URL||process.env.AJTV_IOS_TESTFLIGHT_URL||'').trim();
+  const version=String(process.env.AJTV_IOS_VERSION||'1.1.0').trim();
+  let safeUrl='';
+  try{const parsed=new URL(storeUrl);if(parsed.protocol==='https:'&&(/(^|\\.)apps\\.apple\\.com$/i.test(parsed.hostname)||parsed.hostname==='testflight.apple.com'))safeUrl=parsed.href}catch{}
+  return json(res,200,{platform:'ios',available:!!(latestBuild>0&&safeUrl),latest_build:latestBuild,version,update_url:safeUrl||null,bundle_id:'top.asabajumah.ajtv.ios'});
+ }
  try{
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
