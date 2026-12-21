@@ -331,6 +331,7 @@ jobs:
 
 
       - name: Build signed AJ TV Admin Android app
+        id: admin_build
         env:
           AJTV_ADMIN_KEYSTORE_BASE64: ${{ secrets.AJTV_ADMIN_KEYSTORE_BASE64 }}
           AJTV_ADMIN_KEYSTORE_PASSWORD: ${{ secrets.AJTV_ADMIN_KEYSTORE_PASSWORD }}
@@ -340,8 +341,9 @@ jobs:
         run: |
           set -e
           for name in AJTV_ADMIN_KEYSTORE_BASE64 AJTV_ADMIN_KEYSTORE_PASSWORD AJTV_ADMIN_KEY_ALIAS AJTV_ADMIN_KEY_PASSWORD; do
-            if [ -z "${!name}" ]; then echo "Missing required Admin signing secret: $name"; exit 1; fi
+            if [ -z "${!name}" ]; then echo "Admin signing secret $name is not configured; skipping only the Admin APK build."; echo "signed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           done
+          echo "signed=true" >> "$GITHUB_OUTPUT"
           mkdir -p admin-native/www
           cd admin-native
           npm init -y
@@ -409,6 +411,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "../../AJ TV Admin.apk"
 
       - name: Verify signed AJ TV Admin APK
+        if: steps.admin_build.outputs.signed == 'true'
         run: |
           set -e
           APK="AJ TV Admin.apk"
@@ -418,6 +421,7 @@ jobs:
           echo "PASS: AJ TV Admin release APK is signed."
 
       - name: Publish latest AJ TV Admin APK release
+        if: steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-admin-build-${{ github.run_number }}
@@ -429,6 +433,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload AJ TV Admin APK
+        if: steps.admin_build.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: AJ TV Admin Android
