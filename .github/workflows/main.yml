@@ -278,6 +278,8 @@ jobs:
         env:
           GH_BRANCH: ${{ github.ref_name }}
         run: |
+          git fetch origin "$GH_BRANCH"
+          git reset --hard FETCH_HEAD
           python3 - <<'PY'
           import json
           from pathlib import Path
