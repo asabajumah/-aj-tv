@@ -1,0 +1,82 @@
+name: Build AJ TV iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build AJ TV web app
+        run: npm run build
+      - name: Configure separate iPhone bundle ID
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("capacitor.config.json")
+          config = json.loads(path.read_text())
+          config["appId"] = "top.asabajumah.ajtv.ios"
+          config["appName"] = "AJ TV"
+          path.write_text(json.dumps(config, indent=2) + "\n")
+          PY
+      - name: Add and sync Capacitor iOS
+        run: |
+          npx cap add ios
+          npx cap sync ios
+      - name: Configure iPhone orientation and app display
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          p = Path("ios/App/App/Info.plist")
+          with p.open("rb") as f:
+              data = plistlib.load(f)
+          data["UISupportedInterfaceOrientations"] = [
+              "UIInterfaceOrientationPortrait",
+              "UIInterfaceOrientationLandscapeLeft",
+              "UIInterfaceOrientationLandscapeRight"
+          ]
+          data["UISupportedInterfaceOrientations~ipad"] = [
+              "UIInterfaceOrientationPortrait",
+              "UIInterfaceOrientationPortraitUpsideDown",
+              "UIInterfaceOrientationLandscapeLeft",
+              "UIInterfaceOrientationLandscapeRight"
+          ]
+          data["UIViewControllerBasedStatusBarAppearance"] = True
+          data["ITSAppUsesNonExemptEncryption"] = False
+          with p.open("wb") as f:
+              plistlib.dump(data, f)
+          print("Configured AJ TV iPhone/iPad orientations.")
+          PY
+      - name: Create unsigned Xcode archive
+        run: |
+          set -e
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/AJ-TV-iOS.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive
+      - name: Upload iOS Xcode archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: AJ TV iOS Xcode Archive (unsigned)
+          path: ${{ runner.temp }}/AJ-TV-iOS.xcarchive
+          if-no-files-found: error
+          retention-days: 14
