@@ -356,7 +356,7 @@ async function registerNativePush(authToken){
     const target=String(action.notification?.data?.url||'/').trim();
     if(!target.startsWith('/')||target.startsWith('//'))return;
     const parsed=new URL(target,location.origin),id=parsed.searchParams.get('id');if(parsed.pathname==='/download'){location.href=parsed.href;return}
-    if(parsed.pathname==='/movies'&&id){await loadMovies();const movie=(S.movies||[]).find(x=>String(x.id)===id);if(movie){S.page='movies';openTV({id:'movie-'+movie.id,isMovie:true,isPremium:!!movie.is_premium,name:movie.title,country:movie.language||'Movies',language:movie.language,category:movie.genre||'Movie',genre:movie.genre,releaseYear:movie.release_year,description:movie.description,streamUrl:movie.video_url,downloadUrl:movie.download_url,vjName:movie.vj_name,logoUrl:movie.poster_url});return}}
+    if(parsed.pathname==='/movies'&&id){await loadMovies();const movie=(S.movies||[]).find(x=>String(x.id)===id);if(movie){S.page='movies';openTV({id:'movie-'+movie.id,isMovie:true,isPremium:!!movie.is_premium,name:movie.title,country:movie.language||'Movies',language:movie.language,category:movie.genre||'Movie',genre:movie.genre,releaseYear:movie.release_year,description:movie.description,streamUrl:movie.video_url,downloadUrl:movie.download_url,vjName:movie.vj_name,logoUrl:movie.poster_url});return}}if(parsed.pathname==='/series'&&id){await loadMovies();const series=(S.series||[]).find(x=>String(x.id)===id);if(series){S.page='series';S.seriesActive=series;render();return}}
     const pageName=parsed.pathname.split('/').filter(Boolean)[0]||'home';
     const allowed=['home','movies','series','tv','radio','premium','notifications','profile','download'];
     S.page=allowed.includes(pageName)?pageName:'home';
