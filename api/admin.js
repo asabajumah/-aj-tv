@@ -190,7 +190,7 @@ export default async function handler(req,res){
     return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
    }
    if(action==='add-vj-name'){
-    const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
+    const name=String(input.name||'').trim().replace(/\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
     const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
     const {data,error}=await supabase.from('aj_vj_names').insert({name}).select('id,name').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name});return json(res,200,{ok:true,vjName:data});
    }
@@ -259,12 +259,12 @@ export default async function handler(req,res){
    }
    if(action==='set-watermark'){
     const image=String(input.image||'').trim();
-    if(image && (!/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>480000))return json(res,400,{error:'Upload a PNG, JPG or WebP watermark smaller than 350 KB.'});
+    if(image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>480000))return json(res,400,{error:'Upload a PNG, JPG or WebP watermark smaller than 350 KB.'});
     const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
-    if(!/^\\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'Burned-in video watermarking needs BUNNY_STREAM_LIBRARY_ID, BUNNY_STREAM_API_KEY and BUNNY_ACCOUNT_API_KEY in Vercel.'});
+    if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'Burned-in video watermarking needs BUNNY_STREAM_LIBRARY_ID, BUNNY_STREAM_API_KEY and BUNNY_ACCOUNT_API_KEY in Vercel.'});
     const libraryUrl='https://video.bunnycdn.com/library/'+libraryId,accountUrl='https://api.bunny.net/videolibrary/'+libraryId;
     if(image){
-     const match=image.match(/^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+     const match=image.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
      const uploaded=await fetch(accountUrl+'/watermark',{method:'PUT',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':match[1]},body:Buffer.from(match[2],'base64')});
      if(!uploaded.ok)return json(res,502,{error:'Bunny could not upload the burned-in watermark. Check the Bunny account API key and library permissions.'});
      const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:2,WatermarkPositionTop:2,WatermarkWidth:8,WatermarkHeight:8,EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
