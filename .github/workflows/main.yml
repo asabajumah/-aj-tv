@@ -291,7 +291,7 @@ jobs:
                   raise SystemExit(f"Invalid version for {key}: {versions[key]}")
               parts[-1] += 1
               versions[key] = ".".join(map(str, parts))
-          path.write_text(json.dumps(versions, indent=2) + "\\n")
+          path.write_text(json.dumps(versions, indent=2) + "\n")
           print("Release versions:", versions)
           PY
           git config user.name "github-actions[bot]"
