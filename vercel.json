@@ -2,49 +2,17 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    {
-      "source": "/download",
-      "destination": "/download/ajtvapp.html"
-    },
-    {
-      "source": "/download/",
-      "destination": "/download/ajtvapp.html"
-    },
-    {
-      "source": "/download/ajtvapp",
-      "destination": "/download/ajtvapp.html"
-    },
-    {
-      "source": "/download/ajtvapp/",
-      "destination": "/download/ajtvapp.html"
-    },
-    {
-      "source": "/download/ajtvappadmin",
-      "destination": "/download/ajtvappadmin.html"
-    },
-    {
-      "source": "/download/ajtvappadmin/",
-      "destination": "/download/ajtvappadmin.html"
-    },
-    {
-      "source": "/api/admin-app-update",
-      "destination": "/api/catalog?type=admin-app-update"
-    },
-    {
-      "source": "/api/config",
-      "destination": "/api/catalog?type=config"
-    },
-    {
-      "source": "/api/app-update",
-      "destination": "/api/catalog?type=app-update"
-    },
-    {
-      "source": "/api/ios-app-update",
-      "destination": "/api/catalog?type=ios-app-update"
-    },
-    {
-      "source": "/api/presence",
-      "destination": "/api/notifications?action=presence"
-    }
+    {"source":"/download","destination":"/download/ajtvapp.html"},
+    {"source":"/download/","destination":"/download/ajtvapp.html"},
+    {"source":"/iphone-preview","destination":"/iphone-preview.html"},
+    {"source":"/download/ajtvapp","destination":"/download/ajtvapp.html"},
+    {"source":"/download/ajtvapp/","destination":"/download/ajtvapp.html"},
+    {"source":"/download/ajtvappadmin","destination":"/download/ajtvappadmin.html"},
+    {"source":"/download/ajtvappadmin/","destination":"/download/ajtvappadmin.html"},
+    {"source":"/api/admin-app-update","destination":"/api/catalog?type=admin-app-update"},
+    {"source":"/api/config","destination":"/api/catalog?type=config"},
+    {"source":"/api/app-update","destination":"/api/catalog?type=app-update"},
+    {"source":"/api/ios-app-update","destination":"/api/catalog?type=ios-app-update"},
+    {"source":"/api/presence","destination":"/api/notifications?action=presence"}
   ]
 }
