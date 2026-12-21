@@ -51,11 +51,6 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 <header><img class="brand-icon" src="/icons/aj-tv-radio.png" alt="AJ TV logo"><div class="brand">AJ TV</div></header>
 <main class="wrap">
 <p class="crumb">Apps &nbsp;›&nbsp; Entertainment &nbsp;›&nbsp; AJ TV</p>
-<section class="section" id="deviceChoices" style="margin:0 0 20px;padding:18px">
-<a class="download" href="/api/app-update?download=1">↓ &nbsp; Download AJ TV for Android</a>
-<div style="height:10px"></div>
-<a class="download" href="/download/iphone" style="background:var(--surface2);color:var(--text);box-shadow:none;border:1px solid var(--line)"> &nbsp; Download AJ TV for iPhone</a>
-</section>
 <section class="app" aria-label="AJ TV app">
 <img class="app-icon" src="/icons/aj-tv-radio.png" alt="Official AJ TV app logo">
 <div><h2 style="font-size:24px;margin:0 0 5px">AJ TV – Streaming, Radio & Movies</h2><div class="developer">AJ TV</div><div class="subtitle">To watch Luganda-translated movies, TV channels &amp; live radio</div></div>
@@ -68,6 +63,7 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
 </div>
 <a class="download" id="download" href="/api/app-update?download=1"><span aria-hidden="true">↓</span> Download latest AJ TV</a>
 <div class="status" id="status" role="status" aria-live="polite">Checking the latest release…</div>
+<a class="download" href="/download/iphone" style="background:var(--surface2);color:var(--text);box-shadow:none;border:1px solid var(--line);margin:0 0 18px"> &nbsp; Download AJ TV for iPhone</a>
 <div class="install-help" id="installHelp" role="status" aria-live="polite"><strong>Your AJ TV download has started</strong><p>When Android finishes downloading the APK, tap <b>Open</b> in the download notification to show the installation screen.</p><ol><li>Tap <b>Update</b> or <b>Install</b> when Android asks.</li><li>When installation finishes, tap <b>Open</b> to start AJ TV.</li></ol><p style="margin-top:8px">If Android does not show an Open button, open your Downloads app and tap the AJ TV APK. Do not uninstall your current AJ TV app.</p></div>
 <section class="section">
 <h2>About AJ TV – Luganda Movies, Live TV &amp; Radio</h2>
@@ -107,24 +103,6 @@ h2{font-size:18px;margin:0 0 16px;letter-spacing:-.3px}.features{display:grid;gr
   button.setAttribute('aria-disabled','true');
   button.removeAttribute('href');
  }
-})();
-</script>
-<script>
-(async()=>{
- const button=document.getElementById('iosDownload'),status=document.getElementById('iosAvailability');
- try{
-  const response=await fetch('/api/ios-app-update',{cache:'no-store'});
-  if(!response.ok)throw new Error('iPhone release details are not ready');
-  const data=await response.json();
-  if(data.available&&data.update_url){
-   button.href=data.update_url;button.removeAttribute('aria-disabled');button.style.pointerEvents='auto';
-   button.style.background='var(--accent)';button.style.color='#fff';button.textContent='  Open iPhone App Store';
-   status.textContent='AJ TV for iPhone · Version '+(data.version||'Latest')+'. Updates are installed by Apple.';
-  }else{
-   button.textContent='  iPhone App Store — Coming soon';
-   status.textContent='The iPhone build pipeline is ready. The App Store/TestFlight link will activate after the signed iPhone release is published.';
-  }
- }catch(error){status.textContent='iPhone app listing is not published yet.'}
 })();
 </script>
 </body>
