@@ -245,6 +245,8 @@ jobs:
                   raise SystemExit(f"Invalid semantic version for {key}: {value}")
               with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                   f.write(f"{output}={value}\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"build_code={int(os.environ['GITHUB_RUN_NUMBER']) + 1000}\n")
           PY
 
       - name: Set Android app version
