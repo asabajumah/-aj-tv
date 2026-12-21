@@ -104,7 +104,7 @@ async function checkAdminAppUpdate(){
     if(!fs||!transfer||!opener)throw new Error('The Admin APK installer is not available in this build.');
     const target=await fs.getUri({directory:'CACHE',path:'aj-tv-admin-update.apk'});
     listener=await transfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0){const value=Math.max(0,Math.min(100,Math.round(done/total*100)));percent.textContent=value+'%';bar.style.width=value+'%';stage.textContent='Downloading update';detail.textContent=(done/1048576).toFixed(1)+' MB of '+(total/1048576).toFixed(1)+' MB';}});
-    await transfer.downloadFile({url:'/api/admin-app-update?download=1',path:target.uri,progress:true});
+    await transfer.downloadFile({url:'https://radio.asabajumah.top/api/admin-app-update?download=1',path:target.uri,progress:true});
     percent.textContent='100%';bar.style.width='100%';stage.textContent='Download complete';detail.textContent='Preparing Android package installer…';
     button.textContent='Opening installer…';stage.textContent='Installing update';percent.textContent='';bar.style.width='100%';detail.textContent='Android will show installation progress and ask you to confirm.';
     await opener.openFile({path:target.uri,mimeType:'application/vnd.android.package-archive'});
