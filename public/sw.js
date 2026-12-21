@@ -1,4 +1,4 @@
-const SHELL_CACHE='aj-tv-shell-v6';
+const SHELL_CACHE='aj-tv-shell-v7';
 const DATA_CACHE='aj-tv-data-v5';
 const SHELL_URLS=['/','/manifest.webmanifest'];
 self.addEventListener('install',event=>{
@@ -13,6 +13,11 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
   if(url.origin!==self.location.origin)return;
   // API responses must always come from the live server, never the offline shell cache.
+  // Keep the Admin app updater fresh; an old cached checker can hide new APK releases.
+  if(url.pathname==='/admin-app.js'||url.pathname==='/sw.js'){
+    event.respondWith(fetch(request,{cache:'no-store'}).catch(async()=>await caches.match(request)||Response.error()));
+    return;
+  }
   if(url.pathname.startsWith('/api/')){event.respondWith(fetch(request,{cache:'no-store'}));return;}
   if(request.mode==='navigate'){
     event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
