@@ -1,5 +1,6 @@
 import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
 import crypto from 'node:crypto';
+import {sendFcmToTokens} from '../lib/fcm.js';
 
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 function readCookie(req,name){const raw=req.headers.cookie||'';const item=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));return item?decodeURIComponent(item.slice(name.length+1)):''}
@@ -221,7 +222,7 @@ export default async function handler(req,res){
     if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
     if(movie.download_url&&!/^https?:\/\//i.test(movie.download_url))return json(res,400,{error:'Download URL must use HTTP or HTTPS.'});
     let result;
-    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title})}
+    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title});if(movie.is_published&&contentType!=='episode'){const title=contentType==='series'?'New series on AJ TV: '+data.title:'New movie on AJ TV: '+data.title;const message=String(data.description||'Watch it now on AJ TV.').slice(0,240);const targetUrl='/'+(contentType==='series'?'series':'movies')+'?id='+encodeURIComponent(data.id);const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;const recipients=(users.users||[]).map(u=>({user_id:u.id,title,body:message,target_url:targetUrl,notification_type:'new_'+contentType,related_id:data.id,poster_url:data.poster_url||null}));for(let offset=0;offset<recipients.length;offset+=500){const {error:notifyError}=await supabase.from('aj_notifications').insert(recipients.slice(offset,offset+500));if(notifyError)throw notifyError}const {data:tokens,error:tokenError}=await supabase.from('aj_fcm_tokens').select('id,user_id,token');if(tokenError)throw tokenError;if(tokens?.length){try{const sent=await sendFcmToTokens(tokens,{title,body:message,url:targetUrl,image:data.poster_url||''});if(sent.invalidIds?.length)await supabase.from('aj_fcm_tokens').delete().in('id',sent.invalidIds)}catch(pushError){console.error('AJ TV movie notification push failed:',pushError.message)}}}}
     else{if(!input.id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_updated',contentType,data.id,{title:data.title})}
     return json(res,200,{ok:true,movie:result});
    }
