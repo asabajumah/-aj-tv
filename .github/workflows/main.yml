@@ -335,7 +335,7 @@ jobs:
       - name: Publish latest AJ TV APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: aj-tv-v${{ steps.release_versions.outputs.app_version }}
+          tag_name: aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}
           name: AJ TV v${{ steps.release_versions.outputs.app_version }}
           body: |
             AJ TV Android update. Install over the existing app when the signing certificate matches.
@@ -442,7 +442,7 @@ jobs:
         if: steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}
+          tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}
           name: AJ TV Admin v${{ steps.release_versions.outputs.admin_version }}
           body: |
             Signed AJ TV Admin Android update. Install over the existing Admin app when the Admin signing certificate matches.
