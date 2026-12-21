@@ -36,19 +36,19 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
-   let pushReady=true;try{configure()}catch{pushReady=false}const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/'; 
+   let pushReady=true;try{configure()}catch{pushReady=false}const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/',posterUrl=/^https:\/\//i.test(String(input.posterUrl||''))?String(input.posterUrl).slice(0,2048):'',notificationType=String(input.notificationType||'announcement').slice(0,40); 
    const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
    const userIds=(users.users||[]).map(u=>u.id);
-   for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,notification_type:'announcement'}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}
+   for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,notification_type:notificationType,poster_url:posterUrl||null}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}
    let webSent=0,webFailed=0;const expired=[];
    if(pushReady){
     const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
-    await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
+    await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png',...(posterUrl?{image:posterUrl}:{})}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
     if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
    }
    const {data:fcmRows,error:fcmError}=await supabase.from('aj_fcm_tokens').select('id,token');if(fcmError)throw fcmError;
    let fcm={sent:0,failed:0,invalidIds:[],authError:null};
-   if((fcmRows||[]).length){try{fcm=await sendFcmToTokens(fcmRows,{title,body:message,url})}catch(e){fcm.authError=e.message}}
+   if((fcmRows||[]).length){try{fcm=await sendFcmToTokens(fcmRows,{title,body:message,url,image:posterUrl})}catch(e){fcm.authError=e.message}}
    if(fcm.invalidIds.length)await supabase.from('aj_fcm_tokens').delete().in('id',fcm.invalidIds);
    return json(res,200,{ok:true,sent:webSent+fcm.sent,failed:webFailed+fcm.failed,webPushSent:webSent,fcmSent:fcm.sent,fcmFailed:fcm.failed,fcmAuthError:fcm.authError,inAppSent:userIds.length,pushConfigured:pushReady||fcm.sent>0});
   }
