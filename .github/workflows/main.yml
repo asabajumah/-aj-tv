@@ -230,10 +230,25 @@ jobs:
               path.write_text(content)
           PY
 
+      - name: Read app release versions
+        id: release_versions
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          versions=json.loads(Path("release-versions.json").read_text())
+          for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
+              value=str(versions[key]).strip()
+              if not __import__("re").fullmatch(r"\\d+\\.\\d+\\.\\d+\\.\\d+", value):
+                  raise SystemExit(f"Invalid semantic version for {key}: {value}")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  f.write(f"{output}={value}\\n")
+          PY
+
       - name: Set Android app version
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.1.${{ github.run_number }}
+          VERSION_NAME: ${{ steps.release_versions.outputs.app_version }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -320,9 +335,11 @@ jobs:
       - name: Publish latest AJ TV APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: aj-tv-build-${{ github.run_number }}
-          name: AJ TV build ${{ github.run_number }}
-          body: "AJ TV Android update. Install over the existing app when the signing certificate matches."
+          tag_name: aj-tv-v${{ steps.release_versions.outputs.app_version }}
+          name: AJ TV v${{ steps.release_versions.outputs.app_version }}
+          body: |
+            AJ TV Android update. Install over the existing app when the signing certificate matches.
+            Build code: ${{ github.run_number }}
           files: AJ TV.apk
           make_latest: true
         env:
@@ -338,6 +355,7 @@ jobs:
           AJTV_ADMIN_KEY_ALIAS: ${{ secrets.AJTV_ADMIN_KEY_ALIAS }}
           AJTV_ADMIN_KEY_PASSWORD: ${{ secrets.AJTV_ADMIN_KEY_PASSWORD }}
           ADMIN_VERSION_CODE: ${{ github.run_number }}
+          ADMIN_VERSION_NAME: ${{ steps.release_versions.outputs.admin_version }}
         run: |
           set -e
           for name in AJTV_ADMIN_KEYSTORE_BASE64 AJTV_ADMIN_KEYSTORE_PASSWORD AJTV_ADMIN_KEY_ALIAS AJTV_ADMIN_KEY_PASSWORD; do
@@ -424,9 +442,11 @@ jobs:
         if: steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: aj-tv-admin-build-${{ github.run_number }}
-          name: AJ TV Admin build ${{ github.run_number }}
-          body: "Signed AJ TV Admin Android update. Install over the existing Admin app when the Admin signing certificate matches."
+          tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}
+          name: AJ TV Admin v${{ steps.release_versions.outputs.admin_version }}
+          body: |
+            Signed AJ TV Admin Android update. Install over the existing Admin app when the Admin signing certificate matches.
+            Build code: ${{ github.run_number }}
           files: AJ TV Admin.apk
           make_latest: false
         env:
