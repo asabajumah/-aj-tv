@@ -44,6 +44,48 @@
       object-position: center;
     }
 
+    .splash-loading {
+      position: absolute;
+      left: 50%;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: rgba(255,255,255,.82);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 1.8px;
+      text-shadow: 0 1px 5px rgba(0,0,0,.8);
+      white-space: nowrap;
+    }
+
+    .splash-loading-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .splash-loading-dots span {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #ff2d91;
+      animation: splash-dot-pulse 1s infinite ease-in-out;
+    }
+
+    .splash-loading-dots span:nth-child(2) { animation-delay: .16s; }
+    .splash-loading-dots span:nth-child(3) { animation-delay: .32s; }
+
+    @keyframes splash-dot-pulse {
+      0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+      30% { opacity: 1; transform: translateY(-3px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-loading-dots span { animation: none; opacity: .8; }
+    }
+
   </style>
 </head>
 
@@ -52,6 +94,10 @@
   <div id="app">
     <div class="boot-splash" aria-label="AJ TV and Movies loading">
       <img class="splash-poster" src="/images/aj-tv-splash.jpg" alt="AJ TV & Movies">
+      <div class="splash-loading" role="status" aria-live="polite">
+        LOADING
+        <span class="splash-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+      </div>
     </div>
   </div>
 
