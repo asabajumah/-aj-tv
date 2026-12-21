@@ -42,6 +42,16 @@
       height: 100%;
       object-fit: cover;
       object-position: center;
+      image-rendering: auto;
+      backface-visibility: hidden;
+      transform: translateZ(0);
+    }
+
+    .boot-splash.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity .35s ease, visibility .35s ease;
     }
 
     .splash-loading {
@@ -91,15 +101,15 @@
 
 <body>
 
-  <div id="app">
-    <div class="boot-splash" aria-label="AJ TV and Movies loading">
-      <img class="splash-poster" src="/images/aj-tv-splash.jpg" alt="AJ TV & Movies">
-      <div class="splash-loading" role="status" aria-live="polite">
-        LOADING
-        <span class="splash-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-      </div>
+  <div id="app"></div>
+  <div class="boot-splash" aria-label="AJ TV and Movies loading">
+    <img class="splash-poster" src="/images/aj-tv-splash.jpg" alt="AJ TV & Movies" fetchpriority="high" decoding="async">
+    <div class="splash-loading" role="status" aria-live="polite">
+      LOADING
+      <span class="splash-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
     </div>
   </div>
+  <script>window.__ajSplashStartedAt = Date.now();</script>
 
   <script type="module" src="/src/main.js"></script>
 
