@@ -450,7 +450,7 @@ jobs:
           name: AJ TV Admin v${{ steps.release_versions.outputs.admin_version }}
           body: |
             Signed AJ TV Admin Android update. Install over the existing Admin app when the Admin signing certificate matches.
-            Build code: ${{ github.run_number }}
+            Build code: ${{ steps.release_versions.outputs.build_code }}
           files: AJ TV Admin.apk
           make_latest: false
         env:
