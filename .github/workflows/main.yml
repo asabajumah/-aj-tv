@@ -369,7 +369,7 @@ jobs:
           s=manifest.read_text()
           permission='<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if "android.permission.REQUEST_INSTALL_PACKAGES" not in s:
-              s=re.sub(r'(<manifest\\b[^>]*>)',r'\\1\\n    '+permission,s,count=1)
+              s=re.sub(r'(<manifest\b[^>]*>)',r'\1\n    '+permission,s,count=1)
           manifest.write_text(s)
           PY
           python3 - <<'PY'
