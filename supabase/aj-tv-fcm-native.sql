@@ -10,3 +10,6 @@ create table if not exists public.aj_fcm_tokens (
 );
 create index if not exists aj_fcm_tokens_user_idx on public.aj_fcm_tokens(user_id);
 alter table public.aj_fcm_tokens enable row level security;
+
+-- Poster image displayed in persistent in-app notifications.
+alter table public.aj_notifications add column if not exists poster_url text;
