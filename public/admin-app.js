@@ -140,6 +140,6 @@ function installAdminUpdateChecks(){
  window.addEventListener('focus',check);
  setInterval(check,15*60*1000);
  const cap=window.Capacitor,app=(cap?.Plugins||{}).App||cap?.registerPlugin?.('App');
- app?.addListener?.('appStateChange',state=>{if(state?.isActive)checkAdminAppUpdate()}).catch?.(()=>{});
+ try{const listener=app?.addListener?.('appStateChange',state=>{if(state?.isActive)checkAdminAppUpdate()});listener?.catch?.(()=>{});}catch{}
 }
 installAdminUpdateChecks();
