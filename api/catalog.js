@@ -130,7 +130,7 @@ export default async function handler(req,res){
   const storeUrl=String(process.env.AJTV_IOS_APP_STORE_URL||process.env.AJTV_IOS_TESTFLIGHT_URL||'').trim();
   const version=String(process.env.AJTV_IOS_VERSION||'1.1.0').trim();
   let safeUrl='';
-  try{const parsed=new URL(storeUrl);if(parsed.protocol==='https:'&&(/(^|\\.)apps\\.apple\\.com$/i.test(parsed.hostname)||parsed.hostname==='testflight.apple.com'))safeUrl=parsed.href}catch{}
+  try{const parsed=new URL(storeUrl);if(parsed.protocol==='https:'&&(parsed.hostname==='apps.apple.com'||parsed.hostname.endsWith('.apps.apple.com')||parsed.hostname==='testflight.apple.com'))safeUrl=parsed.href}catch{}
   return json(res,200,{platform:'ios',available:!!(latestBuild>0&&safeUrl),latest_build:latestBuild,version,update_url:safeUrl||null,bundle_id:'top.asabajumah.ajtv.ios'});
  }
  try{
