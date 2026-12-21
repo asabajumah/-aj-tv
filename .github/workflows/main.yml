@@ -92,14 +92,14 @@ jobs:
                   raise SystemExit("Could not find Android root Gradle dependencies block.")
               root_text = root_text.replace(
                   marker,
-                  marker + "\\n        classpath 'com.google.gms:google-services:4.4.2'",
+                  marker + "\n        classpath 'com.google.gms:google-services:4.4.2'",
                   1
               )
               root.write_text(root_text)
           app = Path("android/app/build.gradle")
           app_text = app.read_text()
           if "com.google.gms.google-services" not in app_text:
-              app.write_text(app_text.rstrip() + "\\n\\napply plugin: 'com.google.gms.google-services'\\n")
+              app.write_text(app_text.rstrip() + "\n\napply plugin: 'com.google.gms.google-services'\n")
           print("Firebase Android configuration validated and Google Services Gradle plugin applied.")
           PY
 
