@@ -62,6 +62,46 @@ jobs:
 
       - name: Sync Android
         run: npx cap sync android
+      - name: Configure Firebase Cloud Messaging for Android
+        env:
+          AJ_TV_GOOGLE_SERVICES_JSON: ${{ secrets.AJ_TV_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -e
+          if [ -z "$AJ_TV_GOOGLE_SERVICES_JSON" ]; then
+            echo "Missing GitHub Actions secret AJ_TV_GOOGLE_SERVICES_JSON."
+            exit 1
+          fi
+          printf '%s' "$AJ_TV_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("android/app/google-services.json").read_text())
+          clients = config.get("client", [])
+          package_names = [
+              item.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for item in clients
+          ]
+          if "top.asabajumah.ajradiotv" not in package_names:
+              raise SystemExit("Firebase google-services.json does not contain top.asabajumah.ajradiotv.")
+          root = Path("android/build.gradle")
+          root_text = root.read_text()
+          if "com.google.gms:google-services" not in root_text:
+              marker = "dependencies {"
+              if marker not in root_text:
+                  raise SystemExit("Could not find Android root Gradle dependencies block.")
+              root_text = root_text.replace(
+                  marker,
+                  marker + "\\n        classpath 'com.google.gms:google-services:4.4.2'",
+                  1
+              )
+              root.write_text(root_text)
+          app = Path("android/app/build.gradle")
+          app_text = app.read_text()
+          if "com.google.gms.google-services" not in app_text:
+              app.write_text(app_text.rstrip() + "\\n\\napply plugin: 'com.google.gms.google-services'\\n")
+          print("Firebase Android configuration validated and Google Services Gradle plugin applied.")
+          PY
 
       - name: Configure in-app APK installer access
         run: |
