@@ -452,5 +452,33 @@ audio.onplay=()=>{S.playing=true;render()};audio.onpause=()=>{S.playing=false;re
 function showInstallNotificationPrompt(){if(!('Notification'in window)||Notification.permission==='granted'||localStorage.getItem('aj-push-prompt-choice')==='done'||!document.body)return;const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true||sessionStorage.getItem('aj-app-installed')==='1';if(!standalone)return;if(document.getElementById('ajInstallPushPrompt'))return;const el=document.createElement('div');el.id='ajInstallPushPrompt';el.className='aj-push-overlay';el.innerHTML='<section class="aj-push-dialog" role="dialog" aria-modal="true" aria-labelledby="ajPushTitle"><div class="aj-push-symbol">🔔</div><h2 id="ajPushTitle">Stay updated with AJ TV</h2><p>Turn on notifications to receive new channel announcements, movie updates and important AJ TV news—even when the app is closed.</p><button type="button" id="ajPushEnable" class="profile-primary">Enable notifications</button><button type="button" id="ajPushLater" class="profile-secondary">Maybe later</button><small>You can change this anytime in your phone settings.</small></section>';document.body.appendChild(el);el.querySelector('#ajPushLater').onclick=()=>{localStorage.setItem('aj-push-prompt-choice','done');el.remove()};el.querySelector('#ajPushEnable').onclick=async()=>{if(!S.profile?.user){localStorage.setItem('aj-push-prompt-choice','pending');el.remove();S.page='profile';render();await loadProfile();notice('Sign in, then enable notifications from your Profile.');return}localStorage.setItem('aj-push-prompt-choice','done');el.remove();await enableAppPush()};}
 window.addEventListener('appinstalled',()=>{sessionStorage.setItem('aj-app-installed','1');setTimeout(showInstallNotificationPrompt,700)});
 init().then(()=>{startPresence();refreshChannelPicks();render();setTimeout(showInstallNotificationPrompt,1400);});
+/* AJ TV cross-platform app download promotion */
+function showAjDownloadBanner(){
+  if(!document.body||document.getElementById('aj-download-banner'))return;
+  try{if(localStorage.getItem('aj-download-banner-dismissed')==='1')return}catch{}
+  const native=!!Capacitor?.isNativePlatform?.();
+  const platform=native?(Capacitor.getPlatform?.()||'web'):'web';
+  const isIOS=platform==='ios';
+  const isAndroid=platform==='android';
+  const storeName=isIOS?'App Store':isAndroid?'Google Play':'AJ TV app';
+  const storeIcon=isIOS
+    ? '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M22.7 17.1c0-3.1 2.5-4.6 2.6-4.7-1.4-2.1-3.6-2.4-4.4-2.4-1.9-.2-3.7 1.1-4.7 1.1s-2.5-1.1-4.1-1.1c-2.1 0-4 1.2-5.1 3.1-2.2 3.8-.6 9.4 1.5 12.5 1 1.5 2.2 3.2 3.8 3.1 1.5-.1 2.1-1 4-.1 1.9.9 2.5.8 4.1.1 1.6-.7 2.6-2.6 3.6-4.1-2.3-1.1-3.3-3.2-3.3-5.5ZM19.6 7.9c.8-1 1.4-2.4 1.2-3.8-1.2.1-2.7.8-3.6 1.8-.8.9-1.5 2.3-1.3 3.7 1.4.1 2.8-.7 3.7-1.7Z"/></svg>'
+    : '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#34a853" d="M4 3.5c-.6.5-1 1.3-1 2.4v20.2c0 1.1.4 1.9 1 2.4l12-12.5z"/><path fill="#4285f4" d="m4 3.5 14.8 8.7-2.8 3.8z"/><path fill="#fbbc04" d="m4 28.5 14.8-8.7-2.8-3.8z"/><path fill="#ea4335" d="m18.8 12.2 7.5 4.4c1.6.9 1.6 2.1 0 3l-7.5 4.4-5.1-8.2z"/></svg>';
+  const badgeText=native?(isIOS?'App Store listing coming soon':'Google Play listing coming soon'):'Android & iPhone';
+  const cta=native?(isIOS?'View app availability':'Download AJ TV'):'Choose your device';
+  const el=document.createElement('aside');
+  el.id='aj-download-banner';
+  el.className='aj-download-banner'+(native?' is-native':'');
+  el.setAttribute('aria-label','Download the AJ TV app');
+  el.innerHTML='<div class="aj-download-mark">'+storeIcon+'</div><div class="aj-download-copy"><strong>Enjoy more with the AJ TV app</strong><span>'+badgeText+' · Faster, app-style entertainment</span></div><a class="aj-download-cta" href="/download">'+cta+'</a><button class="aj-download-close" type="button" aria-label="Hide app download banner">×</button>';
+  document.body.appendChild(el);
+  el.querySelector('.aj-download-close').addEventListener('click',()=>{
+    try{localStorage.setItem('aj-download-banner-dismissed','1')}catch{}
+    el.classList.add('is-closing');
+    setTimeout(()=>el.remove(),220);
+  });
+}
+setTimeout(showAjDownloadBanner,1800);
+
 setInterval(async()=>{const before=(S.movies||[]).length;await loadMovies();if(S.page==='home'||S.page==='movies'||S.page==='series')render();},60000);
 setInterval(()=>{if(navigator.onLine&&!S.tvWorldLoading)loadWorldwideTV()},60000);
