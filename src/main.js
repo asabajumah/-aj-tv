@@ -20,6 +20,20 @@ const S={page:sessionStorage.getItem('aj-tv-page')||'home',notifications:[],noti
 function randomChannels(items,count){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,count)}
 function refreshChannelPicks(){S.homePicks=randomChannels(S.tv,12);S.homeVisibleCount=1;const filtered=S.tv.filter(c=>(S.tvCat==='All'||c.category===S.tvCat)&&(S.tvCountry==='All'||c.country===S.tvCountry)&&(!S.tvSearch||cleanChannelName(c.name).toLowerCase().includes(S.tvSearch.toLowerCase())));S.tvTotal=filtered.length;S.tvPicks=filtered.slice(0,S.tvLimit);}
 function refreshHomeDiscovery(){S.homeTvPicks=randomChannels((S.tv||[]).filter(x=>x&&x.name&&(x.streamUrl||x.embedUrl)),12);S.homeRadioPicks=randomChannels((S.stations||[]).filter(x=>x&&x.name&&x.url_resolved),12);S.homeDiscoveryUpdatedAt=Date.now();}
+function dismissBootSplash(){
+ if(window.__ajSplashDismissScheduled)return;
+ window.__ajSplashDismissScheduled=true;
+ const splash=document.querySelector('.boot-splash');
+ if(!splash)return;
+ const image=splash.querySelector('.splash-poster');
+ const started=Number(window.__ajSplashStartedAt)||Date.now();
+ const minDelay=Math.max(0,3500-(Date.now()-started));
+ const imageReady=image?.decode?image.decode().catch(()=>{}):Promise.resolve();
+ Promise.all([imageReady,new Promise(resolve=>setTimeout(resolve,minDelay))]).then(()=>{
+  splash.classList.add('is-hidden');
+  setTimeout(()=>splash.remove(),450);
+ });
+}
 const audio=new Audio();audio.preload='none';const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AJ_APP_LOGO='/icons/aj-tv-radio.png';
@@ -91,7 +105,7 @@ async function init(){
   if(Array.isArray(cachedCountries))S.countries=cachedCountries;
   if(Array.isArray(cachedTags))S.tags=cachedTags;
   if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
-  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();
+  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();dismissBootSplash();
   // Check for a newer native APK immediately after the first screen appears.
   checkForAppUpdate();
   // Authentication and catalogue refreshes run after the cached screen is already visible.
