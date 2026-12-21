@@ -3,6 +3,8 @@
   "trailingSlash": false,
   "rewrites": [
     {"source":"/download","destination":"/download/ajtvapp.html"},
+    {"source":"/download/android","destination":"/download/android.html"},
+    {"source":"/download/iphone","destination":"/download/iphone.html"},
     {"source":"/download/","destination":"/download/ajtvapp.html"},
     {"source":"/iphone-preview","destination":"/iphone-preview.html"},
     {"source":"/download/ajtvapp","destination":"/download/ajtvapp.html"},
