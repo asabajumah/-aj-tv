@@ -347,7 +347,7 @@ async function registerNativePush(authToken){
    await PushNotifications.addListener('pushNotificationActionPerformed',action=>{
     const target=String(action.notification?.data?.url||'/').trim();
     if(target.startsWith('/')&&!target.startsWith('//')){
-     const pageName=target.split('?')[0].replace(/^\\//,'').split('/')[0]||'home';
+     const pageName=target.split('?')[0].split('/').filter(Boolean)[0]||'home';
      const allowed=['home','movies','series','tv','radio','premium','notifications','profile'];
      S.page=allowed.includes(pageName)?pageName:'home';
      if(S.page==='notifications')loadNotifications().then(render);
