@@ -92,20 +92,25 @@ async function checkAdminAppUpdate(){
   if(!latest||latest<=installed||document.getElementById('aj-admin-update'))return;
   const overlay=document.createElement('div');overlay.id='aj-admin-update';
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
-  overlay.innerHTML='<section style="width:min(440px,100%);background:#121d2b;color:#fff;border:1px solid #33445a;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008"><div style="font-weight:900;color:#78aaff;letter-spacing:2px">AJ TV ADMIN</div><h2 style="margin:12px 0 8px">Admin app update available</h2><p style="color:#c1ccda;line-height:1.5">A new secure version is ready. Update the Admin app to continue using the latest tools.</p><p style="font-size:13px;color:#aab8ca">Installed: '+esc(info.version||'Current')+' · Latest: '+esc(release.version||release.tag_name)+'</p><button id="aj-admin-update-now" style="width:100%;padding:14px;border:0;border-radius:12px;background:#2475ed;color:white;font-weight:800;font-size:15px">Update Now</button><button id="aj-admin-update-later" style="width:100%;padding:12px;margin-top:8px;border:0;background:transparent;color:#c1ccda">Update later</button></section>';
+  overlay.innerHTML='<section style="width:min(440px,100%);background:#121d2b;color:#fff;border:1px solid #33445a;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008"><div style="font-weight:900;color:#78aaff;letter-spacing:2px">AJ TV ADMIN</div><h2 style="margin:12px 0 8px">Admin app update available</h2><p style="color:#c1ccda;line-height:1.5">A new secure version is ready. Update the Admin app to continue using the latest tools.</p><p style="font-size:13px;color:#aab8ca">Installed: '+esc(info.version||'Current')+' · Latest: '+esc(release.version||release.tag_name)+'</p><div id="aj-admin-progress-wrap" hidden style="margin:16px 0"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><b id="aj-admin-stage">Preparing download…</b><b id="aj-admin-percent">0%</b></div><div style="height:9px;background:#ffffff25;border-radius:20px;overflow:hidden"><div id="aj-admin-progress" style="height:100%;width:0%;background:#35c879;border-radius:20px;transition:width .15s"></div></div><p id="aj-admin-detail" style="font-size:12px;color:#aab8ca;margin:7px 0 0">Please keep AJ TV Admin open.</p></div><button id="aj-admin-update-now" style="width:100%;padding:14px;border:0;border-radius:12px;background:#2475ed;color:white;font-weight:800;font-size:15px">Update Now</button><button id="aj-admin-update-later" style="width:100%;padding:12px;margin-top:8px;border:0;background:transparent;color:#c1ccda">Update later</button></section>';
   document.body.append(overlay);
   overlay.querySelector('#aj-admin-update-later').onclick=()=>overlay.remove();
   overlay.querySelector('#aj-admin-update-now').onclick=async()=>{
-   const button=overlay.querySelector('#aj-admin-update-now');button.disabled=true;button.textContent='Downloading update…';
+   const button=overlay.querySelector('#aj-admin-update-now'),wrap=overlay.querySelector('#aj-admin-progress-wrap'),stage=overlay.querySelector('#aj-admin-stage'),percent=overlay.querySelector('#aj-admin-percent'),bar=overlay.querySelector('#aj-admin-progress'),detail=overlay.querySelector('#aj-admin-detail');
+   button.disabled=true;button.textContent='Downloading…';wrap.hidden=false;
+   let listener=null;
    try{
-    const fs=plugins?.Filesystem, transfer=plugins?.FileTransfer, opener=plugins?.FileOpener;
+    const fs=plugins?.Filesystem,transfer=plugins?.FileTransfer,opener=plugins?.FileOpener;
     if(!fs||!transfer||!opener)throw new Error('The Admin APK installer is not available in this build.');
     const target=await fs.getUri({directory:'CACHE',path:'aj-tv-admin-update.apk'});
+    listener=await transfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0){const value=Math.max(0,Math.min(100,Math.round(done/total*100)));percent.textContent=value+'%';bar.style.width=value+'%';stage.textContent='Downloading update';detail.textContent=(done/1048576).toFixed(1)+' MB of '+(total/1048576).toFixed(1)+' MB';}});
     await transfer.downloadFile({url:'/api/admin-app-update?download=1',path:target.uri,progress:true});
-    button.textContent='Opening Android installer…';
+    percent.textContent='100%';bar.style.width='100%';stage.textContent='Download complete';detail.textContent='Preparing Android package installer…';
+    button.textContent='Opening installer…';stage.textContent='Installing update';percent.textContent='';bar.style.width='100%';detail.textContent='Android will show installation progress and ask you to confirm.';
     await opener.openFile({path:target.uri,mimeType:'application/vnd.android.package-archive'});
-    button.textContent='Complete installation in Android';
-   }catch(error){button.disabled=false;button.textContent='Retry Update';alert(error.message||'Could not start the Android installer. Allow AJ TV Admin to install unknown apps, then retry.')}
+    button.textContent='Complete installation in Android';detail.textContent='Follow the Android installer to finish.';
+   }catch(error){button.disabled=false;button.textContent='Retry Update';stage.textContent='Download or install failed';percent.textContent='';detail.textContent=error.message||'Allow installs from this source, then retry.';alert(error.message||'Could not start the Android installer. Allow AJ TV Admin to install unknown apps, then retry.')}
+   finally{try{await listener?.remove()}catch{}}
   };
  }catch(error){console.warn('AJ TV Admin update check failed:',error)}
 }
