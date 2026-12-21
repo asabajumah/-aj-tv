@@ -81,7 +81,7 @@ async function checkForAppUpdate(){
   const [info,response]=await Promise.all([App.getInfo(),fetchApi('/api/app-update',{cache:'no-store',headers:{Accept:'application/json'}})]);
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-build-(\\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
   const latestCode=Number(match?.[1]||0),installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode)return;
   const apk=(release.assets||[]).find(x=>String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
