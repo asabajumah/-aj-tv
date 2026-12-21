@@ -232,6 +232,8 @@ jobs:
 
       - name: Read app release versions
         id: release_versions
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -247,7 +249,7 @@ jobs:
 
       - name: Set Android app version
         env:
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: ${{ steps.release_versions.outputs.build_code }}
           VERSION_NAME: ${{ steps.release_versions.outputs.app_version }}
         run: |
           python3 - <<'PY'
@@ -339,7 +341,7 @@ jobs:
           name: AJ TV v${{ steps.release_versions.outputs.app_version }}
           body: |
             AJ TV Android update. Install over the existing app when the signing certificate matches.
-            Build code: ${{ github.run_number }}
+            Build code: ${{ steps.release_versions.outputs.build_code }}
           files: AJ TV.apk
           make_latest: true
         env:
@@ -354,7 +356,7 @@ jobs:
           AJTV_ADMIN_KEYSTORE_PASSWORD: ${{ secrets.AJTV_ADMIN_KEYSTORE_PASSWORD }}
           AJTV_ADMIN_KEY_ALIAS: ${{ secrets.AJTV_ADMIN_KEY_ALIAS }}
           AJTV_ADMIN_KEY_PASSWORD: ${{ secrets.AJTV_ADMIN_KEY_PASSWORD }}
-          ADMIN_VERSION_CODE: ${{ github.run_number }}
+          ADMIN_VERSION_CODE: ${{ steps.release_versions.outputs.build_code }}
           ADMIN_VERSION_NAME: ${{ steps.release_versions.outputs.admin_version }}
         run: |
           set -e
