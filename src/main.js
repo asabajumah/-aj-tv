@@ -26,14 +26,14 @@ function dismissBootSplash(){
  window.__ajSplashDismissScheduled=true;
  const splash=document.querySelector('.boot-splash');
  if(!splash)return;
- const image=splash.querySelector('.splash-poster');
  const started=Number(window.__ajSplashStartedAt)||Date.now();
- const minDelay=Math.max(0,3500-(Date.now()-started));
- const imageReady=image?.decode?image.decode().catch(()=>{}):Promise.resolve();
- Promise.all([imageReady,new Promise(resolve=>setTimeout(resolve,minDelay))]).then(()=>{
-  splash.classList.add('is-hidden');
-  setTimeout(()=>splash.remove(),450);
- });
+ const remaining=Math.max(0,5000-(Date.now()-started));
+ setTimeout(()=>{
+  const current=document.querySelector('.boot-splash');
+  if(!current)return;
+  current.classList.add('is-hidden');
+  setTimeout(()=>current.remove(),400);
+ },remaining);
 }
 const audio=new Audio();audio.preload='none';const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
