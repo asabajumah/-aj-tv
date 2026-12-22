@@ -169,14 +169,20 @@ async function registerNativeBackListener(){
 }
 async function init(){
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('AJ TV service worker registration failed:',error));}
-  // Restore the visible offline snapshot before waiting for authentication or network calls.
-  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
-  S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
-  if(Array.isArray(cachedStations))S.stations=cachedStations;
-  if(Array.isArray(cachedCountries))S.countries=cachedCountries;
-  if(Array.isArray(cachedTags))S.tags=cachedTags;
-  if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
-  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();dismissBootSplash();
+  // Render the app shell immediately. IndexedDB can stall on some Android devices;
+  // it must never be allowed to leave a blank screen after the splash disappears.
+  try{render()}catch(error){console.error('AJ TV first render failed:',error)}
+  dismissBootSplash();
+  const cacheLoad=Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]).then(([cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies])=>{
+    S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
+    if(Array.isArray(cachedStations))S.stations=cachedStations;
+    if(Array.isArray(cachedCountries))S.countries=cachedCountries;
+    if(Array.isArray(cachedTags))S.tags=cachedTags;
+    if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
+    S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();
+  }).catch(error=>console.warn('AJ TV offline cache restore failed:',error));
+  // Continue startup even if IndexedDB is slow; a late cache result still refreshes the screen.
+  await Promise.race([cacheLoad,new Promise(resolve=>setTimeout(resolve,1200))]);
   // Check for a newer native APK immediately after the first screen appears.
   checkForAppUpdate();
   // Authentication and catalogue refreshes run after the cached screen is already visible.
@@ -716,7 +722,7 @@ $('#stop')?.addEventListener('click', () => {
 audio.onplay=()=>{S.playing=true;render()};audio.onpause=()=>{S.playing=false;render()};window.addEventListener('online',()=>{render();stations();loadWorldwideTV()});window.addEventListener('offline',render);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.prompt=e});
 function showInstallNotificationPrompt(){if(!('Notification'in window)||Notification.permission==='granted'||localStorage.getItem('aj-push-prompt-choice')==='done'||!document.body)return;const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true||sessionStorage.getItem('aj-app-installed')==='1';if(!standalone)return;if(document.getElementById('ajInstallPushPrompt'))return;const el=document.createElement('div');el.id='ajInstallPushPrompt';el.className='aj-push-overlay';el.innerHTML='<section class="aj-push-dialog" role="dialog" aria-modal="true" aria-labelledby="ajPushTitle"><div class="aj-push-symbol">🔔</div><h2 id="ajPushTitle">Stay updated with AJ TV</h2><p>Turn on notifications to receive new channel announcements, movie updates and important AJ TV news—even when the app is closed.</p><button type="button" id="ajPushEnable" class="profile-primary">Enable notifications</button><button type="button" id="ajPushLater" class="profile-secondary">Maybe later</button><small>You can change this anytime in your phone settings.</small></section>';document.body.appendChild(el);el.querySelector('#ajPushLater').onclick=()=>{localStorage.setItem('aj-push-prompt-choice','done');el.remove()};el.querySelector('#ajPushEnable').onclick=async()=>{if(!S.profile?.user){localStorage.setItem('aj-push-prompt-choice','pending');el.remove();S.page='profile';render();await loadProfile();notice('Sign in, then enable notifications from your Profile.');return}localStorage.setItem('aj-push-prompt-choice','done');el.remove();await enableAppPush()};}
 window.addEventListener('appinstalled',()=>{sessionStorage.setItem('aj-app-installed','1');setTimeout(showInstallNotificationPrompt,700)});
-init().then(()=>{startPresence();refreshChannelPicks();render();setTimeout(showInstallNotificationPrompt,1400);});
+init().then(()=>{startPresence();refreshChannelPicks();render();setTimeout(showInstallNotificationPrompt,1400);}).catch(error=>{console.error('AJ TV startup failed:',error);dismissBootSplash();try{render()}catch(renderError){console.error('AJ TV recovery render failed:',renderError)}notice('AJ TV could not finish loading. Please check your connection and reopen the app.')});
 /* AJ TV cross-platform app download promotion */
 function showAjDownloadBanner(){
   if(Capacitor?.isNativePlatform?.())return;
