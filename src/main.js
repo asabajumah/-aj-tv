@@ -548,7 +548,122 @@ async function googleAuth(){return startOAuth('google')}
 async function profileAuth(mode){try{const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured yet.');const email=$('#profileEmail')?.value.trim(),password=$('#profilePassword')?.value;if(!email||!password||password.length<8)throw Error('Enter a valid email and a password of at least 8 characters.');const endpoint=mode==='signup'?'/auth/v1/signup':'/auth/v1/token?grant_type=password';const referralCode=new URLSearchParams(location.search).get('ref')||'';const payload={email,password};if(mode==='signup'&&referralCode)payload.data={referral_code:referralCode};const response=await fetch(cfg.url.replace(/\/$/,'')+endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.anonKey},body:JSON.stringify(payload)});const data=await responseJson(response);if(!response.ok){const detail=data.msg||data.message||data.error_description||data.error||'Authentication failed.';if(mode==='signup'&&/already.?registered|already.?exists|email.?exists|user.?exists|duplicate|already.?been.?registered/i.test(detail)){authMessage('Email already registered. Please sign in or use Forgot password?');return}if(/error sending confirmation email/i.test(detail))throw Error('AJ TV could not send the confirmation email. Email delivery is unavailable right now. Please try again later; the administrator must check the Supabase SMTP settings.');throw Error(detail)}if(!data.access_token){const identities=data.user?.identities;if(mode==='signup'&&Array.isArray(identities)&&identities.length===0){authMessage('Email already registered. Please sign in or use Forgot password?');return}authMessage(mode==='signup'?'Account request received. Check your inbox and spam folder for the confirmation link to finish registration.':'Email confirmation is required. Check your inbox and spam folder, then tap the confirmation link before signing in.');return}saveAuthSession(data,$('#rememberMe')?.checked!==false);if(mode==='signin')sessionStorage.setItem('aj-scroll-profile-plans','1');S.page='profile';S.profile=null;await loadProfile()}catch(e){authMessage(e.message||'Could not sign in.')}}
 $('#welcomeFreePlan')?.addEventListener('click',completeOnboarding);document.querySelectorAll('[data-welcome-plan]').forEach(b=>b.addEventListener('click',()=>{S.profilePlan=b.dataset.welcomePlan;S.page='profile';render();loadProfile()}));document.querySelectorAll('[data-remove-device]').forEach(b=>b.addEventListener('click',async()=>{const token=await refreshAuthSession();try{const r=await fetchApi('/api/devices?action=remove',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({id:b.dataset.removeDevice})});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not remove device.');await loadProfile()}catch(e){notice(e.message)}}));$('#deviceLimitSignOut')?.addEventListener('click',()=>{['aj_access_token','aj_refresh_token','aj_auth_expires','aj_remember_until'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});S.profile=null;S.deviceStatus=null;S.page='home';render()});$('#profileSignIn')?.addEventListener('click',()=>profileAuth('signin'));$('#profileSignUp')?.addEventListener('click',()=>profileAuth('signup'));$('#profileForgotPassword')?.addEventListener('click',sendPasswordReset);$('#facebookSignIn')?.addEventListener('click',facebookAuth);$('#googleSignIn')?.addEventListener('click',googleAuth);$('#profileForgotPassword')?.addEventListener('click',sendPasswordReset);$('#profileTrial')?.addEventListener('click',async()=>{const token=await refreshAuthSession();try{const r=await fetchApi('/api/billing?action=trial',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({planCode:S.profilePlan})});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not start trial.');notice(d.message||'Free trial started.');await completeOnboarding();await loadProfile()}catch(e){notice(e.message)}});document.querySelectorAll('[data-profile-plan]').forEach(b=>b.onclick=()=>{S.profilePlan=b.dataset.profilePlan;render();requestAnimationFrame(()=>{const section=$('.profile-payment');section?.scrollIntoView({behavior:'smooth',block:'center'});$('#profilePaymentMethod')?.focus({preventScroll:true})})});$('#profilePhoto')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>3*1024*1024){notice('Choose an image smaller than 3 MB.');return}const token=await refreshAuthSession();const cfg=await loadSupabaseConfig();const ext=(file.type.split('/')[1]||'jpeg').replace('jpeg','jpg');const path=encodeURIComponent(S.profile?.user?.id||'')+'/profile.'+ext;try{const upload=await fetch(cfg.url.replace(/\/+$/,'')+'/storage/v1/object/aj-avatars/'+path,{method:'POST',headers:{apikey:cfg.anonKey,Authorization:'Bearer '+token,'Content-Type':file.type,'x-upsert':'true'},body:file});const ud=await responseJson(upload);if(!upload.ok)throw Error(ud.message||ud.error||'Image upload failed. Run the profile-picture SQL setup first.');const url=cfg.url.replace(/\/+$/,'')+'/storage/v1/object/public/aj-avatars/'+path+'?v='+Date.now();const update=await fetch(cfg.url.replace(/\/+$/,'')+'/rest/v1/aj_profiles?user_id=eq.'+encodeURIComponent(S.profile.user.id),{method:'PATCH',headers:{apikey:cfg.anonKey,Authorization:'Bearer '+token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({avatar_url:url})});if(!update.ok)throw Error('Uploaded image, but could not save it to your profile.');notice('Profile picture updated.');await loadProfile()}catch(err){notice(err.message||'Could not upload profile picture.')}});$('#copyReferralLink')?.addEventListener('click',async()=>{const field=$('#profileReferralLink');if(!field?.value)return notice('Referral link is not ready yet.');try{await navigator.clipboard.writeText(field.value);notice('Referral link copied.')}catch{field.select();document.execCommand('copy');notice('Referral link copied.')}});$('#enablePushNotifications')?.addEventListener('click',enableAppPush);$('#updateAccountPassword')?.addEventListener('click',async()=>{const password=$('#newAccountPassword')?.value||'',confirmPassword=$('#confirmAccountPassword')?.value||'';if(password.length<8)return notice('Use a password with at least 8 characters.');if(password!==confirmPassword)return notice('The passwords do not match.');const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');const button=$('#updateAccountPassword');button.disabled=true;button.textContent='Updating…';try{const cfg=await loadSupabaseConfig();const response=await fetch(cfg.url.replace(/\/+$/)+'/auth/v1/user',{method:'PUT',headers:{'Content-Type':'application/json',apikey:cfg.anonKey,Authorization:'Bearer '+token},body:JSON.stringify({password})});const data=await responseJson(response);if(!response.ok)throw Error(data.msg||data.message||data.error_description||'Could not update your password.');$('#newAccountPassword').value='';$('#confirmAccountPassword').value='';notice('Your password has been updated.')}catch(error){notice(error.message||'Password update failed.')}finally{button.disabled=false;button.textContent='Update password'}});
 $('#deleteAccount')?.addEventListener('click',async()=>{if(!window.confirm('Permanently delete your AJ TV account? This cannot be undone.'))return;const typed=window.prompt('Type DELETE to confirm account deletion.');if(typed!=='DELETE')return notice('Account deletion cancelled.');const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');const button=$('#deleteAccount');button.disabled=true;button.textContent='Deleting account…';try{const response=await fetchApi('/api/account?action=delete',{method:'POST',headers:{Authorization:'Bearer '+token}});const data=await responseJson(response);if(!response.ok)throw Error(data.error||'Could not delete your account.');['aj_access_token','aj_refresh_token','aj_auth_expires','aj_remember_until','aj-payment-phone'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});S.profile=null;S.page='home';render();notice('Your AJ TV account has been deleted.')}catch(error){notice(error.message||'Account deletion failed.');button.disabled=false;button.textContent='Delete my account'}});
-$('#profileSignOut')?.addEventListener('click',async()=>{try{if(supabaseAuthClient)await supabaseAuthClient.auth.signOut()}catch{};['aj_access_token','aj_refresh_token','aj_auth_expires','aj_remember_until'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});Object.keys(localStorage).filter(k=>k.includes('auth-token')).forEach(k=>localStorage.removeItem(k));if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}S.profile=null;S.page='home';notice('You have signed out.');render()});$('#profilePaymentMethod')?.addEventListener('change',()=>{const isMobile=$('#profilePaymentMethod')?.value!=='card';const phone=$('#profilePhone');if(phone){phone.hidden=!isMobile;phone.required=isMobile}});$('#profilePay')?.addEventListener('click',async()=>{const token=await refreshAuthSession(),method=$('#profilePaymentMethod')?.value||'mobile_money',phone=$('#profilePhone')?.value.trim();if(method==='mobile_money'&&!phone)return notice('Enter your MTN or Airtel phone number.');if(method==='mobile_money')localStorage.setItem('aj-payment-phone',phone);const b=$('#profilePay');b.disabled=true;b.textContent='Preparing secure payment…';try{const r=await fetchApi('/api/billing?action=pay',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({planCode:S.profilePlan,paymentMethod:method,...(method==='mobile_money'?{phone}:{})})});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Payment request failed.');sessionStorage.setItem('aj-pending-payment',d.tx_ref);notice('Opening secure JJuma checkout…');await completeOnboarding();await loadProfile();if(Capacitor.isNativePlatform()){await Browser.open({url:d.payment_url});watchPremiumPayment(d.tx_ref)}else{window.location.assign(d.payment_url)}}catch(e){notice(e.message)}finally{b.disabled=false;b.textContent='Continue to payment'}});$('#searchToggle')?.addEventListener('click',()=>{S.page='search';S.globalSearch='';S.searchStations=[];S.searchType='all';render();$('#globalSearchInput')?.focus()});$('#theme').onclick=()=>{S.theme=S.theme==='dark'?'light':'dark';localStorage.setItem('aj-theme',S.theme);render()};$('#menu').onclick=e=>{e.stopPropagation();document.body.classList.toggle('nav-open')};document.addEventListener('click',()=>{if(document.body.classList.contains('nav-open'))document.body.classList.remove('nav-open')});$('#homeCountry')?.addEventListener('change',e=>{S.country=e.target.value;stations()});$('#country')?.addEventListener('change',e=>S.country=e.target.value);$('#genre')?.addEventListener('change',e=>S.genre=e.target.value);$('#searchBtn')?.addEventListener('click',()=>{S.search=$('#q').value;stations()});$('#q')?.addEventListener('keydown',e=>{if(e.key==='Enter'){S.search=e.target.value;stations()}});document.querySelectorAll('[data-search-type]').forEach(b=>b.onclick=()=>{S.searchType=b.dataset.searchType;render()});const runSearch=()=>runUnifiedSearch($('#globalSearchInput')?.value||S.globalSearch);$('#globalSearchGo')?.addEventListener('click',runSearch);$('#globalSearchInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});$('#toggle')?.addEventListener('click',()=>audio.paused?audio.play():audio.pause());$('#stop')?.addEventListener('click',()=>{audio.pause();S.current=null;S.playing=false;render()});}
+$('#profileSignOut')?.addEventListener('click', async () => {
+  try {
+    if (supabaseAuthClient) await supabaseAuthClient.auth.signOut();
+  } catch (error) {
+    console.warn('AJ TV sign-out:', error);
+  }
+  ['aj_access_token', 'aj_refresh_token', 'aj_auth_expires', 'aj_remember_until'].forEach(key => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  });
+  Object.keys(localStorage).filter(key => key.includes('auth-token')).forEach(key => localStorage.removeItem(key));
+  if (presenceTimer) {
+    clearInterval(presenceTimer);
+    presenceTimer = null;
+  }
+  S.profile = null;
+  S.page = 'home';
+  notice('You have signed out.');
+  render();
+});
+$('#profilePaymentMethod')?.addEventListener('change', () => {
+  const isMobile = $('#profilePaymentMethod')?.value !== 'card';
+  const phone = $('#profilePhone');
+  if (phone) {
+    phone.hidden = !isMobile;
+    phone.required = isMobile;
+  }
+});
+$('#profilePay')?.addEventListener('click', async () => {
+  const token = await refreshAuthSession();
+  const method = $('#profilePaymentMethod')?.value || 'mobile_money';
+  const phone = $('#profilePhone')?.value.trim();
+  if (method === 'mobile_money' && !phone) return notice('Enter your MTN or Airtel phone number.');
+  if (method === 'mobile_money') localStorage.setItem('aj-payment-phone', phone);
+  const button = $('#profilePay');
+  button.disabled = true;
+  button.textContent = 'Preparing secure payment…';
+  try {
+    const response = await fetchApi('/api/billing?action=pay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ planCode: S.profilePlan, paymentMethod: method, ...(method === 'mobile_money' ? { phone } : {}) })
+    });
+    const data = await responseJson(response);
+    if (!response.ok) throw Error(data.error || 'Payment request failed.');
+    sessionStorage.setItem('aj-pending-payment', data.tx_ref);
+    notice('Opening secure JJuma checkout…');
+    await completeOnboarding();
+    await loadProfile();
+    if (Capacitor.isNativePlatform()) {
+      await Browser.open({ url: data.payment_url });
+      watchPremiumPayment(data.tx_ref);
+    } else {
+      window.location.assign(data.payment_url);
+    }
+  } catch (error) {
+    notice(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Continue to payment';
+  }
+});
+$('#searchToggle')?.addEventListener('click', () => {
+  S.page = 'search';
+  S.globalSearch = '';
+  S.searchStations = [];
+  S.searchType = 'all';
+  render();
+  $('#globalSearchInput')?.focus();
+});
+$('#theme').onclick = () => {
+  S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('aj-theme', S.theme);
+  render();
+};
+$('#menu').onclick = event => {
+  event.stopPropagation();
+  document.body.classList.toggle('nav-open');
+};
+document.addEventListener('click', () => {
+  if (document.body.classList.contains('nav-open')) document.body.classList.remove('nav-open');
+});
+$('#homeCountry')?.addEventListener('change', event => {
+  S.country = event.target.value;
+  stations();
+});
+$('#country')?.addEventListener('change', event => { S.country = event.target.value; });
+$('#genre')?.addEventListener('change', event => { S.genre = event.target.value; });
+$('#searchBtn')?.addEventListener('click', () => {
+  S.search = $('#q').value;
+  stations();
+});
+$('#q')?.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    S.search = event.target.value;
+    stations();
+  }
+});
+document.querySelectorAll('[data-search-type]').forEach(button => {
+  button.onclick = () => {
+    S.searchType = button.dataset.searchType;
+    render();
+  };
+});
+const runSearch = () => runUnifiedSearch($('#globalSearchInput')?.value || S.globalSearch);
+$('#globalSearchGo')?.addEventListener('click', runSearch);
+$('#globalSearchInput')?.addEventListener('keydown', event => {
+  if (event.key === 'Enter') runSearch();
+});
+$('#toggle')?.addEventListener('click', () => audio.paused ? audio.play() : audio.pause());
+$('#stop')?.addEventListener('click', () => {
+  audio.pause();
+  S.current = null;
+  S.playing = false;
+  render();
+});
 audio.onplay=()=>{S.playing=true;render()};audio.onpause=()=>{S.playing=false;render()};window.addEventListener('online',()=>{render();stations();loadWorldwideTV()});window.addEventListener('offline',render);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.prompt=e});
 function showInstallNotificationPrompt(){if(!('Notification'in window)||Notification.permission==='granted'||localStorage.getItem('aj-push-prompt-choice')==='done'||!document.body)return;const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true||sessionStorage.getItem('aj-app-installed')==='1';if(!standalone)return;if(document.getElementById('ajInstallPushPrompt'))return;const el=document.createElement('div');el.id='ajInstallPushPrompt';el.className='aj-push-overlay';el.innerHTML='<section class="aj-push-dialog" role="dialog" aria-modal="true" aria-labelledby="ajPushTitle"><div class="aj-push-symbol">🔔</div><h2 id="ajPushTitle">Stay updated with AJ TV</h2><p>Turn on notifications to receive new channel announcements, movie updates and important AJ TV news—even when the app is closed.</p><button type="button" id="ajPushEnable" class="profile-primary">Enable notifications</button><button type="button" id="ajPushLater" class="profile-secondary">Maybe later</button><small>You can change this anytime in your phone settings.</small></section>';document.body.appendChild(el);el.querySelector('#ajPushLater').onclick=()=>{localStorage.setItem('aj-push-prompt-choice','done');el.remove()};el.querySelector('#ajPushEnable').onclick=async()=>{if(!S.profile?.user){localStorage.setItem('aj-push-prompt-choice','pending');el.remove();S.page='profile';render();await loadProfile();notice('Sign in, then enable notifications from your Profile.');return}localStorage.setItem('aj-push-prompt-choice','done');el.remove();await enableAppPush()};}
 window.addEventListener('appinstalled',()=>{sessionStorage.setItem('aj-app-installed','1');setTimeout(showInstallNotificationPrompt,700)});
