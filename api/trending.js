@@ -1,5 +1,16 @@
 import {db,json,body} from '../lib/aj.js';
 
+async function vjSections(supabase){
+ const {data:movieRows,error:movieError}=await supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,is_published,content_type,vj_name,season_number').eq('is_published',true).eq('content_type','movie').not('vj_name','is',null).order('created_at',{ascending:false}).limit(5000);
+ if(movieError)throw movieError;
+ const movies=(movieRows||[]).filter(x=>String(x.vj_name||'').trim());
+ const {data:vjRows,error:vjError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').order('name',{ascending:true});if(vjError)throw vjError;
+ const events=[];for(let offset=0;offset<100000;offset+=1000){const {data,error}=await supabase.from('aj_play_events').select('content_id').eq('content_type','movie').range(offset,offset+999);if(error)throw error;events.push(...(data||[]));if(!data||data.length<1000)break;}
+ const counts=new Map();for(const event of events){const id=String(event.content_id||'').replace(/^movie-/,'');if(id)counts.set(id,(counts.get(id)||0)+1)}
+ const profiles=new Map((vjRows||[]).map(x=>[String(x.name||'').trim().toLowerCase(),x]));const groups=new Map();
+ for(const movie of movies){const name=String(movie.vj_name||'').trim(),key=name.toLowerCase();if(!groups.has(key))groups.set(key,{name,profile:profiles.get(key)||null,movies:[],totalViews:0});const views=counts.get(String(movie.id))||0;const group=groups.get(key);group.movies.push({...movie,views});group.totalViews+=views;}
+ const sections=[...groups.values()].filter(x=>x.movies.length>=50).map(group=>({name:group.name,avatarUrl:group.profile?.avatar_url||'',movieCount:group.movies.length,totalViews:group.totalViews,movies:group.movies.sort((a,b)=>b.views-a.views||String(a.title).localeCompare(String(b.title))).slice(0,18)})).sort((a,b)=>b.totalViews-a.totalViews||a.name.localeCompare(b.name)).map((x,i)=>({...x,rank:i+1}));return {sections,eligibleVjCount:sections.length,threshold:50,sort:'all_time_movie_views'};
+}
 export default async function handler(req,res){
  try{
   const supabase=db();
@@ -12,6 +23,7 @@ export default async function handler(req,res){
    if(error)throw error;
    return json(res,202,{ok:true});
   }
+  if(req.method==='GET'&&(req.query?.type||new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('type'))==='vj'){const result=await vjSections(supabase);res.setHeader('Cache-Control','no-store, max-age=0');return json(res,200,result)}
   if(req.method==='GET'){
    const since=new Date(Date.now()-24*60*60*1000).toISOString();
    const {data,error}=await supabase.from('aj_play_events').select('content_type,content_id,title,image_url,country,created_at').gte('created_at',since).order('created_at',{ascending:false}).limit(10000);
