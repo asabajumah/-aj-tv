@@ -7,16 +7,21 @@ export default async function handler(req, res) {
     });
     if (!response.ok) throw new Error('Could not read AJ TV Admin releases');
     const releases = await response.json();
-    const release = releases.filter(item => /^aj-tv-admin-v\d+\.\d+\.\d+\.\d+-build-\d+$/i.test(item.tag_name || '') && (item.assets || []).some(asset => String(asset.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'ajtvadminapk')).sort((a,b) => Number((b.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0) - Number((a.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0))[0];
+    const release = releases
+      .filter(item => /^aj-tv-admin-v\d+\.\d+\.\d+\.\d+-build-\d+$/i.test(item.tag_name || '') &&
+        (item.assets || []).some(asset => String(asset.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'ajtvadminapk'))
+      .sort((a, b) => Number((b.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0) -
+        Number((a.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0))[0];
     if (!release) return res.status(404).json({ error: 'No AJ TV Admin release has been published yet.' });
     const asset = (release.assets || []).find(item => String(item.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'ajtvadminapk');
     if (!asset) return res.status(404).json({ error: 'Admin APK is missing from the latest release.' });
-    if (req.query?.download === '1') {
-      return res.redirect(302, asset.browser_download_url);
-    }
+    const latestBuild = Number((release.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0);
+    if (req.query?.download === '1') return res.redirect(302, asset.browser_download_url);
     return res.status(200).json({
       tag_name: release.tag_name,
-      version: release.name || release.tag_name,\n      build_code: Number((release.body || '').match(/Build code:\\s*(\\d+)/i)?.[1] || 0),
+      version: release.name || release.tag_name,
+      build_code: latestBuild,
+      latest_build: latestBuild,
       updated_at: release.published_at || release.created_at,
       downloads: asset.download_count || 0,
       size: asset.size,
@@ -24,6 +29,7 @@ export default async function handler(req, res) {
       assets: [{ name: asset.name, size: asset.size }]
     });
   } catch (error) {
+    console.error('AJ TV Admin update service:', error);
     return res.status(502).json({ error: error.message || 'Admin update service unavailable.' });
   }
 }
