@@ -109,6 +109,10 @@
     {
       "source": "/api/presence",
       "destination": "/api/notifications?action=presence"
+    ,
+    {
+      "source": "/:slug([A-Z][A-Za-z0-9-]*)",
+      "destination": "/api/seo?type=movies&slug=:slug"
     }
   ]
 }
