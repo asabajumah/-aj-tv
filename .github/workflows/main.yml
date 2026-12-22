@@ -500,6 +500,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Send AJ TV release announcement to registered devices
+        if: github.ref == 'refs/heads/main'
+        env:
+          AJTV_RELEASE_ANNOUNCEMENT_SECRET: ${{ secrets.AJTV_RELEASE_ANNOUNCEMENT_SECRET }}
+        run: |
+          if [ -z "$AJTV_RELEASE_ANNOUNCEMENT_SECRET" ]; then
+            echo "Skipped release push: configure AJTV_RELEASE_ANNOUNCEMENT_SECRET in GitHub and Vercel."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://radio.asabajumah.top/api/push?action=release-announcement" \
+            -H "Authorization: Bearer $AJTV_RELEASE_ANNOUNCEMENT_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{"releaseTag":"aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}","version":"${{ steps.release_versions.outputs.app_version }}","buildCode":${{ steps.release_versions.outputs.build_code }}}'
+
       - name: Upload AJ TV Admin APK
         if: steps.admin_build.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
