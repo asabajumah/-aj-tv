@@ -275,21 +275,56 @@ jobs:
         id: release_versions
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import json, os
+          import json, os, re, urllib.request
           from pathlib import Path
-          versions=json.loads(Path("release-versions.json").read_text())
-          run_number=int(os.environ["GITHUB_RUN_NUMBER"])
+
+          fallback = json.loads(Path("release-versions.json").read_text())
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          releases = []
+          for page in range(1, 11):
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/asabajumah/-aj-tv/releases?per_page=100&page={page}",
+                  headers=headers,
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  batch = json.load(response)
+              releases.extend(batch)
+              if len(batch) < 100:
+                  break
+
+          patterns = {
+              "aj_tv": re.compile(r"^aj-tv-v(\\d+\\.\\d+\\.\\d+\\.\\d+)(?:-build-\\d+)?$", re.I),
+              "aj_tv_admin": re.compile(r"^aj-tv-admin-v(\\d+\\.\\d+\\.\\d+\\.\\d+)(?:-build-\\d+)?$", re.I),
+          }
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
-              value=str(versions[key]).strip()
-              parts=value.split(".")
-              if len(parts)!=4 or not all(part.isdigit() for part in parts):
-                  raise SystemExit(f"Invalid four-part app version for {key}: {value}")
-              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                  f.write(f"{output}={value}\n")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"build_code={run_number + 1000}\n")
+              base = tuple(int(part) for part in str(fallback[key]).split("."))
+              if len(base) != 4:
+                  raise SystemExit(f"Invalid four-part fallback version for {key}: {fallback[key]}")
+              published = []
+              for release in releases:
+                  if release.get("draft") or release.get("prerelease"):
+                      continue
+                  match = patterns[key].match(str(release.get("tag_name") or ""))
+                  if match:
+                      published.append(tuple(int(part) for part in match.group(1).split(".")))
+              latest = max(published) if published else base
+              next_version = max(base, latest)
+              next_version = next_version[:3] + (next_version[3] + 1,)
+              value = ".".join(map(str, next_version))
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+                  output_file.write(f"{output}={value}\\n")
+              print(f"{key}: latest published={latest}, next={value}")
+
+          run_number = int(os.environ["GITHUB_RUN_NUMBER"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+              output_file.write(f"build_code={run_number + 1000}\\n")
           PY
 
       - name: Set Android app version
