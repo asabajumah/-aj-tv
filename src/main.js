@@ -51,7 +51,7 @@ function officialSiteIcon(item){
  if(!site)return '';
  try{return 'https://www.google.com/s2/favicons?domain_url='+encodeURIComponent(new URL(site).origin)+'&sz=128'}catch{return ''}
 }
-function logo(item){return imageCandidate(item,['logo_url','logoUrl','tvg_logo','tvg-logo','logo','image_url','image','favicon'])||officialSiteIcon(item)||AJ_APP_LOGO}
+function logo(item){return imageCandidate(item,['logo_url','logoUrl','tvg_logo','tvg-logo','logo','image_url','image','favicon'])||AJ_APP_LOGO}
 function poster(item){return imageCandidate(item,['poster_url','posterUrl','cover_url','coverUrl','image_url','image','logo_url','logoUrl','backdrop_url','favicon'])||AJ_APP_LOGO}
 function directDownloadUrl(item){const url=String(item?.download_url||item?.downloadUrl||item?.video_url||item?.streamUrl||'').trim();return /\.m3u8(?:$|[?#])|iframe\.mediadelivery\.net\/embed\//i.test(url)?'':url}
 const svg=(p)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
