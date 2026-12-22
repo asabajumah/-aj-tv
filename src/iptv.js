@@ -84,7 +84,7 @@ function playerMarkup() {
 function card(channel) {
   const fav = state.favorites.has(channel.id);
   return `<article class="iptv-channel">
-    ${channel.logo ? `<img src="${esc(channel.logo)}" alt="" loading="lazy" onerror="this.style.display='none'">` : '<div class="iptv-channel-placeholder">TV</div>'}
+    <img src="${esc(channel.logo || '/icons/aj-tv-radio.png')}" alt="${esc(channel.name)} logo" loading="lazy">
     <span><b>${esc(channel.name)}</b><small>${esc(channel.group || 'Other')}</small></span>
     <button class="iptv-fav ${fav ? 'on' : ''}" data-iptv-fav="${esc(channel.id)}" aria-label="Toggle favourite">${fav ? '♥' : '♡'}</button>
     <button class="iptv-play" data-iptv-play="${esc(channel.id)}">Play</button>
