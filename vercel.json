@@ -56,7 +56,7 @@
     },
     {
       "source": "/download",
-      "destination": "/download/ajtvapp.html"
+      "destination": "/download/ajtvapp/index.html"
     },
     {
       "source": "/download/android",
