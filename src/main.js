@@ -14,6 +14,7 @@ import { initializeAds, syncBannerAds, handleAppForeground } from './ads.js';
 import { iptvPage, bindIptv, closeIptv } from './iptv.js';
 import { professionalHome } from './home.js';
 const AJDownload=registerPlugin('AJDownload');
+const AJSettings=registerPlugin('AJSettings');
 const API='https://de1.api.radio-browser.info/json';
 const serverUrl=path=>'https://radio.asabajumah.top'+path;
 async function fetchApi(path,options){return fetch(serverUrl(path),options)}
@@ -434,8 +435,17 @@ async function enableNativeAjPush(requestPermission=true){
   if(permission.receive!=='granted'&&requestPermission)permission=await PushNotifications.requestPermissions();
   if(permission.receive!=='granted'&&!requestPermission)return;
   if(permission.receive!=='granted'){
-   if(permission.receive==='denied')notice('Notifications are blocked. Open Android Settings → Apps → AJ TV → Notifications and turn on Allow notifications.');
-   else notice('Please allow AJ TV notifications when Android asks.');
+   if(permission.receive==='denied'){
+    localStorage.removeItem('aj-native-push-prompt-choice');
+    let overlay=document.getElementById('ajNativePushSettingsPrompt');
+    if(!overlay){
+     overlay=document.createElement('div');overlay.id='ajNativePushSettingsPrompt';overlay.className='aj-push-overlay';
+     overlay.innerHTML='<section class="aj-push-dialog" role="dialog" aria-modal="true"><div class="aj-push-symbol">🔔</div><h2>Allow AJ TV notifications</h2><p>Notifications are currently blocked on this phone. Open Android settings and switch on notifications for AJ TV so you can receive alerts when the app is closed.</p><button type="button" id="ajOpenPushSettings" class="profile-primary">Open notification settings</button><button type="button" id="ajClosePushSettings" class="profile-secondary">Later</button></section>';
+     document.body.appendChild(overlay);
+     overlay.querySelector('#ajOpenPushSettings').onclick=async()=>{try{await AJSettings.openNotificationSettings();overlay.remove()}catch(error){notice(error?.message||'Open Android Settings → Apps → AJ TV → Notifications.')}};
+     overlay.querySelector('#ajClosePushSettings').onclick=()=>overlay.remove();
+    }
+   }else notice('Please allow AJ TV notifications when Android asks.');
    return;
   }
   await PushNotifications.register();
