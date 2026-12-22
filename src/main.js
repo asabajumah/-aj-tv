@@ -161,7 +161,6 @@ async function registerNativeBackListener(){
  try{await App.addListener('backButton',()=>goBackInApp())}catch(error){nativeBackListenerReady=false;console.warn('AJ TV hardware back listener:',error)}
 }
 function openDirectContentRoute(){
- if(Capacitor.isNativePlatform())return false;
  const parts=location.pathname.split('/').filter(Boolean);
  if(!parts.length)return false;
  const routeType=['movies','tv','radio','series'].includes(parts[0])?parts[0]:(parts.length===1?'movies':'');
