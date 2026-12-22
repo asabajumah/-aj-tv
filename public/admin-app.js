@@ -99,18 +99,20 @@ async function checkAdminAppUpdate(){
   const match=String(release.tag_name||'').match(/-build-(\d+)$/i);
   const latest=Number.parseInt(String(release.build_code||match?.[1]||'0'),10)||0;
   const installed=Number.parseInt(String(info.build||'0'),10)||0;
-  // Persist the newest release confirmed as installed. Android keeps localStorage
-  // across APK updates, so the same release cannot announce again after upgrade.
   const installedKey='aj-admin-installed-release-build';
   const acknowledged=Number.parseInt(localStorage.getItem(installedKey)||'0',10)||0;
-  if(!latest)return;
-  if(installed>=latest){
+  const versionParts=value=>String(value||'').match(/\\d+/g)?.map(Number)||[];
+  const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);if(!x.length||!y.length)return null;for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1}return 0};
+  const versionComparison=compareVersions(release.version,info.version);
+  if(!latest&&!release.version)return;
+  // The installed version name is authoritative when Android's build number
+  // is missing or stale. Never announce the exact same version again.
+  if(versionComparison===0||versionComparison===-1|| (latest&&installed>=latest)){
    if(latest>acknowledged)localStorage.setItem(installedKey,String(latest));
    return;
   }
-  // Also suppress an already-confirmed release if Android reports a stale build
-  // value briefly while the app is resuming after package installation.
-  if(acknowledged>=latest)return;
+  if(versionComparison===null&&(!latest||installed>=latest))return;
+  if(versionComparison===null&&acknowledged>=latest)return;
   const overlay=document.createElement('div');overlay.id='aj-admin-update';
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
   overlay.innerHTML='<section style="width:min(440px,100%);background:#121d2b;color:#fff;border:1px solid #33445a;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008"><div style="font-weight:900;color:#78aaff;letter-spacing:2px">AJ TV ADMIN</div><h2 style="margin:12px 0 8px">Admin app update available</h2><p style="color:#c1ccda;line-height:1.5">A new version is ready. Update AJ TV Admin to get the latest tools and fixes.</p><p style="font-size:13px;color:#aab8ca">Installed: '+esc(info.version||'Current')+' · Latest: '+esc(release.version||release.tag_name)+'</p><div id="aj-admin-progress-wrap" hidden style="margin:16px 0"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><b id="aj-admin-stage">Preparing download…</b><b id="aj-admin-percent">0%</b></div><div style="height:9px;background:#ffffff25;border-radius:20px;overflow:hidden"><div id="aj-admin-progress" style="height:100%;width:0%;background:#35c879;border-radius:20px;transition:width .15s"></div></div><p id="aj-admin-detail" style="font-size:12px;color:#aab8ca;margin:7px 0 0">Please keep AJ TV Admin open.</p></div><button id="aj-admin-update-now" style="width:100%;padding:14px;border:0;border-radius:12px;background:#2475ed;color:white;font-weight:800;font-size:15px">Update Now</button><button id="aj-admin-update-later" style="width:100%;padding:12px;margin-top:8px;border:0;background:transparent;color:#c1ccda">Update later</button></section>';
