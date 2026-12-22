@@ -116,19 +116,6 @@ export default async function handler(req,res){
       if(error)return json(res,500,{error:'Could not save your welcome setup.'});
       return json(res,200,{ok:true,onboardingCompleted:true});
     }
-    if(req.method==='POST'&&action==='trial'){
-      const input=await body(req);const planCode=String(input.planCode||'one_month');
-      const currentPlans=await getPlans(supabase);
-      if(!currentPlans[planCode])return json(res,400,{error:'Choose a valid plan.'});
-      const existing=await latestSubscription(supabase,user.id);
-      if(activeEntitlement(existing))return json(res,409,{error:'Your account already has an active subscription or trial.'});
-      const {error:claimError}=await supabase.from('aj_trial_claims').insert({user_id:user.id});
-      if(claimError)return json(res,409,{error:'This account has already used its free trial.'});
-      const now=new Date().toISOString();
-      const {data,error}=await supabase.from('aj_subscriptions').insert({user_id:user.id,plan_code:planCode,status:'trialing',starts_at:now,ends_at:addDays(now,1)}).select().single();
-      if(error)return json(res,500,{error:'Could not start trial. Please contact support.'});
-      return json(res,200,{ok:true,subscription:data,message:'Your one-day free trial has started.'});
-    }
     if(req.method==='POST'&&action==='pay'){
       const input=await body(req);const planCode=String(input.planCode||'');const currentPlans=await getPlans(supabase);const plan=currentPlans[planCode];
       if(!plan)return json(res,400,{error:'Choose a valid plan.'});
