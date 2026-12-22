@@ -42,7 +42,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install app dependencies once
-        run: npm install --no-audit --no-fund @capacitor/local-notifications@^7.0.2 @capacitor/push-notifications@^7.0.2
+        run: npm install --no-audit --no-fund @capacitor/local-notifications@^7.0.2 @capacitor/push-notifications@^7.0.2 @vercel/oidc@^6.0.5 google-auth-library@^10.3.0
 
       - name: Run JavaScript syntax checks
         run: |
