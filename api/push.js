@@ -7,6 +7,7 @@ export default async function handler(req,res){
   const requestUrl=new URL(req.url||'/', 'https://aj-tv.local');
   const supabase=db(),action=String(req.query?.action||requestUrl.searchParams.get('action')||'');
   if(req.method==='GET'&&action==='public-key'){const key=configure();return json(res,200,{publicKey:key})}
+  if(req.method==='GET'&&action==='status'){const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});const {count,error}=await supabase.from('aj_push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id);if(error)throw error;return json(res,200,{ok:true,subscribedDevices:count||0,pushConfigured:!!(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)})}
   if(req.method==='POST'&&action==='subscribe'){
    const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
    const input=await body(req),sub=input.subscription;if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return json(res,400,{error:'Invalid push subscription'});
@@ -29,7 +30,7 @@ export default async function handler(req,res){
    let sent=0,failed=0;const expired=[];
    await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
    if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
-   return json(res,200,{ok:true,sent,failed,inAppSent:userIds.length,pushConfigured:true});
+   return json(res,200,{ok:true,sent,failed,subscribedDevices:(rows||[]).length,inAppSent:userIds.length,pushConfigured:true});
   }
   if(req.method==='POST'&&action==='renewal-reminder'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send renewal reminders.'});
