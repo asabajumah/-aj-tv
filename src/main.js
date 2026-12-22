@@ -160,6 +160,37 @@ async function registerNativeBackListener(){
  nativeBackListenerReady=true;
  try{await App.addListener('backButton',()=>goBackInApp())}catch(error){nativeBackListenerReady=false;console.warn('AJ TV hardware back listener:',error)}
 }
+function openDirectContentRoute(){
+ if(Capacitor.isNativePlatform())return false;
+ const parts=location.pathname.split('/').filter(Boolean);
+ if(!parts.length)return false;
+ const routeType=['movies','tv','radio','series'].includes(parts[0])?parts[0]:(parts.length===1?'movies':'');
+ const wanted=seoSlug(routeType==='movies'&&parts.length===1?parts[0]:parts[1]||'');
+ if(!wanted)return false;
+ const findByTitle=(items,key)=>items.find(item=>seoSlug(item?.[key])===wanted);
+ if(routeType==='movies'){
+  const item=findByTitle(S.movies||[],'title');
+  if(!item)return false;
+  openTV({id:'movie-'+item.id,isMovie:true,isPremium:!!item.is_premium,name:item.title,country:item.language||'Movies',language:item.language,category:item.genre||'Movie',genre:item.genre,releaseYear:item.release_year,description:item.description,streamUrl:item.video_url,embedUrl:item.embed_url||'',downloadUrl:item.download_url,vjName:item.vj_name,logoUrl:item.poster_url,moviePart:item.season_number||1});
+  return true;
+ }
+ if(routeType==='tv'){
+  const item=findByTitle(S.tv||[],'name');
+  if(!item)return false;
+  openTV(item);return true;
+ }
+ if(routeType==='radio'){
+  const item=findByTitle(S.stations||[],'name');
+  if(!item||!item.url_resolved)return false;
+  play(item);return true;
+ }
+ if(routeType==='series'){
+  const item=findByTitle(S.series||[],'title');
+  if(!item)return false;
+  S.seriesActive=item;render(true);return true;
+ }
+ return false;
+}
 async function init(){
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   // Restore the visible offline snapshot before waiting for authentication or network calls.
@@ -176,6 +207,8 @@ async function init(){
   const authTask=restoreOAuthSession();
   const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
   await Promise.allSettled([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
+  // Direct browser links must enter the real AJ TV player, never a poster-only SEO page.
+  openDirectContentRoute();
   await loadTrending();refreshHomeDiscovery();
   if(!window.ajHomeDiscoveryTimer)window.ajHomeDiscoveryTimer=setInterval(()=>{refreshHomeDiscovery();if(S.page==='home')render()},30*60*1000);
   // Keep the installed Android app in sync with the same live catalogues as the website.
