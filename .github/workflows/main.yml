@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - ajtv-update-from-50969732655
 
 permissions:
   contents: write
@@ -63,6 +64,17 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Configure Firebase for native AJ TV notifications
+        env:
+          AJTV_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.AJTV_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$AJTV_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$AJTV_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            echo "Firebase Android configuration installed."
+          else
+            echo "Firebase Android configuration is not configured; native push token registration will require AJTV_GOOGLE_SERVICES_JSON_BASE64."
+          fi
+
       - name: Install AJ TV native download manager
         run: |
           python3 - <<'PY'
@@ -72,23 +84,24 @@ jobs:
           package = "top.asabajumah.ajradiotv"
           package_path = Path("android/app/src/main/java") / package.replace(".", "/")
           package_path.mkdir(parents=True, exist_ok=True)
-          source = Path("native/android/AJDownloadPlugin.java")
-          if not source.exists():
-              raise SystemExit("AJ TV native download plugin source is missing")
-          (package_path / "AJDownloadPlugin.java").write_text(source.read_text())
+          for plugin in ("AJDownloadPlugin", "AJSettingsPlugin"):
+              source = Path("native/android/" + plugin + ".java")
+              if not source.exists():
+                  raise SystemExit("AJ TV native plugin source is missing: " + str(source))
+              (package_path / (plugin + ".java")).write_text(source.read_text())
 
           candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
           if len(candidates) != 1:
               raise SystemExit(f"Expected one Android MainActivity.java, found {len(candidates)}")
           activity = candidates[0]
           content = activity.read_text()
-          if "AJDownloadPlugin.class" not in content:
+          if "AJDownloadPlugin.class" not in content or "AJSettingsPlugin.class" not in content:
               content = content.replace(
                   "public class MainActivity extends BridgeActivity {",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        registerPlugin(AJSettingsPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
               )
               activity.write_text(content)
-          print("Registered AJDownload native plugin:", activity)
+          print("Registered AJ TV native download and settings plugins:", activity)
           PY
 
       - name: Configure in-app APK installer access
@@ -268,15 +281,11 @@ jobs:
           from pathlib import Path
           versions=json.loads(Path("release-versions.json").read_text())
           run_number=int(os.environ["GITHUB_RUN_NUMBER"])
-          # The checked-in versions are the baseline at Android build run 720.
-          # Advance the fourth version component for every subsequent release build.
-          version_offset=max(0, run_number-720)
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
-              parts=[int(part) for part in str(versions[key]).strip().split(".")]
-              if len(parts)!=4:
-                  raise SystemExit(f"Invalid semantic version for {key}: {versions[key]}")
-              parts[3]+=version_offset
-              value=".".join(map(str,parts))
+              value=str(versions[key]).strip()
+              parts=value.split(".")
+              if len(parts)!=4 or not all(part.isdigit() for part in parts):
+                  raise SystemExit(f"Invalid four-part app version for {key}: {value}")
               with open(os.environ["GITHUB_OUTPUT"], "a") as f:
                   f.write(f"{output}={value}\n")
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -371,6 +380,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "AJ TV.apk"
 
       - name: Publish latest AJ TV APK release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}
@@ -477,7 +487,7 @@ jobs:
           echo "PASS: AJ TV Admin release APK is signed."
 
       - name: Publish latest AJ TV Admin APK release
-        if: steps.admin_build.outputs.signed == 'true'
+        if: github.ref == 'refs/heads/main' && steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}
