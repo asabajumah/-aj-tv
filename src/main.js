@@ -114,12 +114,12 @@ async function checkForAppUpdate(){
   const response=await fetchApi('/api/app-update?check='+Date.now(),{cache:'no-store',headers:{Accept:'application/json','Cache-Control':'no-cache'}});
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/^aj-tv-build-(\\d+)$/i);
+  const match=String(release.tag_name||'').match(/^aj-tv-build-(\d+)$/i);
   const latestCode=Number(release.build_code||match?.[1]||0);
   const installedCode=Number.parseInt(String(info.build||'0'),10)||0;
   if(!latestCode||latestCode<=installedCode||document.getElementById('aj-app-update'))return;
   const assets=Array.isArray(release.assets)?release.assets:[];
-  const apk=assets.find(x=>/\\.apk(?:$|[?#])/i.test(String(x.name||x.browser_download_url||''))||String(x.content_type||'').toLowerCase().includes('android.package-archive'));
+  const apk=assets.find(x=>/\.apk(?:$|[?#])/i.test(String(x.name||x.browser_download_url||''))||String(x.content_type||'').toLowerCase().includes('android.package-archive'));
   const downloadPage=release.update_page||release.html_url||'https://radio.asabajumah.top/download/ajtvapp';
   const downloadUrl=apk?(release.download_url||apk.browser_download_url||serverUrl('/api/app-update?download=1')):'';
   const overlay=document.createElement('div');overlay.id='aj-app-update';overlay.className='aj-update-overlay';
@@ -197,7 +197,7 @@ async function init(){
 async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetchApi('/api/catalog?type=radio').then(r=>r.ok?r.json():{stations:[]});const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:logo(x),homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
 async function downloadContent(url,name,triggerButton){
  if(!url)return notice('No download file is available for this title.');
- if(/\\.m3u8(?:$|[?#])/i.test(url))return notice('This is an HLS stream. Add a direct MP4 download link in Admin to enable downloads.');
+ if(/\.m3u8(?:$|[?#])/i.test(url))return notice('This is an HLS stream. Add a direct MP4 download link in Admin to enable downloads.');
  const filename=(String(name||'AJ-TV').replace(/[^a-z0-9 _.-]/gi,'').trim()||'AJ-TV')+'.mp4';
  const formatBytes=value=>{const n=Number(value);if(!Number.isFinite(n)||n<=0)return 'Size unavailable';const units=['B','KB','MB','GB','TB'];const i=Math.min(units.length-1,Math.floor(Math.log(n)/Math.log(1024)));return (n/Math.pow(1024,i)).toFixed(i>1?2:1)+' '+units[i]};
  if(Capacitor.getPlatform?.()==='android'){
