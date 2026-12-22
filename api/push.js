@@ -1,4 +1,5 @@
 import webpush from 'web-push';
+import crypto from 'node:crypto';
 import {db,json,body,userFromRequest,adminCookie} from '../lib/aj.js';
 import {sendAjFcmNotification} from '../lib/fcm.js';
 
@@ -16,6 +17,33 @@ export default async function handler(req,res){
    if(token.length<40||token.length>4096)return json(res,400,{error:'Invalid Firebase device token'});
    const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform:'android',device_id:String(input.deviceId||'').slice(0,100),device_label:String(input.deviceLabel||'AJ TV device').slice(0,120),updated_at:new Date().toISOString()},{onConflict:'token'});if(error)throw error;
    return json(res,200,{ok:true});
+  }
+  if(req.method==='POST'&&action==='release-announcement'){
+   const expected=String(process.env.AJTV_RELEASE_ANNOUNCEMENT_SECRET||''),provided=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+   const left=Buffer.from(expected),right=Buffer.from(provided);
+   if(!expected||left.length!==right.length||!crypto.timingSafeEqual(left,right))return json(res,401,{error:'Release announcement authorization failed.'});
+   const input=await body(req),tag=String(input.releaseTag||'').trim(),version=String(input.version||'').trim(),buildCode=Number(input.buildCode||0);
+   if(!/^aj-tv-v\\d+\\.\\d+\\.\\d+\\.\\d+-build-\\d+$/i.test(tag)||!version||!Number.isInteger(buildCode)||buildCode<1)return json(res,400,{error:'Valid AJ TV release metadata is required.'});
+   const targetUrl='/download/ajtvapp/';
+   const {data:claim,error:claimError}=await supabase.from('aj_release_announcements').insert({release_tag:tag,app_type:'aj_tv',version,build_code:buildCode,target_url:targetUrl,status:'processing'}).select().maybeSingle();
+   if(claimError&&claimError.code!=='23505')throw claimError;
+   if(!claim){
+    const {data:existing,error:existingError}=await supabase.from('aj_release_announcements').select('status').eq('release_tag',tag).maybeSingle();if(existingError)throw existingError;
+    if(existing?.status==='sent')return json(res,200,{ok:true,duplicate:true,message:'This release was already announced.'});
+    return json(res,409,{error:'This release announcement is already being processed.'});
+   }
+   const title='AJ TV app update available';
+   const message='AJ TV '+version+' is ready. Tap to view and download the latest app update.';
+   const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
+   const userIds=(users.users||[]).map(user=>user.id);
+   for(let i=0;i<userIds.length;i+=500){const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:targetUrl,notification_type:'app_update'}));if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}}
+   let webSent=0,webFailed=0;
+   if(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY){
+    try{configure();const {data:subs,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;const expired=[];await Promise.all((subs||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url:targetUrl,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired)}catch(error){console.warn('AJ TV release web push:',error?.message||error)}
+   }
+   let fcm={configured:false,sent:0,failed:0,devices:0};try{fcm=await sendAjFcmNotification(supabase,{title,body:message,url:targetUrl})}catch(error){console.warn('AJ TV release FCM:',error?.message||error)}
+   const {error:finishError}=await supabase.from('aj_release_announcements').update({status:'sent',sent_at:new Date().toISOString(),in_app_sent:userIds.length,web_push_sent:webSent,fcm_sent:fcm.sent||0}).eq('release_tag',tag);if(finishError)throw finishError;
+   return json(res,200,{ok:true,releaseTag:tag,inAppSent:userIds.length,webSent,webFailed,fcmSent:fcm.sent||0,fcmFailed:fcm.failed||0,fcmDevices:fcm.devices||0,fcmConfigured:!!fcm.configured});
   }
   if(req.method==='POST'&&action==='subscribe'){
    const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
