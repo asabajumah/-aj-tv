@@ -19,7 +19,7 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&action==='release-announcement'){
    const input=await body(req),tag=String(input.releaseTag||'').trim(),version=String(input.version||'').trim(),buildCode=Number(input.buildCode||0);
-   const releaseTagPattern=/^aj-tv-v\\d+\\.\\d+\\.\\d+\\.\\d+-build-\\d+$/i;
+   const releaseTagPattern=/^aj-tv-v\d+\.\d+\.\d+\.\d+-build-\d+$/i;
    if(!releaseTagPattern.test(tag)||!version||!Number.isInteger(buildCode)||buildCode<1)return json(res,400,{error:'Valid AJ TV release metadata is required.'});
    const githubToken=String(process.env.GITHUB_TOKEN||'');
    if(!githubToken)return json(res,503,{error:'Release verification is not configured on the server.'});
