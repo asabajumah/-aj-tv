@@ -1,5 +1,6 @@
 import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
 import crypto from 'node:crypto';
+import {sendAjFcmNotification} from '../lib/fcm.js';
 
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 function readCookie(req,name){const raw=req.headers.cookie||'';const item=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));return item?decodeURIComponent(item.slice(name.length+1)):''}
@@ -222,7 +223,7 @@ export default async function handler(req,res){
     if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
     if(movie.download_url&&!/^https?:\/\//i.test(movie.download_url))return json(res,400,{error:'Download URL must use HTTP or HTTPS.'});
     let result;
-    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title})}
+    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title});if(movie.is_published){try{const isEpisode=contentType==='episode';await sendAjFcmNotification(supabase,{title:isEpisode?'New episode on AJ TV: '+data.title:contentType==='series'?'New series on AJ TV: '+data.title:'New movie on AJ TV: '+data.title,body:(data.vj_name?'VJ '+data.vj_name+' · ':'')+(isEpisode?'A new episode is ready to watch.':'Watch now on AJ TV.'),url:contentType==='movie'?'/movies':'/series',image:data.poster_url||''})}catch(pushError){console.warn('AJ TV new content push failed:',pushError?.message||pushError)}}}
     else{if(!input.id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_updated',contentType,data.id,{title:data.title})}
     return json(res,200,{ok:true,movie:result});
    }
