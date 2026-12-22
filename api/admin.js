@@ -1,4 +1,4 @@
-import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
+import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans,getUsdUgxRate} from '../lib/aj.js';
 import crypto from 'node:crypto';
 import webpush from 'web-push';
 import {sendAjFcmNotification} from '../lib/fcm.js';
@@ -78,7 +78,9 @@ export default async function handler(req,res){
    ]);
    for(const x of [users,presence,profileCount,movieCount,settings])if(x.error)throw x.error;
    const cutoff=Date.now()-120000,online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length,total=profileCount.count??users.data.total??0;
-   return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:owner?await getPlans(supabase):{}});
+   const currentPlans=owner?await getPlans(supabase):{};
+   const {data:fxSetting}=owner?await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','usd_ugx_rate').maybeSingle():{data:null};
+   return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:currentPlans,usdUgxRate:fxSetting?.setting_value||null});
   }
   if(req.method==='GET'&&action==='finance'){
    let rows=[],offset=0;while(offset<100000){const {data,error}=await supabase.from('aj_payments').select('id,user_id,tx_ref,plan_code,amount_ugx,status,created_at').order('created_at',{ascending:false}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break;offset+=1000;}const now=new Date(),startWeek=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const day=startWeek.getUTCDay();startWeek.setUTCDate(startWeek.getUTCDate()-(day===0?6:day-1));
@@ -313,7 +315,7 @@ export default async function handler(req,res){
     return json(res,200,{ok:true,enabled:!!image,reencodeQueued:queued,reencodeFailed:failed,message:failed?'Watermark setting updated. Some existing videos could not be re-encoded; Bunny must retain their original source files.':'Watermark setting updated and re-encoding was queued for '+queued+' existing Bunny videos.'});
    }
    if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
-   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price:Number(input.price)});return json(res,200,{ok:true,plans:next})}
+   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const rate=await getUsdUgxRate(supabase),price=Number(input.price),now=new Date().toISOString();const next={...current,[input.planCode]:{...current[input.planCode],price,usd_price:Math.round((price*rate+Number.EPSILON)*100)/100,usd_exchange_rate:rate,usd_updated_at:now}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:now});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price,usd_price:next[input.planCode].usd_price,usd_exchange_rate:rate});return json(res,200,{ok:true,plans:next,usdUgxRate:rate})}
   }
   return json(res,405,{error:'Unsupported admin action'});
  }catch(e){return json(res,500,{error:e.message||'Admin API error'})}
