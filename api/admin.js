@@ -202,7 +202,7 @@ export default async function handler(req,res){
     return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
    }
    if(action==='add-vj-name'){
-    const name=String(input.name||'').trim().replace(/\\s+/g,' '),avatarUrl=String(input.avatarUrl||'').trim();if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
+    const name=String(input.name||'').trim().replace(/\s+/g,' '),avatarUrl=String(input.avatarUrl||'').trim();if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
     if(avatarUrl){let parsed;try{parsed=new URL(avatarUrl)}catch{return json(res,400,{error:'Enter a valid VJ profile picture URL.'})}if(!['https:','http:'].includes(parsed.protocol)||avatarUrl.length>1200)return json(res,400,{error:'Enter a valid HTTP or HTTPS profile picture URL.'})}
     const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;
     if(existing){if(avatarUrl&&avatarUrl!==existing.avatar_url){const {data,error}=await supabase.from('aj_vj_names').update({avatar_url:avatarUrl}).eq('id',existing.id).select('id,name,avatar_url').single();if(error)throw error;await audit(supabase,actor,'vj_profile_updated','vj_name',existing.id,{name,avatarUrl});return json(res,200,{ok:true,vjName:data,existing:true,updated:true})}return json(res,200,{ok:true,vjName:existing,existing:true})}
