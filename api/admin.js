@@ -102,7 +102,7 @@ export default async function handler(req,res){
    return json(res,200,{requests:rows});
   }
   if(req.method==='GET'&&action==='vj-names'){
-   const {data,error}=await supabase.from('aj_vj_names').select('id,name').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
+   const {data,error}=await supabase.from('aj_vj_names').select('id,name,avatar_url').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
   }
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
@@ -202,9 +202,11 @@ export default async function handler(req,res){
     return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
    }
    if(action==='add-vj-name'){
-    const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
-    const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
-    const {data,error}=await supabase.from('aj_vj_names').insert({name}).select('id,name').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name});return json(res,200,{ok:true,vjName:data});
+    const name=String(input.name||'').trim().replace(/\\s+/g,' '),avatarUrl=String(input.avatarUrl||'').trim();if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
+    if(avatarUrl){let parsed;try{parsed=new URL(avatarUrl)}catch{return json(res,400,{error:'Enter a valid VJ profile picture URL.'})}if(!['https:','http:'].includes(parsed.protocol)||avatarUrl.length>1200)return json(res,400,{error:'Enter a valid HTTP or HTTPS profile picture URL.'})}
+    const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;
+    if(existing){if(avatarUrl&&avatarUrl!==existing.avatar_url){const {data,error}=await supabase.from('aj_vj_names').update({avatar_url:avatarUrl}).eq('id',existing.id).select('id,name,avatar_url').single();if(error)throw error;await audit(supabase,actor,'vj_profile_updated','vj_name',existing.id,{name,avatarUrl});return json(res,200,{ok:true,vjName:data,existing:true,updated:true})}return json(res,200,{ok:true,vjName:existing,existing:true})}
+    const {data,error}=await supabase.from('aj_vj_names').insert({name,avatar_url:avatarUrl||null}).select('id,name,avatar_url').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name,avatarUrl});return json(res,200,{ok:true,vjName:data});
    }
    if(action==='update-movie-request'){
     const id=String(input.id||''),status=String(input.status||'');
