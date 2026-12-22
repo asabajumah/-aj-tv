@@ -12,11 +12,11 @@
     },
     {
       "source": "/tv/:slug",
-      "destination": "/index.html"
+      "destination": "/api/seo?type=tv&slug=:slug"
     },
     {
       "source": "/radio/:slug",
-      "destination": "/index.html"
+      "destination": "/api/seo?type=radio&slug=:slug"
     },
     {
       "source": "/about",
@@ -111,8 +111,8 @@
       "destination": "/api/notifications?action=presence"
     },
     {
-      "source": "/:slug([A-Za-z][A-Za-z0-9-]*)",
-      "destination": "/index.html"
+      "source": "/:slug([A-Z][A-Za-z0-9-]*)",
+      "destination": "/api/seo?type=movies&slug=:slug"
     }
   ]
 }
