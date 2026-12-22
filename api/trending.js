@@ -1,7 +1,7 @@
 import {db,json,body} from '../lib/aj.js';
 
 async function vjSections(supabase){
- const {data:movieRows,error:movieError}=await supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,is_published,content_type,vj_name,season_number').eq('is_published',true).eq('content_type','movie').not('vj_name','is',null).order('created_at',{ascending:false}).limit(5000);
+ const {data:movieRows,error:movieError}=await supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,is_published,content_type,vj_name,season_number').eq('is_published',true).or('content_type.eq.movie,content_type.is.null').not('vj_name','is',null).order('created_at',{ascending:false}).limit(5000);
  if(movieError)throw movieError;
  const movies=(movieRows||[]).filter(x=>String(x.vj_name||'').trim());
  const {data:vjRows,error:vjError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').order('name',{ascending:true});if(vjError)throw vjError;
