@@ -553,7 +553,7 @@ jobs:
           echo "PASS: AJ TV Admin release APK is signed."
 
       - name: Publish latest AJ TV Admin APK release
-        if: github.ref == 'refs/heads/main' && steps.admin_build.outputs.signed == 'true'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655') && steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}
