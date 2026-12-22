@@ -41,7 +41,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install app dependencies once
-        run: npm install --no-audit --no-fund @capacitor/local-notifications@^7.0.2
+        run: npm install --no-audit --no-fund @capacitor/local-notifications@^7.0.2 @capacitor/push-notifications@^7.0.2
 
       - name: Run JavaScript syntax checks
         run: |
@@ -63,6 +63,36 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Configure Firebase Cloud Messaging for AJ TV Android
+        env:
+          AJ_TV_GOOGLE_SERVICES_JSON: ${{ secrets.AJ_TV_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -e
+          if [ -z "$AJ_TV_GOOGLE_SERVICES_JSON" ]; then
+            echo "Missing AJ_TV_GOOGLE_SERVICES_JSON GitHub Actions secret. FCM cannot be built without the Firebase Android configuration."
+            exit 1
+          fi
+          mkdir -p android/app
+          printf '%s' "$AJ_TV_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("android/build.gradle")
+          text=root.read_text()
+          if "com.google.gms:google-services" not in text:
+              match=re.search(r"dependencies\s*\{",text)
+              if not match:
+                  raise SystemExit("Could not locate Android root Gradle buildscript dependencies")
+              text=text[:match.end()]+ "\n        classpath 'com.google.gms:google-services:4.4.2'"+text[match.end():]
+              root.write_text(text)
+          app=Path("android/app/build.gradle")
+          text=app.read_text()
+          if "com.google.gms.google-services" not in text:
+              text += "\napply plugin: 'com.google.gms.google-services'\n"
+              app.write_text(text)
+          print("Firebase Google Services plugin configured for AJ TV.")
+          PY
+
       - name: Install AJ TV native download manager
         run: |
           python3 - <<'PY'
@@ -72,20 +102,21 @@ jobs:
           package = "top.asabajumah.ajradiotv"
           package_path = Path("android/app/src/main/java") / package.replace(".", "/")
           package_path.mkdir(parents=True, exist_ok=True)
-          source = Path("native/android/AJDownloadPlugin.java")
-          if not source.exists():
-              raise SystemExit("AJ TV native download plugin source is missing")
-          (package_path / "AJDownloadPlugin.java").write_text(source.read_text())
+          for plugin_name in ("AJDownloadPlugin", "AJSettingsPlugin"):
+              source = Path("native/android/" + plugin_name + ".java")
+              if not source.exists():
+                  raise SystemExit(f"AJ TV native plugin source is missing: {source}")
+              (package_path / (plugin_name + ".java")).write_text(source.read_text())
 
           candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
           if len(candidates) != 1:
               raise SystemExit(f"Expected one Android MainActivity.java, found {len(candidates)}")
           activity = candidates[0]
           content = activity.read_text()
-          if "AJDownloadPlugin.class" not in content:
+          if "AJDownloadPlugin.class" not in content or "AJSettingsPlugin.class" not in content:
               content = content.replace(
                   "public class MainActivity extends BridgeActivity {",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        registerPlugin(AJSettingsPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
               )
               activity.write_text(content)
           print("Registered AJDownload native plugin:", activity)
