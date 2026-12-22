@@ -16,7 +16,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({
       tag_name: release.tag_name,
-      version: release.name || release.tag_name,
+      version: release.name || release.tag_name,\n      build_code: Number((release.body || '').match(/Build code:\\s*(\\d+)/i)?.[1] || 0),
       updated_at: release.published_at || release.created_at,
       downloads: asset.download_count || 0,
       size: asset.size,
