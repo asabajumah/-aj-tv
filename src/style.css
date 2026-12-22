@@ -1046,3 +1046,8 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-download-progress-card button{width:100%;margin-top:12px;min-height:44px}
 
 .poster-download{width:auto;min-width:34px;padding:5px 7px;gap:3px}.poster-download small{display:block;font-size:8px;line-height:1;white-space:nowrap;color:#fff}
+
+/* Homepage VJ all-time ranking rails */
+.vj-ranking-section .vj-ranking-meta{margin:5px 0 0;color:var(--muted,#9298a5);font-size:.82rem}
+.vj-ranking-section .vj-rank-number{display:grid;place-items:center;min-width:42px;height:42px;padding:0 10px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:14px;font-weight:800;font-size:1.05rem}
+.vj-ranking-section .stream-section-head{align-items:center}
