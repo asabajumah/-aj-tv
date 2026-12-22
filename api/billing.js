@@ -1,16 +1,6 @@
-import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement,getPlans} from '../lib/aj.js';
+import {db,json,body,userFromRequest,plans,addDays,latestSubscription,activeEntitlement,getPlans,getUsdUgxRate} from '../lib/aj.js';
 import crypto from 'node:crypto';
 
-let fxCache=null;
-async function ugxToUsdRate(){
-  if(fxCache&&Date.now()-fxCache.at<60*60*1000)return fxCache.rate;
-  const response=await fetch('https://open.er-api.com/v6/latest/UGX',{headers:{Accept:'application/json'}});
-  const data=await response.json().catch(()=>({}));
-  const rate=Number(data?.rates?.USD);
-  const updated=Number(data?.time_last_update_unix||0)*1000;
-  if(!response.ok||data?.result!=='success'||!Number.isFinite(rate)||rate<=0||!updated||Date.now()-updated>48*60*60*1000)throw new Error('Live UGX/USD exchange rate is temporarily unavailable. Please try again later.');
-  fxCache={rate,at:Date.now()};return rate;
-}
 const usdAmount=(ugx,rate)=>Math.round((Number(ugx)*rate+Number.EPSILON)*100)/100;
 
 export default async function handler(req,res){
@@ -102,7 +92,7 @@ export default async function handler(req,res){
         supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle(),
         supabase.from('aj_referrals').select('status').eq('referrer_id',user.id),
         supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id),
-        ugxToUsdRate().then(rate=>({rate})).catch(()=>({rate:null}))
+        getUsdUgxRate(supabase).then(rate=>({rate})).catch(()=>({rate:null}))
       ]);
       const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count, fxRate=fxRateResult.rate;
       const referralCode=profile?.referral_code||user.id.slice(0,8);
@@ -137,7 +127,7 @@ export default async function handler(req,res){
       const callback=base+'/?payment=return&tx_ref='+encodeURIComponent(tx);
       let chargeAmount=Number(plan.price),currency='UGX',exchangeRate=null;
       if(paymentMethod==='card'){
-        try{exchangeRate=await ugxToUsdRate();chargeAmount=usdAmount(plan.price,exchangeRate);currency='USD';}
+        try{exchangeRate=await getUsdUgxRate(supabase);chargeAmount=usdAmount(plan.price,exchangeRate);currency='USD';}
         catch(error){return json(res,503,{error:error.message||'Could not get the current UGX/USD exchange rate.'});}
         if(chargeAmount<0.01)return json(res,400,{error:'The converted USD amount is below the minimum charge.'});
       }
