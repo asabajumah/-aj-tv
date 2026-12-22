@@ -30,7 +30,7 @@ export default async function handler(req,res){
    const movieIds=new Set((publishedMovies||[]).map(movie=>String(movie.id)));
    const allTimeViews=new Map();let offset=0;
    while(offset<100000){
-    const {data:events,error:eventError}=await supabase.from('aj_play_events').select('content_type,content_id').eq('content_type','movie').range(offset,offset+999);
+    const {data:events,error:eventError}=await supabase.from('aj_play_events').select('content_type,content_id').eq('content_type','movie').order('created_at',{ascending:false}).range(offset,offset+999);
     if(eventError)throw eventError;
     for(const event of events||[]){const id=String(event.content_id||'');if(movieIds.has(id))allTimeViews.set(id,(allTimeViews.get(id)||0)+1)}
     if(!events||events.length<1000)break;
