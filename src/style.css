@@ -1053,3 +1053,15 @@ html,body{touch-action:pan-x pan-y;}
 
 /* Notifications stay within the mobile viewport and wrap long copy. */
 .notifications-page{width:100%;max-width:100%;min-width:0;overflow-x:hidden;padding:clamp(12px,3vw,18px)}.notification-item{width:100%;max-width:100%;min-width:0;gap:10px}.notification-content{width:100%;max-width:100%;min-width:0;overflow:hidden}.notification-content>div{min-width:0;overflow-wrap:anywhere}.notification-open{display:block;width:100%;max-width:100%;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere}.notification-open b,.notification-open p{display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-word}.notification-item>span{flex:0 0 auto}.notification-item>button:not(.notification-open){flex:0 0 auto}@media(max-width:600px){.notifications-page{margin:12px 0;padding:12px}.notification-item{align-items:flex-start;flex-direction:row;flex-wrap:wrap}.notification-content{flex:1 1 100%}.notification-item>button:not(.notification-open){margin-left:76px}}
+
+/* VJ homepage ranking sections */
+.vj-stream-section{padding-top:3px}
+.vj-section-head{align-items:center!important;margin-bottom:14px!important}
+.vj-profile-lockup{display:flex;align-items:center;gap:11px;min-width:0}
+.vj-profile-picture{width:48px;height:48px;flex:0 0 48px;object-fit:cover;border-radius:50%;border:2px solid var(--line);background:var(--panel2)}
+.vj-profile-fallback{display:grid;place-items:center;color:var(--text);font-size:12px;font-weight:900}
+.vj-profile-lockup>div{min-width:0}
+.vj-profile-lockup h2{margin:1px 0 2px!important}
+.vj-profile-lockup small{color:var(--muted);font-size:10px}
+.vj-rank-pill{flex:0 0 auto;display:grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:900}
+@media(max-width:600px){.vj-profile-picture{width:42px;height:42px;flex-basis:42px}.vj-profile-lockup{gap:8px}.vj-profile-lockup h2{font-size:15px!important}.vj-rank-pill{min-width:30px;height:30px}}
