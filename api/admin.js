@@ -52,7 +52,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
+  const ownerOnly=new Set(['set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -253,6 +253,38 @@ export default async function handler(req,res){
     const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now}).eq('id',p.id).select().single();if(updateError)throw updateError;
     const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
     await audit(supabase,actor,'payment_verified','payment',p.id,{userId:p.user_id});return json(res,200,{ok:true,payment:updated});
+   }
+   if(action==='set-watermark'){
+    const image=String(input.image||'').trim();
+    if(image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>480000))return json(res,400,{error:'Upload a PNG, JPG or WebP watermark smaller than 350 KB.'});
+    const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
+    if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'Burned-in video watermarking needs BUNNY_STREAM_LIBRARY_ID, BUNNY_STREAM_API_KEY and BUNNY_ACCOUNT_API_KEY in Vercel.'});
+    const libraryUrl='https://video.bunnycdn.com/library/'+libraryId,accountUrl='https://api.bunny.net/videolibrary/'+libraryId;
+    if(image){
+     const match=image.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+     const uploaded=await fetch(accountUrl+'/watermark',{method:'PUT',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':match[1]},body:Buffer.from(match[2],'base64')});
+     if(!uploaded.ok)return json(res,502,{error:'Bunny could not upload the burned-in watermark. Check the Bunny account API key and library permissions.'});
+     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:2,WatermarkPositionTop:2,WatermarkWidth:8,WatermarkHeight:8,EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
+     if(!positioned.ok)return json(res,502,{error:'Bunny uploaded the watermark but could not set its top-left position. Check the Bunny account API key.'});
+    }else{
+     const removed=await fetch(accountUrl+'/watermark',{method:'DELETE',headers:{AccessKey:accountKey,Accept:'application/json'}});
+     if(!removed.ok&&removed.status!==404)return json(res,502,{error:'Bunny could not remove the burned-in watermark.'});
+     const positioned=await fetch(accountUrl,{method:'POST',headers:{AccessKey:accountKey,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({WatermarkPositionLeft:0,WatermarkPositionTop:0,WatermarkWidth:0,WatermarkHeight:0,EnableMP4Fallback:true,KeepOriginalFiles:true,AllowEarlyPlay:false,ExposeOriginals:false})});
+     if(!positioned.ok)return json(res,502,{error:'Bunny removed the watermark image but could not clear its position settings.'});
+    }
+    const {data:videos,error:videoError}=await supabase.from('aj_movies').select('id,video_url').not('video_url','is',null).limit(1000);
+    if(videoError)throw videoError;
+    const videoIds=[...new Set((videos||[]).map(row=>{
+     try{const u=new URL(row.video_url),p=u.pathname.split('/').filter(Boolean);if(!/(iframe|player).mediadelivery.net$/.test(u.hostname)||p[0]!=='embed'||p[1]!==libraryId)return null;return p[2]||null}catch{return null}
+    }).filter(Boolean))];
+    const reencodeResults=await Promise.all(videoIds.map(async id=>{
+     try{const r=await fetch(libraryUrl+'/videos/'+encodeURIComponent(id)+'/reencode',{method:'POST',headers:{AccessKey:streamKey,Accept:'application/json'}});return {id,ok:r.ok,status:r.status}}catch{return {id,ok:false,status:0}}
+    }));
+    const queued=reencodeResults.filter(x=>x.ok).length,failed=reencodeResults.length-queued;
+    const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'movie_watermark',setting_value:image||null,updated_at:new Date().toISOString()});
+    if(error)throw error;
+    await audit(supabase,actor,image?'movie_watermark_updated':'movie_watermark_removed','setting','movie_watermark',{enabled:!!image,reencodeQueued:queued,reencodeFailed:failed});
+    return json(res,200,{ok:true,enabled:!!image,reencodeQueued:queued,reencodeFailed:failed,message:failed?'Watermark setting updated. Some existing videos could not be re-encoded; Bunny must retain their original source files.':'Watermark setting updated and re-encoding was queued for '+queued+' existing Bunny videos.'});
    }
    if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
    if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price:Number(input.price)});return json(res,200,{ok:true,plans:next})}
