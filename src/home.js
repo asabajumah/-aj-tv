@@ -23,6 +23,10 @@ export function professionalHome(S, helpers) {
   const seriesRail=series.slice(0,18).map(m=>helpers.seriesPoster?helpers.seriesPoster(m):'<button class="poster-open" data-series-open="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'"><span class="poster-ribbon">SERIES</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>').join('');
   const tvRail=tv.slice(0,18).map(tvCard).join('');
   const radioRail=radio.slice(0,16).map(radioCard).join('');
+  const vjSections=(S.vjSections||[]).map(vj=>{
+    const cards=(vj.movies||[]).map(movie=>{const item=movies.find(x=>String(x.id)===String(movie.id));return item?movieCard(item):'<button class="poster-open" data-movie-play="'+esc(movie.id)+'"><img src="'+esc(movie.poster_url||'/icons/aj-tv-radio.png')+'" alt="'+esc(movie.title)+'"><span class="poster-ribbon">VJ '+esc(vj.name)+'</span></button><div class="poster-caption"><b>'+esc(movie.title)+'</b></div>'}).join('');
+    return '<section class="stream-section vj-ranking-section"><div class="stream-section-head"><div><span class="stream-eyebrow">TOP VJ · ALL-TIME RANK #'+esc(vj.rank)+'</span><h2>'+esc(vj.name)+'</h2><p class="vj-ranking-meta">'+esc(vj.movieCount)+' movies · '+esc(vj.allTimeViews.toLocaleString())+' all-time views</p></div><span class="vj-rank-number">#'+esc(vj.rank)+'</span></div><div class="poster-grid home-poster-grid">'+cards+'</div></section>';
+  }).join('');
   const rail=(title,kicker,items,empty,action)=>'<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">'+kicker+'</span><h2>'+title+'</h2></div><button class="stream-seeall" data-page="'+action+'">See all ›</button></div><div class="poster-grid home-poster-grid">'+(items||empty)+'</div></section>';
   const categoryButtons=['Football','News','Movies','Music','Gospel','Entertainment'].map((x,i)=>'<button class="stream-category" data-interest="'+x.toLowerCase()+'"><span>'+['⚽','◉','▣','♫','✦','✧'][i]+'</span><b>'+x+'</b></button>').join('');
   return '<div class="stream-home">'+banner+
@@ -30,6 +34,7 @@ export function professionalHome(S, helpers) {
     rail('Free movies and series','WATCH FREE',freeRail,'<p class="stream-empty">Free movies and series will appear here when published.</p>','movies')+
     rail('Latest movies on AJ TV','JUST ADDED',movieRail,'<p class="stream-empty">New movies will appear here when published.</p>','movies')+
     rail('Series on AJ TV','SEASONS & EPISODES',seriesRail,'<p class="stream-empty">New series will appear here when published.</p>','series')+
+    vjSections+
     rail('Live TV channels','WATCH LIVE',tvRail,'<p class="stream-empty">TV channels are loading. Please check your connection.</p>','tv')+
     rail('Popular radio stations','LISTEN NOW',radioRail,'<p class="stream-empty">Radio stations are loading.</p>','radio')+
     '<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">FIND SOMETHING TO WATCH</span><h2>Browse categories</h2></div></div><div class="stream-categories">'+categoryButtons+'</div></section>'+
