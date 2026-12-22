@@ -19,7 +19,14 @@ export default async function handler(req,res){
    return json(res,200,{ok:true});
   }
   if(req.method==='POST'&&action==='release-announcement'){
-   const expected=String(process.env.AJTV_RELEASE_ANNOUNCEMENT_SECRET||''),provided=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+   const releaseTagPattern=/^aj-tv-v\d+\.\d+\.\d+\.\d+-build-\d+$/i;
+   if(!releaseTagPattern.test(tag)||!version||!Number.isInteger(buildCode)||buildCode<1)return json(res,400,{error:'Valid AJ TV release metadata is required.'});
+   const githubToken=String(process.env.GITHUB_TOKEN||'');
+   if(!githubToken)return json(res,503,{error:'Release verification is not configured on the server.'});
+   const releaseResponse=await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/tags/'+encodeURIComponent(tag),{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+githubToken,'X-GitHub-Api-Version':'2022-11-28'}});
+   if(!releaseResponse.ok)return json(res,403,{error:'A published AJ TV GitHub release is required before an announcement can be sent.'});
+   const verifiedRelease=await releaseResponse.json();
+   if(verifiedRelease.draft||verifiedRelease.prerelease||!verifiedRelease.published_at||(verifiedRelease.assets||[]).every(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')!=='ajtvapk'))return json(res,403,{error:'The published release does not contain the AJ TV APK.'});
    const left=Buffer.from(expected),right=Buffer.from(provided);
    if(!expected||left.length!==right.length||!crypto.timingSafeEqual(left,right))return json(res,401,{error:'Release announcement authorization failed.'});
    const input=await body(req),tag=String(input.releaseTag||'').trim(),version=String(input.version||'').trim(),buildCode=Number(input.buildCode||0);
