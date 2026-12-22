@@ -4,11 +4,11 @@
   "rewrites": [
     {
       "source": "/movies/:slug",
-      "destination": "/index.html"
+      "destination": "/api/seo?type=movies&slug=:slug"
     },
     {
       "source": "/series/:slug",
-      "destination": "/index.html"
+      "destination": "/api/seo?type=series&slug=:slug"
     },
     {
       "source": "/tv/:slug",
