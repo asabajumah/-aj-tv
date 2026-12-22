@@ -401,7 +401,7 @@ async function sendPasswordReset(){
 }
 async function registerProfileDevice(token){try{const device=await fetchApi('/api/devices?action=register',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({deviceId:getDeviceId(),label:getDeviceLabel()})});const deviceData=await responseJson(device);if(!device.ok){if(device.status===403){S.deviceStatus=deviceData;S.page='device-limit';render()}else console.warn('AJ TV device registration:',deviceData.error||'Could not register this device.')}else{S.deviceStatus=null;if(deviceData.replacedDevice)notice('Device limit reached. Your least recently used device was replaced with this device.');if(S.page==='device-limit'){S.page='home';render()}}}catch(error){console.warn('AJ TV device registration:',error)}}
 function scrollToPendingProfilePlans(){if(sessionStorage.getItem('aj-scroll-profile-plans')!=='1')return;sessionStorage.removeItem('aj-scroll-profile-plans');requestAnimationFrame(()=>{const target=$('#profilePlans')||$('.welcome-plans')||$('.auth-panel');target?.scrollIntoView({behavior:'smooth',block:'start'})})}
-async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');S.profile=d;S.profileLoading=false;if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();scrollToPendingProfilePlans();registerProfileDevice(token);syncExistingAppPush(token);if(Capacitor.isNativePlatform())enableNativeAjPush(false);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
+async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');S.profile=d;S.profileLoading=false;if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();scrollToPendingProfilePlans();registerProfileDevice(token);syncExistingAppPush(token);if(Capacitor.getPlatform()==='android'&&localStorage.getItem('aj-native-push-consent')==='granted')enableNativeAjPush(false);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
 function getDeviceId(){let id=localStorage.getItem('aj-device-id');if(!id){id=crypto.randomUUID?crypto.randomUUID():'aj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);localStorage.setItem('aj-device-id',id)}return id}
 function getDeviceLabel(){const ua=navigator.userAgent||'';const mobile=/Android|iPhone|iPad/i.test(ua);return (mobile?'Mobile device':'Web browser')+' · '+(navigator.platform||'Device').slice(0,32)}
 async function completeOnboarding(){const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');try{const r=await fetchApi('/api/billing?action=complete-onboarding',{method:'POST',headers:{Authorization:'Bearer '+token}});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not finish welcome setup.');if(S.profile){S.profile.isNewUser=false;S.profile.onboardingCompleted=true}S.page='home';render();notice('Welcome to AJ TV. Enjoy exploring!')}catch(e){notice(e.message||'Could not finish setup.')}}
@@ -411,12 +411,15 @@ async function saveAppPushSubscription(subscription,token){const saved=await fet
 async function syncExistingAppPush(token){try{if(!token||!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)||Notification.permission!=='granted')return;const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(!subscription)return;await saveAppPushSubscription(subscription,token);const button=$('#enablePushNotifications');if(button)button.textContent='Notifications enabled ✓'}catch(error){console.warn('AJ TV push subscription sync failed:',error)}}
 let ajNativePushListenersReady=false;
 async function enableNativeAjPush(requestPermission=true){
+ if(Capacitor.getPlatform()!=='android')return;
+ if(!requestPermission&&localStorage.getItem('aj-native-push-consent')!=='granted')return;
  const token=await refreshAuthSession();
  if(!token){S.page='profile';render();notice('Sign in before enabling AJ TV notifications.');return}
  try{
   if(!ajNativePushListenersReady){
    await PushNotifications.addListener('registration',async result=>{
     try{
+     if(Capacitor.getPlatform()!=='android'||localStorage.getItem('aj-native-push-consent')!=='granted')return;
      const current=await refreshAuthSession();
      if(!current)return;
      const response=await fetchApi('/api/push?action=native-subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current},body:JSON.stringify({token:result.value,platform:Capacitor.getPlatform(),deviceId:getDeviceId(),deviceLabel:getDeviceLabel()})});
@@ -435,6 +438,7 @@ async function enableNativeAjPush(requestPermission=true){
   let permission=await PushNotifications.checkPermissions();
   if(permission.receive!=='granted'&&requestPermission)permission=await PushNotifications.requestPermissions();
   if(permission.receive!=='granted'){
+   localStorage.removeItem('aj-native-push-consent');
    if(permission.receive==='denied'){
     localStorage.removeItem('aj-native-push-prompt-choice');
     let overlay=document.getElementById('ajNativePushSettingsPrompt');
@@ -448,6 +452,7 @@ async function enableNativeAjPush(requestPermission=true){
    }else notice('Please allow AJ TV notifications when Android asks.');
    return;
   }
+  localStorage.setItem('aj-native-push-consent','granted');
   await PushNotifications.register();
   notice('Registering this phone for AJ TV notifications…');
  }catch(error){notice(error?.message||'Could not enable phone notifications.')}
