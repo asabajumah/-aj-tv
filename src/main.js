@@ -584,7 +584,7 @@ function showAjDownloadBanner(){
   el.id='aj-download-banner';
   el.className='aj-download-banner'+(native?' is-native':'');
   el.setAttribute('aria-label','Download the AJ TV app');
-  el.innerHTML='<div class="aj-download-mark">'+storeIcon+'</div><div class="aj-download-copy"><strong>Enjoy more with the AJ TV app</strong><span>'+badgeText+' · Faster, app-style entertainment</span></div><a class="aj-download-cta" href="/download">'+cta+'</a><button class="aj-download-close" type="button" aria-label="Hide app download banner">×</button>';
+  el.innerHTML='<div class="aj-download-mark">'+storeIcon+'</div><div class="aj-download-copy"><strong>Enjoy more with the AJ TV app</strong><span>Android · Faster, app-style entertainment</span></div><a class="aj-download-cta" href="/download/ajtvapp/">Download for Android</a><button class="aj-download-close" type="button" aria-label="Hide app download banner">×</button>';
   document.body.appendChild(el);
   el.querySelector('.aj-download-close').addEventListener('click',()=>{
     try{localStorage.setItem('aj-download-banner-dismissed','1')}catch{}
