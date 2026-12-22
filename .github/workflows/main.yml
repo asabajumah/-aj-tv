@@ -63,6 +63,34 @@ jobs:
       - name: Sync Android
         run: npx cap sync android
 
+      - name: Install AJ TV native download manager
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          package = "top.asabajumah.ajradiotv"
+          package_path = Path("android/app/src/main/java") / package.replace(".", "/")
+          package_path.mkdir(parents=True, exist_ok=True)
+          source = Path("native/android/AJDownloadPlugin.java")
+          if not source.exists():
+              raise SystemExit("AJ TV native download plugin source is missing")
+          (package_path / "AJDownloadPlugin.java").write_text(source.read_text())
+
+          candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one Android MainActivity.java, found {len(candidates)}")
+          activity = candidates[0]
+          content = activity.read_text()
+          if "AJDownloadPlugin.class" not in content:
+              content = content.replace(
+                  "public class MainActivity extends BridgeActivity {",
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
+              )
+              activity.write_text(content)
+          print("Registered AJDownload native plugin:", activity)
+          PY
+
       - name: Configure in-app APK installer access
         run: |
           python3 - <<'PY'
