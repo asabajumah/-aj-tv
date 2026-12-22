@@ -11,8 +11,8 @@ function page(item,type){
  const description=String(item.description||('Watch '+title+' on AJ TV.')).replace(/\s+/g,' ').slice(0,300);
  const image=absoluteHttp(item.poster_url||item.posterUrl||item.cover_url||item.coverUrl||item.image_url||item.logo_url||item.logoUrl)||'https://radio.asabajumah.top/icons/aj-tv-radio.png';
  const routeSlug=slug(name);
- const canonical='https://radio.asabajumah.top/'+type+'/'+routeSlug;
- const appRoute='https://radio.asabajumah.top/'+routeSlug.split('-').map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join('-');
+ const canonical='https://radio.asabajumah.top/'+(type==='movies'?routeSlug:type+'/'+routeSlug);
+
  const premium=truthy(item.is_premium)||truthy(item.premium)||truthy(item.is_paid);
  const video=type==='movies'&&!premium?absoluteHttp(item.video_url||item.stream_url||item.content_url):'';
  const embed=type==='movies'&&!premium?absoluteHttp(item.embed_url||item.video_embed_url):'';
@@ -38,7 +38,7 @@ export default async function handler(req,res){
   if(!['movies','series','tv','radio'].includes(type)||!wanted)return res.status(404).send('Content not found');
   const supabase=db();let rows,error;
   if(type==='movies'||type==='series'){
-   ({data:rows,error}=await supabase.from('aj_movies').select('*').eq('is_published',true).in('content_type',type==='movies'?['movie']:['series']).limit(1000));
+   ({data:rows,error}=await supabase.from('aj_movies').select('*').eq('is_published',true).limit(1000));
   }else if(type==='tv'){
    ({data:rows,error}=await supabase.from('aj_tv_channels').select('*').eq('is_published',true).limit(1000));
   }else{
