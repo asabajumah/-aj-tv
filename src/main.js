@@ -17,7 +17,7 @@ const API='https://de1.api.radio-browser.info/json';
 const serverUrl=path=>'https://radio.asabajumah.top'+path;
 async function fetchApi(path,options){return fetch(serverUrl(path),options)}
 
-const S={page:sessionStorage.getItem('aj-tv-page')||'home',notifications:[],notificationUnread:0,country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],movies:[],series:[],episodes:[],movieWatermark:null,seriesActive:null,trending:[],trendingIndex:0,tvCat:'All',tvCountry:'All',tvSearch:'',tvLimit:80,tvWorldLoaded:false,tvWorldLoading:false,tvWorldError:null,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(JSON.parse(localStorage.getItem('aj-fav')||'[]')),current:null,playing:false,theme:localStorage.getItem('aj-theme')||'dark',prompt:null,searchOpen:false,globalSearch:'',searchStations:[],searchType:'all',profile:null,profileLoading:false,profilePlan:'one_month',deviceStatus:null,paymentWatchTx:null};
+const S={page:sessionStorage.getItem('aj-tv-page')||'home',notifications:[],notificationUnread:0,country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],movies:[],series:[],episodes:[],movieWatermark:null,seriesActive:null,trending:[],vjSections:[],trendingIndex:0,tvCat:'All',tvCountry:'All',tvSearch:'',tvLimit:80,tvWorldLoaded:false,tvWorldLoading:false,tvWorldError:null,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(JSON.parse(localStorage.getItem('aj-fav')||'[]')),current:null,playing:false,theme:localStorage.getItem('aj-theme')||'dark',prompt:null,searchOpen:false,globalSearch:'',searchStations:[],searchType:'all',profile:null,profileLoading:false,profilePlan:'one_month',deviceStatus:null,paymentWatchTx:null};
 function randomChannels(items,count){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,count)}
 function refreshChannelPicks(){S.homePicks=randomChannels(S.tv,12);S.homeVisibleCount=1;const filtered=S.tv.filter(c=>(S.tvCat==='All'||c.category===S.tvCat)&&(S.tvCountry==='All'||c.country===S.tvCountry)&&(!S.tvSearch||cleanChannelName(c.name).toLowerCase().includes(S.tvSearch.toLowerCase())));S.tvTotal=filtered.length;S.tvPicks=filtered.slice(0,S.tvLimit);}
 function refreshHomeDiscovery(){S.homeTvPicks=randomChannels((S.tv||[]).filter(x=>x&&x.name&&(x.streamUrl||x.embedUrl)),12);S.homeRadioPicks=randomChannels((S.stations||[]).filter(x=>x&&x.name&&x.url_resolved),12);S.homeDiscoveryUpdatedAt=Date.now();}
@@ -90,7 +90,7 @@ async function loadMovies(){
  S.catalogErrors={...(S.catalogErrors||{}),movies:String(lastError?.message||'Movie catalogue unavailable')};
  return S.movies||[];
 }
-async function loadTrending(){try{const r=await fetchApi('/api/trending',{cache:'no-store'});if(!r.ok)throw Error('Trending unavailable');const d=await r.json();S.trending=Array.isArray(d.items)?d.items:[]}catch{S.trending=[]}S.trendingIndex=0;}
+async function loadTrending(){try{const r=await fetchApi('/api/trending',{cache:'no-store'});if(!r.ok)throw Error('Trending unavailable');const d=await r.json();S.trending=Array.isArray(d.items)?d.items:[];S.vjSections=Array.isArray(d.vjSections)?d.vjSections:[]}catch{S.trending=[];S.vjSections=[]}S.trendingIndex=0;}
 async function checkForAppUpdate(){
  if(!Capacitor.isNativePlatform())return;
  const platform=Capacitor.getPlatform();
