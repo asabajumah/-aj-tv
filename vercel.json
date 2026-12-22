@@ -84,7 +84,7 @@
     },
     {
       "source": "/download/ajtvappadmin",
-      "destination": "/download/ajtvappadmin.html"
+      "destination": "/download/ajtvappadmin/index.html"
     },
     {
       "source": "/download/ajtvappadmin/",
