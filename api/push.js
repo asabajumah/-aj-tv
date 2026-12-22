@@ -25,7 +25,7 @@ export default async function handler(req,res){
    const title=appType==='aj_tv_admin'?'AJ TV Admin update available':'AJ TV app update available';
    const appLabel=appType==='aj_tv_admin'?'AJ TV Admin':'AJ TV';
    const targetUrl=appType==='aj_tv_admin'?'/download/ajtvappadmin/':'/download/ajtvapp/';
-   const releaseTagPattern=new RegExp('^'+prefix+'-v\\d+\\.\\d+\\.\\d+\\.\\d+-build-\\d+$','i');
+   const releaseTagPattern=appType==='aj_tv_admin'?/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+-build-\d+$/i:/^aj-tv-v\d+\.\d+\.\d+\.\d+-build-\d+$/i;
    if(!releaseTagPattern.test(tag)||!version||!Number.isInteger(buildCode)||buildCode<1)return json(res,400,{error:'Valid app release metadata is required.'});
    const githubToken=String(process.env.GITHUB_TOKEN||'');
    if(!githubToken)return json(res,503,{error:'Release verification is not configured on the server.'});
