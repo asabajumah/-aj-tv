@@ -36,9 +36,9 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
  let data={title:'AJ TV update',body:'New content is available.',url:'/'};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- event.waitUntil(self.registration.showNotification(data.title||'AJ TV update',{body:data.body||'New content is available.',icon:data.icon||'/icons/aj-tv-radio.png',badge:data.badge||'/icons/aj-tv-radio.png',data:{url:data.url||'/'},vibrate:[100,50,100]}));
+ event.waitUntil(self.registration.showNotification(data.title||'AJ TV update',{body:data.body||'New content is available.',icon:data.icon||'/icons/aj-tv-radio.png',badge:data.badge||'/icons/aj-tv-radio.png',data:{url:data.url||'/',content_id:data.content_id||'',content_type:data.content_type||''},vibrate:[100,50,100]}));
 });
 self.addEventListener('notificationclick',event=>{
- event.notification.close();const target=new URL(event.notification.data?.url||'/',self.location.origin).href;
+ event.notification.close();const data=event.notification.data||{};const target=new URL(data.content_id?'/?aj-open-content='+encodeURIComponent(data.content_id)+'&type='+encodeURIComponent(data.content_type||'movie'):(data.url||'/'),self.location.origin).href;
  event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{for(const client of list){if(new URL(client.url).origin===self.location.origin){client.navigate(target);return client.focus()}}return clients.openWindow(target)}));
 });
