@@ -33,24 +33,46 @@ export default async function handler(req,res){
    const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
    const userIds=(users.users||[]).map(u=>u.id);
    for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,notification_type:'announcement'}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}
-   let fcmSent=0,fcmFailed=0,fcmConfigured=!!process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+   let fcmSent=0,fcmFailed=0,fcmConfigured=!!(process.env.GOOGLE_CLOUD_PROJECT_ID&&process.env.GOOGLE_CLOUD_PROJECT_NUMBER&&process.env.GOOGLE_WIF_POOL_ID&&process.env.GOOGLE_WIF_PROVIDER_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL);
    if(fcmConfigured){
     try{
-     const {getApps,initializeApp,cert}=await import('firebase-admin/app');
-     const {getMessaging}=await import('firebase-admin/messaging');
-     let app=getApps().find(x=>x.name==='aj-tv-push');
-     if(!app){const credentials=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);app=initializeApp({credential:cert(credentials)},'aj-tv-push')}
+     const {getVercelOidcToken}=await import('@vercel/oidc');
+     const {ExternalAccountClient}=await import('google-auth-library');
+     const projectNumber=process.env.GOOGLE_CLOUD_PROJECT_NUMBER;
+     const poolId=process.env.GOOGLE_WIF_POOL_ID;
+     const providerId=process.env.GOOGLE_WIF_PROVIDER_ID;
+     const serviceAccount=process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+     const authClient=ExternalAccountClient.fromJSON({
+      type:'external_account',
+      audience:`//iam.googleapis.com/projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`,
+      subject_token_type:'urn:ietf:params:oauth:token-type:jwt',
+      token_url:'https://sts.googleapis.com/v1/token',
+      service_account_impersonation_url:`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccount}:generateAccessToken`,
+      subject_token_supplier:{getSubjectToken:()=>getVercelOidcToken()}
+     });
+     if(!authClient)throw Error('Google workload identity configuration is incomplete.');
+     const access=await authClient.getAccessToken();
+     const accessToken=typeof access==='string'?access:access?.token;
+     if(!accessToken)throw Error('Google Cloud did not issue an FCM access token.');
      const {data:tokens,error:tokenError}=await supabase.from('aj_fcm_tokens').select('id,token');if(tokenError)throw tokenError;
-     const messaging=getMessaging(app);
-     for(let i=0;i<(tokens||[]).length;i+=500){
-      const batch=tokens.slice(i,i+500);
-      if(!batch.length)continue;
-      const result=await messaging.sendEachForMulticast({tokens:batch.map(x=>x.token),notification:{title,body:message},data:{url,notification_type:'announcement'},android:{priority:'high',notification:{channelId:'aj-tv-updates',sound:'default'}}});
-      fcmSent+=result.successCount;fcmFailed+=result.failureCount;
-      const dead=batch.filter((row,index)=>{const code=result.responses[index]?.error?.code;return code==='messaging/registration-token-not-registered'||code==='messaging/invalid-registration-token'}).map(x=>x.id);
-      if(dead.length)await supabase.from('aj_fcm_tokens').delete().in('id',dead);
+     const dead=[];
+     for(let i=0;i<(tokens||[]).length;i+=100){
+      const batch=tokens.slice(i,i+100);
+      const results=await Promise.all(batch.map(async row=>{
+       try{
+        const response=await fetch(`https://fcm.googleapis.com/v1/projects/${process.env.GOOGLE_CLOUD_PROJECT_ID}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({message:{token:row.token,notification:{title,body:message},data:{url,notification_type:'announcement'},android:{priority:'HIGH',notification:{channel_id:'aj-tv-updates',sound:'default'}}}})});
+        const result=await response.json().catch(()=>({}));
+        if(response.ok)return {ok:true};
+        const errorCode=result?.error?.details?.find(x=>x.errorCode)?.errorCode||result?.error?.status||'';
+        if(errorCode==='UNREGISTERED'||errorCode==='INVALID_ARGUMENT'&&String(result?.error?.message||'').toLowerCase().includes('registration token'))dead.push(row.id);
+        console.error('AJ TV FCM send failed:',response.status,result?.error?.message||errorCode||'Unknown FCM error');
+        return {ok:false};
+       }catch(error){console.error('AJ TV FCM request failed:',error?.message||error);return {ok:false}}
+      }));
+      fcmSent+=results.filter(x=>x.ok).length;fcmFailed+=results.filter(x=>!x.ok).length;
      }
-    }catch(error){fcmConfigured=false;console.error('AJ TV FCM delivery failed:',error?.message||error)}
+     if(dead.length)await supabase.from('aj_fcm_tokens').delete().in('id',dead);
+    }catch(error){fcmConfigured=false;console.error('AJ TV FCM authentication/delivery failed:',error?.message||error)}
    }
    if(!pushReady&&!fcmConfigured)return json(res,200,{ok:true,sent:0,failed:0,fcmSent,fcmFailed,inAppSent:userIds.length,pushConfigured:false,fcmConfigured:false});
    const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
