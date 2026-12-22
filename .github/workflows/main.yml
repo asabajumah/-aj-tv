@@ -544,6 +544,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Send AJ TV release announcement to registered devices
+        continue-on-error: true
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655'
         run: |
           curl --fail-with-body --silent --show-error \
