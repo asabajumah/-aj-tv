@@ -46,7 +46,7 @@ export default async function handler(req,res){
    }
    const vjSections=[...vjMap.values()].filter(vj=>vj.movieCount>=50)
     .sort((a,b)=>b.allTimeViews-a.allTimeViews||b.movieCount-a.movieCount||a.name.localeCompare(b.name))
-    .map((vj,index)=>({...vj,rank:index+1,movies:vj.movies.sort((a,b)=>b.views-a.views||a.title.localeCompare(b.title)).slice(0,12)}));
+    .map((vj,index)=>({...vj,rank:index+1,movies:vj.movies.sort((a,b)=>b.views-a.views||a.title.localeCompare(b.title)).slice(0,18)}));
    return json(res,200,{windowHours:24,items:trending,vjSections});
   }
   res.setHeader('Allow','GET, POST');return json(res,405,{error:'Method not allowed.'});
