@@ -12,8 +12,9 @@ export default async function handler(req,res){
   if(req.method==='POST'&&action==='native-subscribe'){
    const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
    const input=await body(req),token=String(input.token||'').trim();
+   if(String(input.platform||'').toLowerCase()!=='android')return json(res,400,{error:'Native Firebase tokens are accepted only from Android devices.'});
    if(token.length<40||token.length>4096)return json(res,400,{error:'Invalid Firebase device token'});
-   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform:String(input.platform||'android').slice(0,20),device_id:String(input.deviceId||'').slice(0,100),device_label:String(input.deviceLabel||'AJ TV device').slice(0,120),updated_at:new Date().toISOString()},{onConflict:'token'});
+   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform:'android',device_id:String(input.deviceId||'').slice(0,100),device_label:String(input.deviceLabel||'AJ TV device').slice(0,120),updated_at:new Date().toISOString()},{onConflict:'token'});
    if(error)throw error;
    return json(res,200,{ok:true});
   }
