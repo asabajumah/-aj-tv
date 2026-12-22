@@ -434,7 +434,6 @@ async function enableNativeAjPush(requestPermission=true){
   }
   let permission=await PushNotifications.checkPermissions();
   if(permission.receive!=='granted'&&requestPermission)permission=await PushNotifications.requestPermissions();
-  if(permission.receive!=='granted'&&!requestPermission)return;
   if(permission.receive!=='granted'){
    if(permission.receive==='denied'){
     localStorage.removeItem('aj-native-push-prompt-choice');
