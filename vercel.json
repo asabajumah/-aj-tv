@@ -2,28 +2,113 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    {"source":"/about","destination":"/about.html"},
-    {"source":"/contact","destination":"/contact.html"},
-    {"source":"/privacy-policy","destination":"/privacy-policy.html"},
-    {"source":"/terms","destination":"/terms.html"},
-    {"source":"/copyright","destination":"/copyright.html"},
-    {"source":"/content-complaints","destination":"/content-complaints.html"},
-    {"source":"/advertising","destination":"/advertising.html"},
-    {"source":"/cookie-policy","destination":"/cookie-policy.html"},
-    {"source":"/disclaimer","destination":"/disclaimer.html"},
-    {"source":"/download","destination":"/download/ajtvapp.html"},
-    {"source":"/download/android","destination":"/download/android.html"},
-    {"source":"/download/iphone","destination":"/download/iphone.html"},
-    {"source":"/download/","destination":"/download/ajtvapp.html"},
-    {"source":"/iphone-preview","destination":"/iphone-preview.html"},
-    {"source":"/download/ajtvapp","destination":"/download/ajtvapp.html"},
-    {"source":"/download/ajtvapp/","destination":"/download/ajtvapp.html"},
-    {"source":"/download/ajtvappadmin","destination":"/download/ajtvappadmin.html"},
-    {"source":"/download/ajtvappadmin/","destination":"/download/ajtvappadmin.html"},
-    {"source":"/api/admin-app-update","destination":"/api/catalog?type=admin-app-update"},
-    {"source":"/api/config","destination":"/api/catalog?type=config"},
-    {"source":"/api/app-update","destination":"/api/catalog?type=app-update"},
-    {"source":"/api/ios-app-update","destination":"/api/catalog?type=ios-app-update"},
-    {"source":"/api/presence","destination":"/api/notifications?action=presence"}
+    {
+      "source": "/movies/:slug",
+      "destination": "/api/seo?type=movies&slug=:slug"
+    },
+    {
+      "source": "/series/:slug",
+      "destination": "/api/seo?type=series&slug=:slug"
+    },
+    {
+      "source": "/tv/:slug",
+      "destination": "/api/seo?type=tv&slug=:slug"
+    },
+    {
+      "source": "/radio/:slug",
+      "destination": "/api/seo?type=radio&slug=:slug"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy-policy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/copyright",
+      "destination": "/copyright.html"
+    },
+    {
+      "source": "/content-complaints",
+      "destination": "/content-complaints.html"
+    },
+    {
+      "source": "/advertising",
+      "destination": "/advertising.html"
+    },
+    {
+      "source": "/cookie-policy",
+      "destination": "/cookie-policy.html"
+    },
+    {
+      "source": "/disclaimer",
+      "destination": "/disclaimer.html"
+    },
+    {
+      "source": "/download",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
+      "source": "/download/android",
+      "destination": "/download/android.html"
+    },
+    {
+      "source": "/download/iphone",
+      "destination": "/download/iphone.html"
+    },
+    {
+      "source": "/download/",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
+      "source": "/iphone-preview",
+      "destination": "/iphone-preview.html"
+    },
+    {
+      "source": "/download/ajtvapp",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
+      "source": "/download/ajtvapp/",
+      "destination": "/download/ajtvapp.html"
+    },
+    {
+      "source": "/download/ajtvappadmin",
+      "destination": "/download/ajtvappadmin.html"
+    },
+    {
+      "source": "/download/ajtvappadmin/",
+      "destination": "/download/ajtvappadmin.html"
+    },
+    {
+      "source": "/api/admin-app-update",
+      "destination": "/api/catalog?type=admin-app-update"
+    },
+    {
+      "source": "/api/config",
+      "destination": "/api/catalog?type=config"
+    },
+    {
+      "source": "/api/app-update",
+      "destination": "/api/catalog?type=app-update"
+    },
+    {
+      "source": "/api/ios-app-update",
+      "destination": "/api/catalog?type=ios-app-update"
+    },
+    {
+      "source": "/api/presence",
+      "destination": "/api/notifications?action=presence"
+    }
   ]
 }
