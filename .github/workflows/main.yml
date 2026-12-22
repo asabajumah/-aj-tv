@@ -566,6 +566,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Send AJ TV Admin release announcement to registered devices
+        continue-on-error: true
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655') && steps.admin_build.outputs.signed == 'true'
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://radio.asabajumah.top/api/push?action=release-announcement" \
+            -H "Content-Type: application/json" \
+            --data '{"appType":"aj_tv_admin","releaseTag":"aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}","version":"${{ steps.release_versions.outputs.admin_version }}","buildCode":${{ steps.release_versions.outputs.build_code }}}'
+
       - name: Send AJ TV release announcement to registered devices
         continue-on-error: true
         if: github.ref == 'refs/heads/main'
