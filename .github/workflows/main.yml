@@ -300,8 +300,8 @@ jobs:
                   break
 
           patterns = {
-              "aj_tv": re.compile(r"^aj-tv-v(\\d+\\.\\d+\\.\\d+\\.\\d+)(?:-build-\\d+)?$", re.I),
-              "aj_tv_admin": re.compile(r"^aj-tv-admin-v(\\d+\\.\\d+\\.\\d+\\.\\d+)(?:-build-\\d+)?$", re.I),
+              "aj_tv": re.compile(r"^aj-tv-v(\d+\.\d+\.\d+\.\d+)(?:-build-\d+)?$", re.I),
+              "aj_tv_admin": re.compile(r"^aj-tv-admin-v(\d+\.\d+\.\d+\.\d+)(?:-build-\d+)?$", re.I),
           }
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
               base = tuple(int(part) for part in str(fallback[key]).split("."))
@@ -319,12 +319,12 @@ jobs:
               next_version = next_version[:3] + (next_version[3] + 1,)
               value = ".".join(map(str, next_version))
               with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
-                  output_file.write(f"{output}={value}\\n")
+                  output_file.write(f"{output}={value}\n")
               print(f"{key}: latest published={latest}, next={value}")
 
           run_number = int(os.environ["GITHUB_RUN_NUMBER"])
           with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
-              output_file.write(f"build_code={run_number + 1000}\\n")
+              output_file.write(f"build_code={run_number + 1000}\n")
           PY
 
       - name: Set Android app version
