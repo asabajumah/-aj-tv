@@ -22,6 +22,8 @@ export function professionalHome(S, helpers) {
   const movieRail=movies.slice(0,18).map(movieCard).join('');
   const seriesRail=series.slice(0,18).map(m=>helpers.seriesPoster?helpers.seriesPoster(m):'<button class="poster-open" data-series-open="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'"><span class="poster-ribbon">SERIES</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>').join('');
   const tvRail=tv.slice(0,18).map(tvCard).join('');
+  const vjSections=(S.vjSections||[]).map(vj=>'<section class="stream-section vj-stream-section"><div class="stream-section-head vj-section-head"><div class="vj-profile-lockup">'+(vj.avatarUrl?'<img class="vj-profile-picture" src="'+esc(vj.avatarUrl)+'" alt="'+esc(vj.name)+'" loading="lazy" onerror="this.onerror=null;this.src=\'/icons/aj-tv-radio.png\'">':'<span class="vj-profile-picture vj-profile-fallback">VJ</span>')+'<div><span class="stream-eyebrow">RANK #'+esc(vj.rank)+' · '+esc(vj.totalViews)+' ALL-TIME VIEWS</span><h2>Movies by VJ '+esc(vj.name)+'</h2><small>'+esc(vj.movieCount)+' movies · Top '+esc(vj.movies.length)+' most-viewed</small></div></div><span class="vj-rank-pill">#'+esc(vj.rank)+'</span></div><div class="poster-grid home-poster-grid">'+(vj.movies||[]).map(movieCard).join('')+'</div></section>').join('');
+
   const radioRail=radio.slice(0,16).map(radioCard).join('');
   const rail=(title,kicker,items,empty,action)=>'<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">'+kicker+'</span><h2>'+title+'</h2></div><button class="stream-seeall" data-page="'+action+'">See all ›</button></div><div class="poster-grid home-poster-grid">'+(items||empty)+'</div></section>';
   const categoryButtons=['Football','News','Movies','Music','Gospel','Entertainment'].map((x,i)=>'<button class="stream-category" data-interest="'+x.toLowerCase()+'"><span>'+['⚽','◉','▣','♫','✦','✧'][i]+'</span><b>'+x+'</b></button>').join('');
@@ -30,6 +32,7 @@ export function professionalHome(S, helpers) {
     rail('Free movies and series','WATCH FREE',freeRail,'<p class="stream-empty">Free movies and series will appear here when published.</p>','movies')+
     rail('Latest movies on AJ TV','JUST ADDED',movieRail,'<p class="stream-empty">New movies will appear here when published.</p>','movies')+
     rail('Series on AJ TV','SEASONS & EPISODES',seriesRail,'<p class="stream-empty">New series will appear here when published.</p>','series')+
+    vjSections+
     rail('Live TV channels','WATCH LIVE',tvRail,'<p class="stream-empty">TV channels are loading. Please check your connection.</p>','tv')+
     rail('Popular radio stations','LISTEN NOW',radioRail,'<p class="stream-empty">Radio stations are loading.</p>','radio')+
     '<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">FIND SOMETHING TO WATCH</span><h2>Browse categories</h2></div></div><div class="stream-categories">'+categoryButtons+'</div></section>'+
