@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/movies/:slug",
-      "destination": "/api/seo?type=movies&slug=:slug"
+      "destination": "/index.html"
     },
     {
       "source": "/series/:slug",
@@ -111,7 +111,7 @@
       "destination": "/api/notifications?action=presence"
     },
     {
-      "source": "/:slug([A-Za-z][A-Za-z0-9-]*)",
+      "source": "/:slug([A-Z][A-Za-z0-9-]*)",
       "destination": "/index.html"
     }
   ]
