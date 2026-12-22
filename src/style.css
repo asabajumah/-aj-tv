@@ -1047,3 +1047,6 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 .notification-content{display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1}.notification-content>div{min-width:0;flex:1}.notification-poster{width:64px;height:88px;object-fit:cover;border-radius:8px;flex:0 0 64px;background:var(--panel2)}
 @media(max-width:600px){.notification-item{flex-direction:row;align-items:flex-start;flex-wrap:wrap}.notification-item>button{margin-left:76px}}
+
+/* Prevent pinch-to-zoom while keeping normal scrolling. */
+html,body{touch-action:pan-x pan-y;}
