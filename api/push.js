@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import {db,json,body,userFromRequest,adminCookie} from '../lib/aj.js';
+import {sendAjFcmNotification} from '../lib/fcm.js';
 
 function configure(){const pub=process.env.VAPID_PUBLIC_KEY,priv=process.env.VAPID_PRIVATE_KEY;if(!pub||!priv)throw new Error('Push notifications are not configured. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel.');webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',pub,priv);return pub}
 export default async function handler(req,res){
@@ -91,7 +92,8 @@ export default async function handler(req,res){
    let sent=0,failed=0;const expired=[];
    await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url:'/'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
    if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
-   return json(res,200,{ok:true,selected:ids.length,subscribedDevices:(rows||[]).length,sent,failed,withoutPush:Math.max(0,ids.length-new Set((rows||[]).map(x=>x.user_id)).size)});
+   let fcm={configured:false,sent:0,failed:0};try{fcm=await sendAjFcmNotification(supabase,{userIds:ids,title,body:message,url:'/'})}catch(error){console.warn('AJ TV renewal FCM failed:',error?.message||error)}
+   return json(res,200,{ok:true,selected:ids.length,subscribedDevices:(rows||[]).length,sent,failed,fcmSent:fcm.sent||0,fcmFailed:fcm.failed||0,withoutPush:Math.max(0,ids.length-new Set((rows||[]).map(x=>x.user_id)).size)});
   }
   return json(res,405,{error:'Unsupported push action'});
  }catch(e){return json(res,500,{error:e.message||'Push service error'})}
