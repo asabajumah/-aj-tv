@@ -99,17 +99,34 @@ async function appUpdate(req,res){
 async function adminAppUpdate(req,res){
  res.setHeader('Cache-Control','no-store, max-age=0');
  try{
-  const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
-  if(!response.ok)throw new Error('Admin update service returned HTTP '+response.status);
-  const releases=await response.json();
-  const adminCandidates=(releases||[]).filter(item=>!item.draft&&!item.prerelease&&(/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||'')))&&(item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk'))
-   .map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\s*(\d+)/i)?.[1]||String(item.tag_name||'').match(/(\d+)$/)?.[1]||0)})).sort((a,b)=>b._buildCode-a._buildCode);
-  const release=adminCandidates[0];
+  // GitHub paginates releases. Admin releases can be beyond page one because
+  // AJ TV player releases are published between Admin builds.
+  let scanned=[],candidates=[];
+  for(let page=1;page<=10;page++){
+   const url='https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100&page='+page;
+   const response=await fetch(url,{headers:githubHeaders()});
+   if(!response.ok)throw new Error('Admin update service returned HTTP '+response.status);
+   const releases=await response.json();
+   scanned.push(...(releases||[]));
+   const matches=(releases||[]).filter(item=>
+    !item.draft&&!item.prerelease&&
+    (/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||'')))&&
+    (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk')
+   );
+   if(matches.length){
+    candidates=matches.map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\s*(\d+)/i)?.[1]||String(item.tag_name||'').match(/-build-(\d+)$/i)?.[1]||String(item.tag_name||'').match(/(\d+)$/)?.[1]||0)}));
+    break;
+   }
+   if(!Array.isArray(releases)||releases.length<100)break;
+  }
+  candidates.sort((a,b)=>b._buildCode-a._buildCode);
+  const release=candidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV Admin APK has not been published yet.'});return;}
-  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
-  const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvadminapk');
+  const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk');
   if(!apk){json(res,404,{error:'Latest AJ TV Admin APK is not available.'});return;}
-  if(req.query?.download==='1'){
+  const totalDownloads=scanned.filter(item=>/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const download=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('download')==='1'||req.query?.download==='1';
+  if(download){
    const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
    if(!fileResponse.ok)throw new Error('Admin APK download returned HTTP '+fileResponse.status);
    const bytes=Buffer.from(await fileResponse.arrayBuffer());
@@ -157,8 +174,8 @@ export default async function handler(req,res){
    if(error)throw error;return json(res,200,{stations:data||[]});
   }
   if(type==='movies'){
-   const {data,error}=await supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
-   if(error)throw error;return json(res,200,{movies:data||[]});
+   const [{data,error},{data:watermark}]=await Promise.all([supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
+   if(error)throw error;return json(res,200,{movies:data||[],movieWatermark:watermark?.setting_value||null});
   }
   return json(res,400,{error:'Unknown content type'});
  }catch(error){return json(res,500,{error:error.message||'Could not load AJ TV content'});}
