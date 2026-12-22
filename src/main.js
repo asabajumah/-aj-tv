@@ -42,8 +42,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const AJ_APP_LOGO='/icons/aj-tv-radio.png';
 function seoSlug(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'content'}
 function setContentSeoRoute(item,type){if(!item)return;const title=String(item.title||item.name||'AJ TV').trim();const vj=String(item.vj_name||item.vjName||'').trim();const displayTitle=type==='movies'&&vj?title+' by VJ '+vj:title;document.title=displayTitle+' | AJ TV';let description=String(item.description||('Watch '+displayTitle+' on AJ TV.')).replace(/\s+/g,' ').slice(0,300);let meta=document.querySelector('meta[name="description"]');if(meta)meta.content=description;else{meta=document.createElement('meta');meta.name='description';meta.content=description;document.head.append(meta)}}
-function resetContentSeoRoute(){document.title='AJ TV | Radio, TV, Movies and Series';},'', '/')}catch{}document.title='AJ TV | Radio, TV, Movies and Series';const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href=location.origin+'/'}
-
+function resetContentSeoRoute(){document.title='AJ TV | Radio, TV, Movies and Series';}
 function imageCandidate(item,keys){
  for(const key of keys){const value=String(item?.[key]||'').trim();if(!value)continue;try{const url=new URL(value,location.origin);if(url.protocol==='https:'||url.protocol==='http:')return url.href}catch{}}
  return '';
