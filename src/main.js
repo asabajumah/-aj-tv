@@ -429,7 +429,7 @@ async function enableNativeAjPush(requestPermission=true){
    await PushNotifications.addListener('registrationError',error=>notice('AJ TV notification registration failed: '+(error?.error||'Please try again.')));
    await PushNotifications.addListener('pushNotificationReceived',notification=>{notice(notification?.title||'New AJ TV notification');loadNotifications()});
    await PushNotifications.addListener('pushNotificationActionPerformed',action=>{const target=action?.notification?.data?.url||action?.notification?.data?.target_url||'/';if(target.startsWith('/')){location.href=target}else{location.href='/'}});
-   await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, channels and important AJ TV alerts',importance:5,visibility:1,sound:'default',vibration:true});
+   if(Capacitor.getPlatform()==='android')await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, channels and important AJ TV alerts',importance:5,visibility:1,sound:'default',vibration:true});
    ajNativePushListenersReady=true;
   }
   let permission=await PushNotifications.checkPermissions();
