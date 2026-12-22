@@ -14,7 +14,7 @@ export default async function handler(req,res){
    const input=await body(req),token=String(input.token||'').trim();
    if(String(input.platform||'').toLowerCase()!=='android')return json(res,400,{error:'Native Firebase tokens are accepted only from Android devices.'});
    if(token.length<40||token.length>4096)return json(res,400,{error:'Invalid Firebase device token'});
-   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform:'android',device_id:String(input.deviceId||'').slice(0,100),device_label:String(input.deviceLabel||'AJ TV device').slice(0,120),updated_at:new Date().toISOString()},{onConflict:'token'});if(error)throw error;
+   const deviceId=String(input.deviceId||'').slice(0,100);if(deviceId){const {error:oldError}=await supabase.from('aj_fcm_tokens').delete().eq('user_id',user.id).eq('device_id',deviceId).neq('token',token);if(oldError)throw oldError}const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform:'android',device_id:deviceId,device_label:String(input.deviceLabel||'AJ TV device').slice(0,120),updated_at:new Date().toISOString()},{onConflict:'token'});if(error)throw error;
    return json(res,200,{ok:true});
   }
   if(req.method==='POST'&&action==='release-announcement'){
