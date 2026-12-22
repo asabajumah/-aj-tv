@@ -29,3 +29,5 @@ create table if not exists public.aj_release_announcements (
 );
 alter table public.aj_release_announcements enable row level security;
 -- Release announcements are inserted and updated only by the server-side API.
+
+alter table public.aj_notifications add column if not exists image_url text;
