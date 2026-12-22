@@ -5,3 +5,6 @@
 /* Bulk episode editor: keep all 70 entry rows usable on narrow screens. */
 .bulk-episode-row{grid-template-columns:82px minmax(0,1fr) minmax(0,1.6fr) auto!important}
 @media(max-width:620px){.bulk-episode-row{grid-template-columns:76px minmax(0,1fr)!important}.bulk-episode-row .bulk-episode-url{grid-column:1/-1}.bulk-episode-row .bulk-remove-episode{grid-column:2;justify-self:end}}
+
+/* Prevent pinch-to-zoom while keeping normal scrolling. */
+html,body{touch-action:pan-x pan-y;}
