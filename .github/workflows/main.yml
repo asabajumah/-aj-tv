@@ -101,7 +101,7 @@ jobs:
           print("Firebase Android config detected. Project ID:", project_id)
           print("Firebase sender number:", project_number)
           print("AJ TV package present:", has_package)
-          if project_id != "aj-tv-518108" or project_number != "403680364562" or not has_package:
+          if project_id != "aj-tv-51f5c" or project_number != "301690042759" or not has_package:
               print("WARNING: Firebase config does not match the server FCM sender. APK build will continue, but background push delivery will remain unavailable until the GitHub secret is replaced with the correct config.")
           else:
               print("Firebase Android config matches the AJ TV server sender.")
