@@ -80,15 +80,15 @@ jobs:
           root=Path("android/build.gradle")
           text=root.read_text()
           if "com.google.gms:google-services" not in text:
-              match=re.search(r"dependencies\\s*\\{",text)
+              match=re.search(r"dependencies\s*\{",text)
               if not match:
                   raise SystemExit("Could not locate Android root Gradle buildscript dependencies")
-              text=text[:match.end()]+ "\\n        classpath 'com.google.gms:google-services:4.4.2'"+text[match.end():]
+              text=text[:match.end()]+ "\n        classpath 'com.google.gms:google-services:4.4.2'"+text[match.end():]
               root.write_text(text)
           app=Path("android/app/build.gradle")
           text=app.read_text()
           if "com.google.gms.google-services" not in text:
-              text += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              text += "\napply plugin: 'com.google.gms.google-services'\n"
               app.write_text(text)
           print("Firebase Google Services plugin configured for AJ TV.")
           PY
