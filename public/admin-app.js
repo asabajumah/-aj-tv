@@ -101,7 +101,7 @@ async function checkAdminAppUpdate(){
   const installed=Number.parseInt(String(info.build||'0'),10)||0;
   const installedKey='aj-admin-installed-release-build';
   const acknowledged=Number.parseInt(localStorage.getItem(installedKey)||'0',10)||0;
-  const versionParts=value=>String(value||'').match(/\\d+/g)?.map(Number)||[];
+  const versionParts=value=>String(value||'').match(/\d+/g)?.map(Number)||[];
   const compareVersions=(a,b)=>{const x=versionParts(a),y=versionParts(b);if(!x.length||!y.length)return null;for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1}return 0};
   const versionComparison=compareVersions(release.version,info.version);
   if(!latest&&!release.version)return;
