@@ -8,10 +8,10 @@ export default async function handler(req, res) {
     });
     if (!response.ok) throw new Error('Could not read AJ TV releases');
     const releases = await response.json();
-    const isAjTvRelease = item => /^aj-tv-v\\d+\\.\\d+\\.\\d+\\.\\d+-build-\\d+$/i.test(item.tag_name || '');
+    const isAjTvRelease = item => /^aj-tv-v\d+\.\d+\.\d+\.\d+-build-\d+$/i.test(item.tag_name || '');
     const apkName = name => String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'ajtvapk';
     const candidates = releases.filter(item => isAjTvRelease(item) && (item.assets || []).some(asset => apkName(asset.name)));
-    const buildCode = item => Number((item.body || '').match(/Build code:\\s*(\\d+)/i)?.[1] || 0);
+    const buildCode = item => Number((item.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0);
     candidates.sort((a, b) => buildCode(b) - buildCode(a) || String(b.published_at || '').localeCompare(String(a.published_at || '')));
     const release = candidates[0];
     if (!release) return res.status(404).json({ error: 'No AJ TV APK release has been published yet.' });
