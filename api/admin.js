@@ -23,7 +23,7 @@ async function audit(supabase,actor,action,targetType,targetId,details){
 async function notifyPublishedContent(supabase,{title,body,url,image,type='content',relatedId=null}){
   const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
   const userIds=(users.users||[]).map(u=>u.id);
-  for(let i=0;i<userIds.length;i+=500){const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,notification_type:type,related_id:relatedId}));if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}}
+  for(let i=0;i<userIds.length;i+=500){const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,image_url:image||null,notification_type:type,related_id:relatedId}));if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}}
   let webSent=0,webFailed=0;
   if(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY){
    try{webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);const {data:subs,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;const expired=[];await Promise.all((subs||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png',...(image?{image}:{})}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired)}catch(e){console.warn('AJ TV web push:',e?.message||e)}
