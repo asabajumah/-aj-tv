@@ -107,7 +107,7 @@ async function checkAdminAppUpdate(){
   if(!latest&&!release.version)return;
   // The installed version name is authoritative when Android's build number
   // is missing or stale. Never announce the exact same version again.
-  if(versionComparison===0||versionComparison===-1|| (latest&&installed>=latest)){
+  if(versionComparison===0||versionComparison===-1||(versionComparison===null&&latest&&installed>=latest)){
    if(latest>acknowledged)localStorage.setItem(installedKey,String(latest));
    return;
   }
