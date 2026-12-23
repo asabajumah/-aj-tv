@@ -4,8 +4,6 @@ alter table public.aj_movies
   add column if not exists access_type text not null default 'premium',
   add column if not exists upload_mode text not null default 'full';
 
-alter table public.aj_movies alter column is_premium set default true;
-
 do $$ begin
   if not exists (select 1 from pg_constraint where conname='aj_movies_access_type_check') then
     alter table public.aj_movies add constraint aj_movies_access_type_check check (access_type in ('free','premium'));
@@ -40,7 +38,7 @@ $$;
 revoke all on function public.aj_tv_record_view(uuid) from public, anon, authenticated;
 grant execute on function public.aj_tv_record_view(uuid) to service_role;
 
-create or replace view public.aj_vj_section_stats as
+create or replace view public.aj_vj_section_stats with (security_invoker = true) as
 select
   m.vj_name,
   count(*)::integer as movie_count,
