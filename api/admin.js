@@ -250,7 +250,7 @@ export default async function handler(req,res){
      const label=contentType==='episode'?'S'+movie.season_number+' E'+movie.episode_number+' · ':'';
      const message=(movie.vj_name?'VJ '+movie.vj_name+' · ':'')+label+movie.title+' is now available.'+(movie.description?' '+movie.description.slice(0,180):'');
      const target=contentType==='series'?'/?aj_series='+encodeURIComponent(result.id):contentType==='episode'?'/?aj_episode='+encodeURIComponent(result.id):'/?aj_movie='+encodeURIComponent(result.id);
-     await sendAudienceNotification(supabase,{title,body:message,targetUrl:target,imageUrl:movie.poster_url,type:'new_content',category:contentType==='episode'||contentType==='movie'?'movies':'movies',relatedId:result.id});
+     await sendAudienceNotification(supabase,{title,body:message,targetUrl:target,imageUrl:movie.poster_url,type:'new_content',category:'movies',relatedId:result.id});
     }
     return json(res,200,{ok:true,movie:result});
    }
