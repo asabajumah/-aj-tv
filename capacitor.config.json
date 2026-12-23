@@ -7,5 +7,16 @@
     "cleartext": false,
     "androidScheme": "https",
     "errorPath": "offline.html"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert",
+        "banner",
+        "list"
+      ]
+    }
   }
 }
