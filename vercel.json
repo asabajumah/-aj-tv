@@ -114,5 +114,10 @@
       "source": "/:slug([A-Z][A-Za-z0-9-]*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }
