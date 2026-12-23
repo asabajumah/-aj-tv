@@ -5,7 +5,7 @@ async function vjSections(supabase){
  if(movieError)throw movieError;
  const movies=(movieRows||[]).filter(x=>String(x.vj_name||'').trim());
  const {data:vjRows,error:vjError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').order('name',{ascending:true});if(vjError)throw vjError;
- const events=[];for(let offset=0;offset<100000;offset+=1000){const {data,error}=await supabase.from('aj_play_events').select('content_id').eq('content_type','movie').range(offset,offset+999);if(error)throw error;events.push(...(data||[]));if(!data||data.length<1000)break;}
+ const events=[];for(let offset=0;;offset+=1000){const {data,error}=await supabase.from('aj_play_events').select('content_id').eq('content_type','movie').range(offset,offset+999);if(error)throw error;events.push(...(data||[]));if(!data||data.length<1000)break;}
  const counts=new Map();for(const event of events){const id=String(event.content_id||'').replace(/^movie-/,'');if(id)counts.set(id,(counts.get(id)||0)+1)}
  const profiles=new Map((vjRows||[]).map(x=>[String(x.name||'').trim().toLowerCase(),x]));const groups=new Map();
  for(const movie of movies){const name=String(movie.vj_name||'').trim(),key=name.toLowerCase();if(!groups.has(key))groups.set(key,{name,profile:profiles.get(key)||null,movies:[],totalViews:0});const views=counts.get(String(movie.id))||0;const group=groups.get(key);group.movies.push({...movie,views});group.totalViews+=views;}
