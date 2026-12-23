@@ -1,5 +1,9 @@
 # AJ TV — Radio & Television
 
+> **Current repository version: 2.1.1**  
+> Last documentation update: 23 December 2026  
+> Android application ID: `top.asabajumah.ajradiotv`
+
 AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build and a Capacitor-based Android APK workflow.
 
 ## Current features
