@@ -33,7 +33,10 @@ export default async function handler(req,res){
    const releaseResponse=await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/tags/'+encodeURIComponent(tag),{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+githubToken,'X-GitHub-Api-Version':'2022-11-28'}});
    if(!releaseResponse.ok)return json(res,403,{error:'A published GitHub release is required before an announcement can be sent.'});
    const verifiedRelease=await releaseResponse.json();
+   const tagVersion=tag.match(/-v(\\d+\\.\\d+\\.\\d+\\.\\d+)-build-(\\d+)$/i);
+   const publishedBuildCode=Number((verifiedRelease.body||'').match(/Build code:\\s*([0-9]+)/i)?.[1]||0);
    const hasApk=(verifiedRelease.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===assetName);
+   if(verifiedRelease.tag_name!==tag||!tagVersion||tagVersion[1]!==version||publishedBuildCode!==buildCode)return json(res,403,{error:'Release version or build code does not match the published GitHub release.'});
    if(verifiedRelease.draft||verifiedRelease.prerelease||!verifiedRelease.published_at||!hasApk)return json(res,403,{error:'The published release does not contain the required APK.'});
    let {data:claim,error:claimError}=await supabase.from('aj_release_announcements').insert({release_tag:tag,app_type:appType,version,build_code:buildCode,target_url:targetUrl,status:'processing'}).select().maybeSingle();
    if(claimError&&claimError.code!=='23505')throw claimError;
