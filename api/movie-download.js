@@ -52,6 +52,8 @@ export default async function handler(req,res){
   const host=(zone.Hostnames||[]).find(x=>x.IsSystemHostname&&/\.b-cdn\.net$/i.test(String(x.Value||'')))?.Value||(zone.Hostnames||[]).find(x=>/\.b-cdn\.net$/i.test(String(x.Value||'')))?.Value;
   if(!host)return json(res,502,{error:'No Bunny CDN hostname is configured for this video library.'});
   const target='https://'+host+'/'+encodeURIComponent(videoId)+'/play_'+resolution+'p.mp4';
+  const wantsJson=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('json')==='1';
+  if(wantsJson)return json(res,200,{download_url:target,resolution:resolution+'p',watermarked:true});
   res.statusCode=302;res.setHeader('Location',target);return res.end();
  }catch(error){console.error('AJ TV watermarked movie download:',error);return json(res,500,{error:'Could not prepare the AJ TV watermarked download. Please try again later.'});}
 }
