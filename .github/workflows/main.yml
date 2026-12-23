@@ -377,32 +377,24 @@ jobs:
       - name: Notify AJ TV users about the new app release
         continue-on-error: true
         env:
-          AJTV_RELEASE_WEBHOOK_SECRET: ${{ secrets.AJTV_RELEASE_WEBHOOK_SECRET }}
           AJTV_RELEASE_TAG: aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}
           AJTV_RELEASE_VERSION: ${{ steps.release_versions.outputs.app_version }}
         run: |
-          if [ -z "${AJTV_RELEASE_WEBHOOK_SECRET:-}" ]; then
-            echo "AJTV_RELEASE_WEBHOOK_SECRET is not configured; skipping app-update notifications."
-            exit 0
-          fi
           python3 - <<'PY'
           import json, os, urllib.request
           payload = {
-            "title": "AJ TV app update available",
-            "body": "AJ TV version " + os.environ["AJTV_RELEASE_VERSION"] + " is ready. Tap to view and install the latest update.",
-            "url": "/download/ajtvapp",
-            "releaseTag": os.environ["AJTV_RELEASE_TAG"]
+            "releaseTag": os.environ["AJTV_RELEASE_TAG"],
+            "version": os.environ["AJTV_RELEASE_VERSION"]
           }
           request = urllib.request.Request(
             "https://radio.asabajumah.top/api/push?action=release-notification",
             data=json.dumps(payload).encode(),
-            headers={"Content-Type":"application/json","X-AJTV-Release-Secret":os.environ["AJTV_RELEASE_WEBHOOK_SECRET"]},
+            headers={"Content-Type":"application/json"},
             method="POST"
           )
           with urllib.request.urlopen(request, timeout=30) as response:
             print(response.status, response.read().decode())
           PY
-
 
 
       - name: Build signed AJ TV Admin Android app

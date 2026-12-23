@@ -43,11 +43,17 @@ export default async function handler(req,res){
    return json(res,200,{ok:true,...result,pushConfigured:result.webSent+result.fcmSent>0});
   }
   if(req.method==='POST'&&action==='release-notification'){
-   const secret=String(process.env.AJTV_RELEASE_WEBHOOK_SECRET||'');
-   const supplied=String(req.headers['x-ajtv-release-secret']||req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
-   if(!secret||supplied!==secret)return json(res,401,{error:'Invalid release notification authorization.'});
-   const input=await body(req);
-   const result=await sendAudienceNotification(supabase,{title:String(input.title||'AJ TV app update available').slice(0,100),body:String(input.body||'A new AJ TV app update is ready. Tap to view and install it.').slice(0,240),targetUrl:'/download/ajtvapp',imageUrl:String(input.image||''),type:'app_update',category:'app_updates',relatedId:String(input.releaseTag||'')||null});
+   const input=await body(req),tag=String(input.releaseTag||'');
+   if(!/^aj-tv-v\d+\.\d+\.\d+-build-\d+$/.test(tag))return json(res,400,{error:'Invalid AJ TV release tag.'});
+   const githubToken=process.env.GITHUB_TOKEN;
+   if(!githubToken)return json(res,503,{error:'GitHub release verification is not configured.'});
+   const releaseResponse=await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/tags/'+encodeURIComponent(tag),{headers:{Authorization:'Bearer '+githubToken,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+   if(!releaseResponse.ok)return json(res,403,{error:'This AJ TV release could not be verified.'});
+   const release=await releaseResponse.json();
+   const hasApk=(release.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvapk');
+   if(release.draft||release.prerelease||release.target_commitish!=='main'||!hasApk)return json(res,403,{error:'Only published AJ TV main-branch APK releases can trigger app-update notifications.'});
+   const version=String(input.version||'').slice(0,32);
+   const result=await sendAudienceNotification(supabase,{title:'AJ TV app update available',body:'AJ TV version '+(version||tag)+' is ready. Tap to view and install the latest update.',targetUrl:'/download/ajtvapp',imageUrl:String(input.image||''),type:'app_update',category:'app_updates',relatedId:tag});
    return json(res,200,{ok:true,...result});
   }
   if(req.method==='POST'&&action==='renewal-reminder'){
