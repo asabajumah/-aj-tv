@@ -317,7 +317,7 @@ body:has(.iptv-player-modal){overflow:hidden}
 .nav-account{padding:12px 15px;font-size:12px}
 .nav-account svg,.mobile-account svg{width:18px;height:18px}
 .mobile-account{flex-direction:column;justify-content:center;gap:4px;min-width:55px;font-size:9px}
-@media(max-width:650px){.top{gap:8px}.brand span{display:none}.header-search{padding:9px 10px;gap:7px}.header-search input{font-size:11px}.top-actions{gap:5px}.account-link{display:none}.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:650px){.top{gap:8px}.brand span{display:flex}.header-search{padding:9px 10px;gap:7px}.header-search input{font-size:11px}.top-actions{gap:5px}.account-link{display:none}.mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 
 /* Compact AJ TV header search and profile navigation */
@@ -1053,3 +1053,13 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 /* AJ TV player casting control */
 .player-tool-btn.is-casting{border-color:#ff9b76;background:#ff704b;color:#fff}.player-tool-btn[hidden]{display:none!important}
+
+
+/* Refined AJ TV wordmark */
+.brand-wordmark{gap:12px;padding:4px 8px 4px 0}
+.brand-wordmark .brand-logo{width:44px;height:44px;padding:3px;border-radius:13px;background:linear-gradient(145deg,#122b49,#06101f);box-shadow:0 4px 14px #0002}
+.brand-wordmark .brand-copy{display:flex;flex-direction:column;gap:3px;line-height:1.05;white-space:nowrap}
+.brand-wordmark .brand-copy b{font-family:Manrope,Arial,sans-serif;font-size:21px;font-weight:900;letter-spacing:-.055em;background:linear-gradient(110deg,#fff 5%,#7ecbff 55%,#35d6c1 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-wordmark .brand-copy small{font-size:8px;font-weight:800;letter-spacing:.13em;color:var(--muted)}
+:root[data-theme="light"] .brand-wordmark .brand-copy b{background:linear-gradient(110deg,#123c68,#087bd2 58%,#079b91);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(max-width:650px){.brand-wordmark .brand-copy b{font-size:19px}.brand-wordmark .brand-copy small{font-size:7px;letter-spacing:.09em}}
