@@ -53,7 +53,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile']);
+  const ownerOnly=new Set(['movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -93,6 +93,21 @@ export default async function handler(req,res){
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
   }
+  if(req.method==='GET'&&action==='movie-analytics'){
+   const period=String(requestUrl.searchParams.get('period')||req.query?.period||'today');
+   const now=new Date(),start=new Date(now);
+   if(period==='yesterday'){start.setUTCHours(0,0,0,0);start.setUTCDate(start.getUTCDate()-1)}
+   else if(period==='week')start.setTime(now.getTime()-7*86400000);
+   else if(period==='month')start.setTime(now.getTime()-30*86400000);
+   else start.setUTCHours(0,0,0,0);
+   const end=period==='yesterday'?new Date(start.getTime()+86400000):now;
+   let rows=[],offset=0;
+   while(offset<100000){const {data,error}=await supabase.from('aj_play_events').select('content_type,content_id,title,created_at').eq('content_type','movie').gte('created_at',start.toISOString()).lt('created_at',end.toISOString()).order('created_at',{ascending:false}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break;offset+=1000}
+   const grouped=new Map();for(const row of rows){const id=String(row.content_id||'');if(!id)continue;const item=grouped.get(id)||{content_id:id,title:row.title||'Untitled',content_type:'movie',plays:0,last_played:row.created_at};item.plays++;if(new Date(row.created_at)>new Date(item.last_played))item.last_played=row.created_at;grouped.set(id,item)}
+   const items=[...grouped.values()].sort((x,y)=>y.plays-x.plays||new Date(y.last_played)-new Date(x.last_played));
+   return json(res,200,{period,from:start.toISOString(),to:end.toISOString(),totalPlays:rows.length,items});
+  }
+  
   if(req.method==='POST'&&action==='verify-payment'){
    const input=await body(req),paymentId=String(input.paymentId||'');
    if(!paymentId)return json(res,400,{error:'Payment ID is required.'});
