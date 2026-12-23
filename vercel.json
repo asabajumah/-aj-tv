@@ -56,7 +56,7 @@
     },
     {
       "source": "/download",
-      "destination": "/download/ajtvapp.html"
+      "destination": "/download/ajtvapp/index.html"
     },
     {
       "source": "/download/android",
@@ -68,7 +68,7 @@
     },
     {
       "source": "/download/",
-      "destination": "/download/ajtvapp.html"
+      "destination": "/download/ajtvapp/index.html"
     },
     {
       "source": "/iphone-preview",
@@ -76,19 +76,19 @@
     },
     {
       "source": "/download/ajtvapp",
-      "destination": "/download/ajtvapp.html"
+      "destination": "/download/ajtvapp/index.html"
     },
     {
       "source": "/download/ajtvapp/",
-      "destination": "/download/ajtvapp.html"
+      "destination": "/download/ajtvapp/index.html"
     },
     {
       "source": "/download/ajtvappadmin",
-      "destination": "/download/ajtvappadmin.html"
+      "destination": "/download/ajtvappadmin/index.html"
     },
     {
       "source": "/download/ajtvappadmin/",
-      "destination": "/download/ajtvappadmin.html"
+      "destination": "/download/ajtvappadmin/index.html"
     },
     {
       "source": "/api/admin-app-update",
