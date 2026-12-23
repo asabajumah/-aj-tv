@@ -224,6 +224,9 @@ export default async function handler(req,res){
     movie.is_premium=contentType==='episode'?(input.isPremium===undefined?true:!!input.isPremium):!!input.isPremium;
     movie.access_type=movie.is_premium?'premium':'free';
     movie.upload_mode=input.uploadMode==='parts'?'parts':'full';
+    const suppliedParts=Array.isArray(input.parts)?input.parts:[];movie.parts=movie.upload_mode==='parts'?suppliedParts.map((part,index)=>({part_number:Number(part.part_number)||index+1,title:String(part.title||('Part '+(index+1))).slice(0,80),video_url:String(part.video_url||'').trim()})).filter(part=>/^https:\/\//i.test(part.video_url)):[];
+    if(movie.upload_mode==='parts'&&movie.parts.length<2)return json(res,400,{error:'Upload at least two movie parts to Bunny Stream before saving.'});
+    if(movie.upload_mode==='parts')movie.video_url=movie.parts[0].video_url;
     if(!movie.title)return json(res,400,{error:'A title is required.'});
     if(movie.vj_name&&contentType!=='episode'){
      let duplicateQuery=supabase.from('aj_movies').select('id,title').ilike('title',movie.title).ilike('vj_name',movie.vj_name).eq('content_type',contentType).limit(1);
@@ -233,6 +236,7 @@ export default async function handler(req,res){
     }
 
     if(contentType!=='series'&&!movie.video_url)return json(res,400,{error:'Add an authorized playback URL for a movie or episode.'});
+    if(contentType!=='movie'&&movie.upload_mode==='parts')return json(res,400,{error:'Parts mode is available for full movies only.'});
     if(contentType==='episode'&&(!movie.series_id||!movie.episode_number||movie.episode_number<1||!movie.season_number||movie.season_number<1))return json(res,400,{error:'Select a series and enter valid season and episode numbers.'});
     if(contentType==='episode'){const {data:parent,error:parentError}=await supabase.from('aj_movies').select('id,content_type').eq('id',movie.series_id).maybeSingle();if(parentError)throw parentError;if(!parent||parent.content_type!=='series')return json(res,400,{error:'The selected series could not be found.'});}
     if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
