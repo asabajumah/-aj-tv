@@ -1033,3 +1033,8 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-footer-links a:hover{color:var(--blue);text-decoration:underline}
 
 .aj-movie-watermark{position:absolute;top:12px;left:12px;z-index:8;width:auto;height:auto;max-width:76px;max-height:42px;object-fit:contain;opacity:.78;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7));}
+
+/* AJ TV VJ leaderboard and content notification posters */
+.vj-section-block{margin:18px 0 30px}.vj-section-heading{display:flex;align-items:center;gap:14px;margin:14px 0}.vj-section-heading img{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#222}.vj-section-heading h3{margin:2px 0}.vj-section-heading small{opacity:.72}.notification-poster{width:76px;height:108px;object-fit:cover;border-radius:9px;flex-shrink:0}.notification-item{display:flex;align-items:center;gap:14px}
+
+.poster-card{position:relative}.poster-download{z-index:3;cursor:pointer}.series-poster>.poster-download{position:absolute;right:9px;bottom:48px}
