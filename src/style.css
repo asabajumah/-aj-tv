@@ -1063,3 +1063,7 @@ body:has(.iptv-player-modal){overflow:hidden}
 .brand-wordmark .brand-copy small{font-size:8px;font-weight:800;letter-spacing:.13em;color:var(--muted)}
 :root[data-theme="light"] .brand-wordmark .brand-copy b{background:linear-gradient(110deg,#123c68,#087bd2 58%,#079b91);-webkit-background-clip:text;background-clip:text;color:transparent}
 @media(max-width:650px){.brand-wordmark .brand-copy b{font-size:19px}.brand-wordmark .brand-copy small{font-size:7px;letter-spacing:.09em}}
+
+
+/* Compact live download progress on movie download buttons */
+.poster-download.is-downloading,.movie-player-icon.is-downloading{width:auto;min-width:58px;height:auto;min-height:36px;padding:5px 7px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.1;white-space:nowrap}.download-progress-size{font-size:8px;font-weight:700;line-height:1.1;white-space:nowrap;opacity:.9}.poster-download.is-downloading svg,.movie-player-icon.is-downloading svg{width:13px;height:13px}
