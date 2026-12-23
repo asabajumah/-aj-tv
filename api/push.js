@@ -38,7 +38,8 @@ export default async function handler(req,res){
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
    const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/',image=String(input.image||'');
-   const allowedCategories=['announcements','movies','tv','radio','programmes','app_updates'];const category=allowedCategories.includes(String(input.category||''))?String(input.category):'announcements';\n   const result=await sendAudienceNotification(supabase,{title,body:message,targetUrl:url,imageUrl:image,type:category==='announcements'?'announcement':'new_content',category});
+   const allowedCategories=['announcements','movies','tv','radio','programmes','app_updates'];const category=allowedCategories.includes(String(input.category||''))?String(input.category):'announcements';
+   const result=await sendAudienceNotification(supabase,{title,body:message,targetUrl:url,imageUrl:image,type:category==='announcements'?'announcement':'new_content',category});
    return json(res,200,{ok:true,...result,pushConfigured:result.webSent+result.fcmSent>0});
   }
   if(req.method==='POST'&&action==='release-notification'){
