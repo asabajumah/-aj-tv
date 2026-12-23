@@ -22,8 +22,8 @@ async function fetchApi(path,options){return fetch(serverUrl(path),options)}
 const VALID_APP_PAGES=new Set(['home','radio','tv','movies','movie-requests','series','favorites','premium','profile','welcome-subscription','device-limit','notifications','search','iptv','about','contact','disclaimer']);
 function safeStorageValue(kind,key,fallback=''){try{const storage=kind==='session'?window.sessionStorage:window.localStorage;return storage.getItem(key)??fallback}catch{return fallback}}
 function safeStoredArray(key){try{const value=JSON.parse(safeStorageValue('local',key,'[]'));return Array.isArray(value)?value:[]}catch{return[]}}
-const savedPage=safeStorageValue('session','aj-tv-page','home');
-const initialPage=VALID_APP_PAGES.has(savedPage)?savedPage:'home';
+// Always open the website on its homepage after a fresh launch; deep links are restored later by openDirectContentRoute().
+const initialPage='home';
 const initialTheme=safeStorageValue('local','aj-theme','dark')==='light'?'light':'dark';
 const S={page:initialPage,notifications:[],notificationUnread:0,vjSections:[],country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],movies:[],series:[],episodes:[],movieWatermark:null,seriesActive:null,trending:[],trendingIndex:0,tvCat:'All',tvCountry:'All',tvSearch:'',tvLimit:80,tvWorldLoaded:false,tvWorldLoading:false,tvWorldError:null,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(safeStoredArray('aj-fav')),current:null,playing:false,theme:initialTheme,prompt:null,searchOpen:false,globalSearch:'',searchStations:[],searchType:'all',profile:null,profileLoading:false,profilePlan:'one_month',deviceStatus:null,paymentWatchTx:null};
 function randomChannels(items,count){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,count)}
@@ -178,6 +178,8 @@ async function registerNativeBackListener(){
  try{await App.addListener('backButton',()=>goBackInApp())}catch(error){nativeBackListenerReady=false;console.warn('AJ TV hardware back listener:',error)}
 }
 async function init(){
+  // Root website visits must always start on Home, never on a stale tab saved by an earlier session.
+  if(location.pathname==='/'&&!new URLSearchParams(location.search).has('aj-open-content')){S.page='home';try{sessionStorage.setItem('aj-tv-page','home')}catch{}}
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('AJ TV service worker registration failed:',error));}
   // Render the app shell immediately. A slow or blocked IndexedDB must never leave users with a blank page after the splash.
   S.country='Worldwide';refreshHomeDiscovery();render();dismissBootSplash();
