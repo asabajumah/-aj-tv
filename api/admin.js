@@ -186,6 +186,13 @@ export default async function handler(req,res){
     await audit(supabase,actor,'bunny_upload_created','video',video.guid,{title,fileName});
     return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
    }
+   if(action==='update-vj-profile'){
+    const name=String(input.name||'').trim().replace(/\\s+/g,' '),image=String(input.profileImageUrl||'').trim();
+    if(!name||name.length>60)return json(res,400,{error:'Enter a valid saved VJ name.'});
+    if(image&&!/^https:\/\//i.test(image))return json(res,400,{error:'Profile image must be an HTTPS URL.'});
+    const {data,error}=await supabase.from('aj_vj_profiles').upsert({vj_name:name,profile_image_url:image,updated_at:new Date().toISOString()},{onConflict:'vj_name'}).select().single();
+    if(error)throw error;await audit(supabase,actor,'vj_profile_updated','vj_profile',data.id,{name});return json(res,200,{ok:true,profile:data});
+   }
    if(action==='add-vj-name'){
     const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
     const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
@@ -214,7 +221,17 @@ export default async function handler(req,res){
    if(action==='create-movie'||action==='update-movie'){
     const contentType=['movie','series','episode'].includes(String(input.contentType||'movie'))?String(input.contentType||'movie'):'movie';
     const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||'').trim()||null,is_premium:!!input.isPremium,is_published:input.isPublished!==false,content_type:contentType,series_id:contentType==='episode'?(String(input.seriesId||'')||null):null,season_number:input.seasonNumber?Number(input.seasonNumber):null,episode_number:input.episodeNumber?Number(input.episodeNumber):null,episode_title:contentType==='episode'?String(input.title||'').trim():'',vj_name:String(input.vjName||'').trim(),download_url:String(input.downloadUrl||'').trim(),updated_at:new Date().toISOString()};
+    movie.is_premium=contentType==='episode'?(input.isPremium===undefined?true:!!input.isPremium):!!input.isPremium;
+    movie.access_type=movie.is_premium?'premium':'free';
+    movie.upload_mode=input.uploadMode==='parts'?'parts':'full';
     if(!movie.title)return json(res,400,{error:'A title is required.'});
+    if(movie.vj_name&&contentType!=='episode'){
+     let duplicateQuery=supabase.from('aj_movies').select('id,title').ilike('title',movie.title).ilike('vj_name',movie.vj_name).eq('content_type',contentType).limit(1);
+     if(action==='update-movie'&&input.id)duplicateQuery=duplicateQuery.neq('id',input.id);
+     const {data:duplicates,error:duplicateError}=await duplicateQuery;if(duplicateError)throw duplicateError;
+     if(duplicates?.length)return json(res,409,{error:'This '+contentType+' title already exists for '+movie.vj_name+'. The same title is allowed for a different VJ.'});
+    }
+
     if(contentType!=='series'&&!movie.video_url)return json(res,400,{error:'Add an authorized playback URL for a movie or episode.'});
     if(contentType==='episode'&&(!movie.series_id||!movie.episode_number||movie.episode_number<1||!movie.season_number||movie.season_number<1))return json(res,400,{error:'Select a series and enter valid season and episode numbers.'});
     if(contentType==='episode'){const {data:parent,error:parentError}=await supabase.from('aj_movies').select('id,content_type').eq('id',movie.series_id).maybeSingle();if(parentError)throw parentError;if(!parent||parent.content_type!=='series')return json(res,400,{error:'The selected series could not be found.'});}
@@ -223,6 +240,15 @@ export default async function handler(req,res){
     let result;
     if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title})}
     else{if(!input.id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_updated',contentType,data.id,{title:data.title})}
+    if(input.notifyUsers&&movie.is_published&&action==='create-movie'){
+     const title=contentType==='episode'?'New episode on AJ TV':'New '+(contentType==='series'?'series':'movie')+' on AJ TV';
+     const label=contentType==='episode'?'S'+movie.season_number+' E'+movie.episode_number+' · ':'';
+     const message=(movie.vj_name?'VJ '+movie.vj_name+' · ':'')+label+movie.title+' is now available.';
+     const target='/?aj_movie='+encodeURIComponent(result.id);
+     const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
+     const notices=(users.users||[]).map(u=>({user_id:u.id,title,body:message,target_url:target,image_url:movie.poster_url||null,notification_type:'new_content',related_id:result.id}));
+     for(let i=0;i<notices.length;i+=500){const {error}=await supabase.from('aj_notifications').insert(notices.slice(i,i+500));if(error)throw error;}
+    }
     return json(res,200,{ok:true,movie:result});
    }
    if(action==='delete-movie'){if(!input.id)return json(res,400,{error:'Movie ID required.'});const {error}=await supabase.from('aj_movies').delete().eq('id',input.id);if(error)throw error;await audit(supabase,actor,'movie_deleted','movie',input.id,{});return json(res,200,{ok:true})}
