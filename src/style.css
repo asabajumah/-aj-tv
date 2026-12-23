@@ -1038,3 +1038,11 @@ body:has(.iptv-player-modal){overflow:hidden}
 .vj-section-block{margin:18px 0 30px}.vj-section-heading{display:flex;align-items:center;gap:14px;margin:14px 0}.vj-section-heading img{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#222}.vj-section-heading h3{margin:2px 0}.vj-section-heading small{opacity:.72}.notification-poster{width:76px;height:108px;object-fit:cover;border-radius:9px;flex-shrink:0}.notification-item{display:flex;align-items:center;gap:14px}
 
 .poster-card{position:relative}.poster-download{z-index:3;cursor:pointer}.series-poster>.poster-download{position:absolute;right:9px;bottom:48px}
+
+
+/* Quality selection is shared by movie and live-TV players */
+.movie-quality-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 15px;padding:11px 0;border-top:1px solid #292929;border-bottom:1px solid #292929}
+.movie-quality-tools .player-tools-note{color:#999;font-size:10px}
+.movie-quality-tools .quality-control{display:flex;align-items:center;gap:8px;color:#aaa;font-size:10px}
+.movie-quality-tools .quality-control select{max-width:125px;padding:8px;border:1px solid #333;border-radius:8px;background:#171717;color:#fff}
+.movie-quality-tools .quality-control select:disabled{opacity:.55}
