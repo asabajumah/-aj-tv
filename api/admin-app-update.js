@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       tag_name: release.tag_name,
       version: release.name || release.tag_name,
+      // Prefer Android's versionCode from the release notes; the tag suffix is the GitHub run number.
       build_code: Number((release.body || '').match(/Build code:\s*([0-9]+)/i)?.[1] || (release.tag_name || '').match(/-build-([0-9]+)$/i)?.[1] || 0),
       updated_at: release.published_at || release.created_at,
       downloads: asset.download_count || 0,
