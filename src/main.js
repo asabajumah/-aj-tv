@@ -405,8 +405,8 @@ async function enableNativeAjPush(requestPermission=true){
      const response=await fetchApi('/api/push?action=native-subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current},body:JSON.stringify({token:result.value,platform:Capacitor.getPlatform(),deviceId:getDeviceId(),deviceLabel:getDeviceLabel()})});
      const data=await responseJson(response);
      if(!response.ok)throw Error(data.error||'Could not register this phone for AJ TV notifications.');
-     localStorage.setItem('aj-native-push-registered','1');localStorage.setItem('aj-native-push-prompt-choice','done');document.getElementById('ajNativePushFirstPrompt')?.remove();document.getElementById('ajNativePushSettingsPrompt')?.remove();const button=$('#enablePushNotifications');if(button)button.textContent='Notifications enabled ✓';
-     notice('AJ TV phone notifications are enabled.');
+     const wasRegistered=localStorage.getItem('aj-native-push-registered')==='1';localStorage.setItem('aj-native-push-registered','1');localStorage.setItem('aj-native-push-prompt-choice','done');document.getElementById('ajNativePushFirstPrompt')?.remove();document.getElementById('ajNativePushSettingsPrompt')?.remove();const button=$('#enablePushNotifications');if(button)button.textContent='Notifications enabled ✓';
+     if(!wasRegistered)notice('AJ TV phone notifications are enabled.');
     }catch(error){notice(error.message||'Could not save your notification registration.')}
    });
    await PushNotifications.addListener('registrationError',error=>notice('AJ TV notification registration failed: '+(error?.error||'Please try again.')));
