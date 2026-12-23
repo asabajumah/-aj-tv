@@ -26,7 +26,7 @@ function parsePublicPlaylist(text,region){
    const comma=line.lastIndexOf(',');
    const attrs=line.slice(0,comma>-1?comma:undefined);
    const name=comma>-1?line.slice(comma+1).trim():'Unnamed channel';
-   const attr=k=>{const m=attrs.match(new RegExp('(?:^|\s)'+k+'="([^"]*)"','i'));return m?m[1]:''};
+    const attr=k=>{const m=attrs.match(new RegExp('(?:^|\\s)'+k+'="([^"]*)"','i'));return m?m[1]:''};
    meta={name:name||attr('tvg-name')||'Unnamed channel',logo:attr('tvg-logo'),group:attr('group-title')||'General',country:attr('tvg-country')||region};
    continue;
   }

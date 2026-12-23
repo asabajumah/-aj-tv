@@ -162,7 +162,16 @@
       <span class="splash-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
     </div>
   </div>
-  <script>window.__ajSplashStartedAt = Date.now();</script>
+  <script>
+  window.__ajSplashStartedAt = Date.now();
+  // Never allow a stalled cache read or image decode to trap the app behind its splash.
+  setTimeout(() => {
+    const splash = document.querySelector('.boot-splash');
+    if (!splash) return;
+    splash.classList.add('is-hidden');
+    setTimeout(() => splash.remove(), 400);
+  }, 5000);
+</script>
 
   <script type="module" src="/src/main.js"></script>
 
