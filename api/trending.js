@@ -3,6 +3,16 @@ import {db,json,body} from '../lib/aj.js';
 export default async function handler(req,res){
  try{
   const supabase=db();
+  const requestUrl=new URL(req.url||'/', 'https://aj-tv.local');
+  const action=String(req.query?.action||requestUrl.searchParams.get('action')||'');
+  if(req.method==='POST'&&action==='content-view'){
+   const input=await body(req),id=String(input.id||'');
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return json(res,400,{error:'Valid content ID required.'});
+   const {error}=await supabase.rpc('aj_tv_record_view',{content_id:id});
+   if(error)throw error;
+   res.setHeader('Cache-Control','no-store');
+   return json(res,200,{ok:true});
+  }
   if(req.method==='POST'){
    const input=await body(req);
    const type=String(input.type||''),id=String(input.id||''),title=String(input.title||'').trim();
