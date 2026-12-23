@@ -278,13 +278,6 @@ export default async function handler(req,res){
    }
    if(action==='ban-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {data,error}=await supabase.auth.admin.updateUserById(input.userId,{ban_duration:input.banned?'876000h':'none'});if(error)throw error;await audit(supabase,actor,input.banned?'user_banned':'user_unbanned','user',input.userId,{});return json(res,200,{ok:true,user:{id:data.user.id,banned_until:data.user.banned_until||null}})}
    if(action==='delete-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {error}=await supabase.auth.admin.deleteUser(input.userId);if(error)throw error;await audit(supabase,actor,'user_deleted','user',input.userId,{});return json(res,200,{ok:true})}
-   if(action==='verify-payment'){
-    if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
-    const currentPlans=await getPlans(supabase),plan=currentPlans[p.plan_code];if(!plan)return json(res,400,{error:'The payment plan no longer exists.'});const now=new Date().toISOString();
-    const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now}).eq('id',p.id).select().single();if(updateError)throw updateError;
-    const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
-    await audit(supabase,actor,'payment_verified','payment',p.id,{userId:p.user_id});return json(res,200,{ok:true,payment:updated});
-   }
    if(action==='set-watermark'){
     const image=String(input.image||'').trim();
     if(image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>480000))return json(res,400,{error:'Upload a PNG, JPG or WebP watermark smaller than 350 KB.'});
