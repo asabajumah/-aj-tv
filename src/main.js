@@ -173,14 +173,17 @@ async function registerNativeBackListener(){
 }
 async function init(){
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('AJ TV service worker registration failed:',error));}
-  // Restore the visible offline snapshot before waiting for authentication or network calls.
-  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
+  // Render the app shell immediately. A slow or blocked IndexedDB must never leave users with a blank page after the splash.
+  S.country='Worldwide';refreshHomeDiscovery();render();dismissBootSplash();
+  // Restore cached catalogues, but stop waiting after 1.2 seconds and continue with live data.
+  const cacheReads=Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
+  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.race([cacheReads,new Promise(resolve=>setTimeout(()=>resolve([null,null,null,null,null]),1200))]);
   S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
   if(Array.isArray(cachedStations))S.stations=cachedStations;
   if(Array.isArray(cachedCountries))S.countries=cachedCountries;
   if(Array.isArray(cachedTags))S.tags=cachedTags;
   if(Array.isArray(cachedMovies)){S.movies=cachedMovies.filter(x=>(x.content_type||'movie')==='movie');S.series=cachedMovies.filter(x=>x.content_type==='series');S.episodes=cachedMovies.filter(x=>x.content_type==='episode');}
-  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();dismissBootSplash();
+  S.country='Worldwide';if(S.tv.length)refreshChannelPicks();refreshHomeDiscovery();render();
   // Check for a newer native APK immediately after the first screen appears.
   checkForAppUpdate();
   // Authentication and catalogue refreshes run after the cached screen is already visible.
