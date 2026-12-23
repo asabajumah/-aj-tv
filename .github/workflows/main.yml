@@ -255,23 +255,57 @@ jobs:
               path.write_text(content)
           PY
 
-      - name: Read app release versions
+      - name: Read and safely increase app release versions
         id: release_versions
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import json, os
+          import json, os, re, urllib.request
           from pathlib import Path
-          versions=json.loads(Path("release-versions.json").read_text())
+
+          versions = json.loads(Path("release-versions.json").read_text())
+          repo = os.environ["GITHUB_REPOSITORY"]
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases?per_page=100",
+              headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                       "Accept": "application/vnd.github+json",
+                       "X-GitHub-Api-Version": "2022-11-28"})
+          with urllib.request.urlopen(request, timeout=30) as response:
+              releases = json.loads(response.read().decode())
+
+          patterns = {
+              "aj_tv": re.compile(r"^aj-tv-v(\d+\.\d+\.\d+\.\d+)-build-"),
+              "aj_tv_admin": re.compile(r"^aj-tv-admin-v(\d+\.\d+\.\d+\.\d+)-build-")
+          }
+
+          def version_tuple(value):
+              if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", value):
+                  raise SystemExit(f"Invalid four-part app version: {value}")
+              return tuple(int(part) for part in value.split("."))
+
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
-              value=str(versions[key]).strip()
-              if not __import__("re").fullmatch(r"\d+\.\d+\.\d+\.\d+", value):
-                  raise SystemExit(f"Invalid semantic version for {key}: {value}")
-              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                  f.write(f"{output}={value}\n")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"build_code={int(os.environ['GITHUB_RUN_NUMBER']) + 1000}\n")
+              candidate = str(versions[key]).strip()
+              candidate_tuple = version_tuple(candidate)
+              published = []
+              for release in releases:
+                  match = patterns[key].match(release.get("tag_name", ""))
+                  if match:
+                      published.append(version_tuple(match.group(1)))
+              latest = max(published) if published else None
+              if latest is not None and candidate_tuple <= latest:
+                  candidate_tuple = latest[:3] + (latest[3] + 1,)
+                  candidate = ".".join(str(part) for part in candidate_tuple)
+                  print(f"{key}: bumped above latest published version to {candidate}")
+              else:
+                  print(f"{key}: using new version {candidate}")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+                  output_file.write(f"{output}={candidate}\n")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+              output_file.write(f"build_code={int(os.environ['GITHUB_RUN_NUMBER']) + 1000}\n")
           PY
 
       - name: Set Android app version
