@@ -371,8 +371,8 @@ function deviceLimitPage(){const d=S.deviceStatus||{},devices=d.devices||[];retu
 async function openNotifiedContent(contentId,contentType){
  if(!contentId)return false;
  const id=String(contentId).replace(/^(?:movie-|aj-)/,'').trim(),type=String(contentType||'').toLowerCase();
- if(['tv','channel','live_tv','television'].includes(type)){
-  if(!S.tv?.length)await loadWorldTV();
+ if(['tv','channel','live_tv','television','tv_channel','new_channel','channel_update'].includes(type)||type.startsWith('tv_')||type.startsWith('channel_')){
+  if(!S.tv?.length)await loadWorldwideTV();
   const channel=(S.tv||[]).find(x=>String(x.id).replace(/^aj-/,'')===id||String(x.id)===String(contentId));
   if(!channel)return false;
   openTV({id:channel.id,name:channel.name,country:channel.country,category:channel.category,streamUrl:channel.streamUrl||channel.stream_url||channel.video_url||channel.url,embedUrl:channel.embedUrl||channel.embed_url||channel.iframe_url,mime:channel.mime||channel.mime_type,logoUrl:channel.logoUrl||channel.logo_url,isPremium:!!(channel.isPremium||channel.is_premium)});
