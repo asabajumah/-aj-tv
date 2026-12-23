@@ -23,9 +23,14 @@ async function audit(supabase,actor,action,targetType,targetId,details){
 async function notifyPublishedContent(supabase,{title,body,url,image,type='content',relatedId=null,contentType='movie'}){
   let inAppSent=0,notificationError='';
   try{
-    const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});
-    if(userError)throw userError;
-    const userIds=(users.users||[]).map(u=>u.id);
+    const userIds=[];
+    for(let page=1;;page++){
+      const {data:users,error:userError}=await supabase.auth.admin.listUsers({page,perPage:1000});
+      if(userError)throw userError;
+      const batch=(users.users||[]).map(u=>u.id);
+      userIds.push(...batch);
+      if(batch.length<1000)break;
+    }
     for(let i=0;i<userIds.length;i+=500){
       const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,image_url:image||null,notification_type:type,related_id:relatedId}));
       if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}
