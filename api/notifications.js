@@ -9,6 +9,14 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'){
    const input=await body(req),action=String(input.action||req.query?.action||'');
+   if(action==='preferences'){
+    const allowed=['announcements','movies','tv','radio','programmes','app_updates'];
+    const updates={user_id:user.id,updated_at:new Date().toISOString()};
+    for(const key of allowed)if(typeof input[key]==='boolean')updates[key]=input[key];
+    if(Object.keys(updates).length===2)return json(res,400,{error:'Choose at least one notification preference to update.'});
+    const {data,error}=await supabase.from('aj_notification_preferences').upsert(updates,{onConflict:'user_id'}).select('announcements,movies,tv,radio,programmes,app_updates').single();
+    if(error)throw error;return json(res,200,{ok:true,preferences:data});
+   }
    if(action==='presence'){
     const {error}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
     if(error)throw error;res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true});
