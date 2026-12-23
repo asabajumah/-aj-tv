@@ -1,6 +1,7 @@
 alter table public.aj_movies
   alter column video_url drop not null,
   add column if not exists content_type text not null default 'movie',
+  add column if not exists is_full_movie boolean not null default true,
   add column if not exists series_id uuid references public.aj_movies(id) on delete cascade,
   add column if not exists season_number integer,
   add column if not exists episode_number integer,
