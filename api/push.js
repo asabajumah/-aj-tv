@@ -21,9 +21,10 @@ export default async function handler(req,res){
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
    let pushReady=true;try{configure()}catch{pushReady=false}const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/',image=String(input.image||'').startsWith('https://')?String(input.image):''; 
+   const relatedId=String(input.relatedId||'');let alreadyStored=false;if(relatedId){const {data:existing,error:existingError}=await supabase.from('aj_notifications').select('id').eq('related_id',relatedId).eq('notification_type','new_content').limit(1);if(existingError)throw existingError;alreadyStored=!!existing?.length}
    const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
    const userIds=(users.users||[]).map(u=>u.id);
-   for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,image_url:image||null,notification_type:'announcement'}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}
+   if(!alreadyStored){for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,image_url:image||null,notification_type:relatedId?'new_content':'announcement',related_id:relatedId||null}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}}
    if(!pushReady)return json(res,200,{ok:true,sent:0,failed:0,inAppSent:userIds.length,pushConfigured:false});
    const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
    let sent=0,failed=0;const expired=[];
