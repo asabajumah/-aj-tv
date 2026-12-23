@@ -20,5 +20,6 @@ do $$ begin
     );
   end if;
 end $$;
+alter table public.aj_vj_names add column if not exists avatar_url text;
 create index if not exists aj_movies_series_id_idx on public.aj_movies(series_id, season_number, episode_number);
 create index if not exists aj_movies_content_type_published_idx on public.aj_movies(content_type, is_published, created_at desc);
