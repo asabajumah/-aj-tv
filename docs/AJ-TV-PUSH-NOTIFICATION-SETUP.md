@@ -27,11 +27,8 @@ The configured service account must have the **Firebase Cloud Messaging API Admi
 
 ## App-release alerts
 
-Set the same random secret in both places:
-- Vercel environment variable: `AJTV_RELEASE_WEBHOOK_SECRET`
-- GitHub Actions secret: `AJTV_RELEASE_WEBHOOK_SECRET`
+After the AJ TV APK is published, the GitHub Actions workflow calls the notification endpoint with its release tag. The endpoint verifies that the tag is a published, non-draft AJ TV release from `main` and that it contains the AJ TV APK, using the existing Vercel `GITHUB_TOKEN`. It then sends the update alert once per release and links to `/download/ajtvapp`. No extra shared webhook secret is required.
 
-After a successful AJ TV APK release, the workflow calls the production notification endpoint. The notification links to `/download/ajtvapp`. The workflow continues if production is temporarily unavailable.
 
 ## Database
 
