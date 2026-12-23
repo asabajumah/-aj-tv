@@ -1046,3 +1046,7 @@ body:has(.iptv-player-modal){overflow:hidden}
 .movie-quality-tools .quality-control{display:flex;align-items:center;gap:8px;color:#aaa;font-size:10px}
 .movie-quality-tools .quality-control select{max-width:125px;padding:8px;border:1px solid #333;border-radius:8px;background:#171717;color:#fff}
 .movie-quality-tools .quality-control select:disabled{opacity:.55}
+
+
+/* AJ TV notification category controls */
+.notification-preferences{margin-bottom:18px}.notification-preference-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0}.notification-preference-list label{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:13px}.notification-preference-list input[type=checkbox]{width:18px;height:18px;flex:0 0 auto;accent-color:var(--blue)}

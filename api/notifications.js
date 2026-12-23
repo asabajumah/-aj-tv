@@ -4,11 +4,24 @@ export default async function handler(req,res){
   const supabase=db(),user=await userFromRequest(req,supabase);
   if(!user)return json(res,401,{error:'Sign in required.'});
   if(req.method==='GET'){
-   const {data,error}=await supabase.from('aj_notifications').select('id,title,body,target_url,image_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
-   if(error)throw error;const rows=data||[];return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length});
+   const [{data,error},{data:preferences,error:preferenceError}]=await Promise.all([
+    supabase.from('aj_notifications').select('id,title,body,target_url,image_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+    supabase.from('aj_notification_preferences').select('announcements,movies,tv,radio,programmes,app_updates').eq('user_id',user.id).maybeSingle()
+   ]);
+   if(error)throw error;if(preferenceError&&preferenceError.code!=='42P01')throw preferenceError;
+   const rows=data||[];
+   return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length,preferences:preferences||{announcements:true,movies:true,tv:true,radio:true,programmes:true,app_updates:true}});
   }
   if(req.method==='POST'){
    const input=await body(req),action=String(input.action||req.query?.action||'');
+   if(action==='preferences'){
+    const allowed=['announcements','movies','tv','radio','programmes','app_updates'];
+    const updates={user_id:user.id,updated_at:new Date().toISOString()};
+    for(const key of allowed)if(typeof input[key]==='boolean')updates[key]=input[key];
+    if(Object.keys(updates).length===2)return json(res,400,{error:'Choose at least one notification preference to update.'});
+    const {data,error}=await supabase.from('aj_notification_preferences').upsert(updates,{onConflict:'user_id'}).select('announcements,movies,tv,radio,programmes,app_updates').single();
+    if(error)throw error;return json(res,200,{ok:true,preferences:data});
+   }
    if(action==='presence'){
     const {error}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
     if(error)throw error;res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true});
