@@ -124,20 +124,30 @@ async function checkAdminAppUpdate(){
   ]);
   if(!response.ok)return;
   const release=await response.json();
-  const match=String(release.tag_name||'').match(/-build-(\d+)$/i);
-  const latest=Number.parseInt(String(release.build_code||match?.[1]||'0'),10)||0;
+  const tagMatch=String(release.tag_name||'').match(/-build-(\d+)$/i);
+  // The release tag contains the GitHub Actions run number; Android versionCode
+  // is run number + 1000 and is also published explicitly by the update API.
+  const latest=Number.parseInt(String(release.build_code||((Number(tagMatch?.[1]||0)||0)+1000)),10)||0;
   const installed=Number.parseInt(String(info.build||'0'),10)||0;
-  // Persist the newest release confirmed as installed. Android keeps localStorage
-  // across APK updates, so the same release cannot announce again after upgrade.
+  const versionParts=value=>String(value||'').match(/\d+/g)?.map(Number)||[];
+  const compareVersions=(left,right)=>{
+   const a=versionParts(left),b=versionParts(right);if(!a.length||!b.length)return null;
+   for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x>y?1:-1}
+   return 0;
+  };
+  const installedVersion=compareVersions(info.version,release.version);
+  // A matching or newer installed version is already up to date, even if the
+  // Android build number is temporarily unavailable or reported differently.
+  const sameOrNewerVersion=installedVersion!==null&&installedVersion>=0;
+  // Persist only a release confirmed by the installed package/version.
   const installedKey='aj-admin-installed-release-build';
   const acknowledged=Number.parseInt(localStorage.getItem(installedKey)||'0',10)||0;
   if(!latest)return;
-  if(installed>=latest){
+  if(sameOrNewerVersion||(installed>0&&installed>=latest)){
    if(latest>acknowledged)localStorage.setItem(installedKey,String(latest));
    return;
   }
-  // Also suppress an already-confirmed release if Android reports a stale build
-  // value briefly while the app is resuming after package installation.
+  // Suppress a release already confirmed as installed on this device.
   if(acknowledged>=latest)return;
   const overlay=document.createElement('div');overlay.id='aj-admin-update';
   overlay.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
