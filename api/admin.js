@@ -243,7 +243,7 @@ export default async function handler(req,res){
     if(input.notifyUsers&&movie.is_published&&action==='create-movie'){
      const title=contentType==='episode'?'New episode on AJ TV':'New '+(contentType==='series'?'series':'movie')+' on AJ TV';
      const label=contentType==='episode'?'S'+movie.season_number+' E'+movie.episode_number+' · ':'';
-     const message=(movie.vj_name?'VJ '+movie.vj_name+' · ':'')+label+movie.title+' is now available.';
+     const message=(movie.vj_name?'VJ '+movie.vj_name+' · ':'')+label+movie.title+' is now available.'+(movie.description?' '+movie.description.slice(0,180):'');
      const target=contentType==='series'?'/?aj_series='+encodeURIComponent(result.id):contentType==='episode'?'/?aj_episode='+encodeURIComponent(result.id):'/?aj_movie='+encodeURIComponent(result.id);
      const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
      const notices=(users.users||[]).map(u=>({user_id:u.id,title,body:message,target_url:target,image_url:movie.poster_url||null,notification_type:'new_content',related_id:result.id}));
