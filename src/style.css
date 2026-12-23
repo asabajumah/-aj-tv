@@ -1050,3 +1050,6 @@ body:has(.iptv-player-modal){overflow:hidden}
 
 /* AJ TV notification category controls */
 .notification-preferences{margin-bottom:18px}.notification-preference-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0}.notification-preference-list label{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:13px}.notification-preference-list input[type=checkbox]{width:18px;height:18px;flex:0 0 auto;accent-color:var(--blue)}
+
+/* AJ TV player casting control */
+.player-tool-btn.is-casting{border-color:#ff9b76;background:#ff704b;color:#fff}.player-tool-btn[hidden]{display:none!important}
