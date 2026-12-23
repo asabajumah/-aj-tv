@@ -9,13 +9,21 @@ AJ TV now supports browser/PWA Web Push and native Android Firebase Cloud Messag
 3. Download that Android app's `google-services.json`.
 4. Add the complete downloaded file as the existing GitHub Actions secret `AJ_TV_GOOGLE_SERVICES_JSON` (raw JSON is accepted; Base64-encoded JSON is also accepted). The APK workflow writes it to `android/app/google-services.json` before building. Do not commit the JSON file to GitHub.
 
-## Server-side FCM sending
+## Server-side FCM sending (keyless)
 
-1. In Firebase Console, create a service account key for the same project.
-2. Add the full service-account JSON as the Vercel environment variable `FIREBASE_SERVICE_ACCOUNT_JSON` (production and preview as needed). Keep it private.
-3. Deploy the Vercel project after adding the variable.
+AJ TV uses the existing Vercel-to-Google Workload Identity Federation setup. It does not need a downloaded service-account JSON key.
 
-The API uses Firebase Admin SDK to send to registered device tokens. Invalid or expired tokens are cleaned up automatically.
+The backend uses these existing Vercel production variables:
+- `GOOGLE_CLOUD_PROJECT_ID`: FCM target project, now corrected to `aj-tv-51f5c`.
+- `GOOGLE_CLOUD_PROJECT_NUMBER`: project number that owns the existing Workload Identity pool/provider.
+- `GOOGLE_WIF_POOL_ID`
+- `GOOGLE_WIF_PROVIDER_ID`
+- `GOOGLE_SERVICE_ACCOUNT_EMAIL`
+
+The server obtains a short-lived Vercel OIDC token, exchanges it through Google STS, impersonates the configured service account, and calls the Firebase Cloud Messaging HTTP v1 API. No long-lived key is stored.
+
+The configured service account must have the **Firebase Cloud Messaging API Admin** role on target project `aj-tv-51f5c`, and the existing pool principal must retain **Workload Identity User** permission on that service account. If these permissions were only granted on the old project `aj-tv-518108`, grant the FCM role on `aj-tv-51f5c` as well. Keep the existing pool/provider identifiers and pool-owning project number unless the pool itself is migrated.
+
 
 ## App-release alerts
 
