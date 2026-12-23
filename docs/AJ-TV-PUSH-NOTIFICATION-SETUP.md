@@ -7,7 +7,7 @@ AJ TV now supports browser/PWA Web Push and native Android Firebase Cloud Messag
 1. Open Firebase project `aj-tv-51f5c`.
 2. Register an Android app with package name `top.asabajumah.ajradiotv`.
 3. Download that Android app's `google-services.json`.
-4. Base64-encode the complete file and add the result as the GitHub Actions secret `AJTV_GOOGLE_SERVICES_JSON_BASE64`. The APK workflow writes it to `android/app/google-services.json` before building. Do not commit the JSON file to GitHub.
+4. Add the complete downloaded file as the existing GitHub Actions secret `AJ_TV_GOOGLE_SERVICES_JSON` (raw JSON is accepted; Base64-encoded JSON is also accepted). The APK workflow writes it to `android/app/google-services.json` before building. Do not commit the JSON file to GitHub.
 
 ## Server-side FCM sending
 
