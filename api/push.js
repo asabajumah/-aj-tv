@@ -44,7 +44,7 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&action==='release-notification'){
    const input=await body(req),tag=String(input.releaseTag||'');
-   if(!/^aj-tv-v\\d+\\.\\d+\\.\\d+-build-\\d+$/.test(tag))return json(res,400,{error:'Invalid AJ TV release tag.'});
+   if(!/^aj-tv-v\d+\.\d+\.\d+-build-\d+$/.test(tag))return json(res,400,{error:'Invalid AJ TV release tag.'});
    const githubToken=process.env.GITHUB_TOKEN;
    if(!githubToken)return json(res,503,{error:'GitHub release verification is not configured.'});
    const releaseResponse=await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases/tags/'+encodeURIComponent(tag),{headers:{Authorization:'Bearer '+githubToken,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
