@@ -21,15 +21,23 @@ async function audit(supabase,actor,action,targetType,targetId,details){
  try{await supabase.from('aj_admin_audit').insert({actor_id:actor?.id||null,actor_label:actor?.label||'admin',action,target_type:targetType||null,target_id:targetId?String(targetId):null,details:details||{}})}catch{}
 }
 async function notifyPublishedContent(supabase,{title,body,url,image,type='content',relatedId=null,contentType='movie'}){
-  const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});if(userError)throw userError;
-  const userIds=(users.users||[]).map(u=>u.id);
-  for(let i=0;i<userIds.length;i+=500){const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,image_url:image||null,notification_type:type,related_id:relatedId}));if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}}
+  let inAppSent=0,notificationError='';
+  try{
+    const {data:users,error:userError}=await supabase.auth.admin.listUsers({page:1,perPage:1000});
+    if(userError)throw userError;
+    const userIds=(users.users||[]).map(u=>u.id);
+    for(let i=0;i<userIds.length;i+=500){
+      const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,image_url:image||null,notification_type:type,related_id:relatedId}));
+      if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}
+    }
+    inAppSent=userIds.length;
+  }catch(e){notificationError=e?.message||'In-app notifications could not be saved.';console.warn('AJ TV in-app notifications:',notificationError)}
   let webSent=0,webFailed=0;
   if(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY){
    try{webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);const {data:subs,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;const expired=[];await Promise.all((subs||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url,content_id:relatedId||'',content_type:contentType||'movie',icon:'https://radio.asabajumah.top/icons/aj-tv-radio.png',badge:'https://radio.asabajumah.top/icons/aj-tv-radio.png',image:image||'https://radio.asabajumah.top/icons/aj-tv-radio.png'}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired)}catch(e){console.warn('AJ TV web push:',e?.message||e)}
   }
   let fcm={sent:0,failed:0,devices:0};try{fcm=await sendAjFcmNotification(supabase,{title,body,url,image,contentId:relatedId,contentType})}catch(e){console.warn('AJ TV native push:',e?.message||e)}
-  return {inAppSent:userIds.length,webSent,webFailed,fcmSent:fcm.sent||0,fcmFailed:fcm.failed||0,fcmDevices:fcm.devices||0};
+  return {inAppSent,webSent,webFailed,fcmSent:fcm.sent||0,fcmFailed:fcm.failed||0,fcmDevices:fcm.devices||0,notificationError};
 }
 export default async function handler(req,res){
  try{
@@ -311,7 +319,7 @@ export default async function handler(req,res){
     return json(res,200,{ok:true,enabled:!!image,reencodeQueued:queued,reencodeFailed:failed,message:failed?'Watermark setting updated. Some existing videos could not be re-encoded; Bunny must retain their original source files.':'Watermark setting updated and re-encoding was queued for '+queued+' existing Bunny videos.'});
    }
    if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
-   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const rate=await getUsdUgxRate(supabase),price=Number(input.price),now=new Date().toISOString();const next={...current,[input.planCode]:{...current[input.planCode],price,usd_price:Math.round((price*rate+Number.EPSILON)*100)/100,usd_exchange_rate:rate,usd_updated_at:now}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:now});if(error)throw error;const refreshed=await getPlans(supabase);await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price,usd_price:refreshed[input.planCode].usd_price,usd_exchange_rate:rate,discount_percent:refreshed[input.planCode].discount_percent});return json(res,200,{ok:true,plans:refreshed,usdUgxRate:rate})}
+   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});let rate=null;try{rate=await getUsdUgxRate(supabase)}catch(e){console.warn('AJ TV USD estimate refresh skipped:',e?.message||e)}const price=Number(input.price),now=new Date().toISOString(),updatedPlan={...current[input.planCode],price};if(rate!==null&&Number.isFinite(Number(rate))&&Number(rate)>0){updatedPlan.usd_price=Math.round((price*Number(rate)+Number.EPSILON)*100)/100;updatedPlan.usd_exchange_rate:Number(rate);updatedPlan.usd_updated_at=now}const next={...current,[input.planCode]:updatedPlan};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:now});if(error)throw error;const refreshed=await getPlans(supabase);await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price,usd_price:refreshed[input.planCode].usd_price,usd_exchange_rate:rate,discount_percent:refreshed[input.planCode].discount_percent});return json(res,200,{ok:true,plans:refreshed,usdUgxRate:rate,usdEstimateUpdated:rate!==null})}
   }
   return json(res,405,{error:'Unsupported admin action'});
  }catch(e){return json(res,500,{error:e.message||'Admin API error'})}
