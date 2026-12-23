@@ -24,6 +24,7 @@
     {"source":"/api/config","destination":"/api/catalog?type=config"},
     {"source":"/api/app-update","destination":"/api/catalog?type=app-update"},
     {"source":"/api/ios-app-update","destination":"/api/catalog?type=ios-app-update"},
-    {"source":"/api/presence","destination":"/api/notifications?action=presence"}
+    {"source":"/api/presence","destination":"/api/notifications?action=presence"},
+    {"source":"/api/content-view","destination":"/api/trending?action=content-view"}
   ]
 }
