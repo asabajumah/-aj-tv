@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import {db,json,body,userFromRequest,adminCookie} from '../lib/aj.js';
+import {sendAudienceNotification} from '../lib/notification-delivery.js';
 
 function configure(){const pub=process.env.VAPID_PUBLIC_KEY,priv=process.env.VAPID_PRIVATE_KEY;if(!pub||!priv)throw new Error('Push notifications are not configured. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel.');webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',pub,priv);return pub}
 export default async function handler(req,res){
@@ -13,6 +14,22 @@ export default async function handler(req,res){
    const {error}=await supabase.from('aj_push_subscriptions').upsert({user_id:user.id,endpoint:sub.endpoint,subscription:sub,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;
    return json(res,200,{ok:true});
   }
+  if(req.method==='POST'&&action==='fcm-subscribe'){
+   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
+   const input=await body(req),token=String(input.token||'').trim();
+   if(token.length<40||token.length>4096)return json(res,400,{error:'Invalid Firebase registration token.'});
+   const platform=input.platform==='ios'?'ios':'android';
+   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform,device_id:String(input.deviceId||'').slice(0,160)||null,updated_at:new Date().toISOString()},{onConflict:'token'});
+   if(error)throw error;
+   return json(res,200,{ok:true});
+  }
+  if(req.method==='POST'&&action==='fcm-unsubscribe'){
+   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
+   const input=await body(req),token=String(input.token||'').trim();
+   if(!token)return json(res,400,{error:'Token required.'});
+   const {error}=await supabase.from('aj_fcm_tokens').delete().eq('user_id',user.id).eq('token',token);if(error)throw error;
+   return json(res,200,{ok:true});
+  }
   if(req.method==='POST'&&action==='unsubscribe'){
    const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
    const input=await body(req);if(!input.endpoint)return json(res,400,{error:'Endpoint required'});
@@ -20,16 +37,17 @@ export default async function handler(req,res){
   }
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});
-   let pushReady=true;try{configure()}catch{pushReady=false}const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/',image=String(input.image||'').startsWith('https://')?String(input.image):''; 
-   const relatedId=String(input.relatedId||'');let alreadyStored=false;if(relatedId){const {data:existing,error:existingError}=await supabase.from('aj_notifications').select('id').eq('related_id',relatedId).eq('notification_type','new_content').limit(1);if(existingError)throw existingError;alreadyStored=!!existing?.length}
-   const userIds=[];for(let page=1;page<=1000;page++){const {data:users,error:userError}=await supabase.auth.admin.listUsers({page,perPage:1000});if(userError)throw userError;const batch=users.users||[];userIds.push(...batch.map(u=>u.id));if(batch.length<1000)break;}
-   if(!alreadyStored){for(let i=0;i<userIds.length;i+=500){const batch=userIds.slice(i,i+500).map(user_id=>({user_id,title,body:message,target_url:url,image_url:image||null,notification_type:relatedId?'new_content':'announcement',related_id:relatedId||null}));if(batch.length){const {error}=await supabase.from('aj_notifications').insert(batch);if(error)throw error}}}
-   if(!pushReady)return json(res,200,{ok:true,sent:0,failed:0,inAppSent:userIds.length,pushConfigured:false});
-   const {data:rows,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;
-   let sent=0,failed=0;const expired=[];
-   await Promise.all((rows||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body:message,url,image:image||undefined,icon:'/icons/aj-tv-radio.png',badge:'/icons/aj-tv-radio.png'}));sent++}catch(e){failed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));
-   if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired);
-   return json(res,200,{ok:true,sent,failed,inAppSent:userIds.length,pushConfigured:true});
+   const input=await body(req),title=String(input.title||'AJ TV update').slice(0,100),message=String(input.body||'New content is now available on AJ TV.').slice(0,240),requestedUrl=String(input.url||'/'),url=requestedUrl.startsWith('/')&&!requestedUrl.startsWith('//')?requestedUrl:'/',image=String(input.image||'');
+   const result=await sendAudienceNotification(supabase,{title,body:message,targetUrl:url,imageUrl:image,type:'announcement',category:'announcements'});
+   return json(res,200,{ok:true,...result,pushConfigured:result.webSent+result.fcmSent>0});
+  }
+  if(req.method==='POST'&&action==='release-notification'){
+   const secret=String(process.env.AJTV_RELEASE_WEBHOOK_SECRET||'');
+   const supplied=String(req.headers['x-ajtv-release-secret']||req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+   if(!secret||supplied!==secret)return json(res,401,{error:'Invalid release notification authorization.'});
+   const input=await body(req);
+   const result=await sendAudienceNotification(supabase,{title:String(input.title||'AJ TV app update available').slice(0,100),body:String(input.body||'A new AJ TV app update is ready. Tap to view and install it.').slice(0,240),targetUrl:'/download/ajtvapp',imageUrl:String(input.image||''),type:'app_update',category:'app_updates',relatedId:String(input.releaseTag||'')||null});
+   return json(res,200,{ok:true,...result});
   }
   if(req.method==='POST'&&action==='renewal-reminder'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send renewal reminders.'});
