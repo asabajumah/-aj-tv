@@ -372,6 +372,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Notify AJ TV users about the new app release
+        continue-on-error: true
         if: ${{ secrets.AJTV_RELEASE_WEBHOOK_SECRET != '' }}
         env:
           AJTV_RELEASE_WEBHOOK_SECRET: ${{ secrets.AJTV_RELEASE_WEBHOOK_SECRET }}
