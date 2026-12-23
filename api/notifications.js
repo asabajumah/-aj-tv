@@ -4,7 +4,7 @@ export default async function handler(req,res){
   const supabase=db(),user=await userFromRequest(req,supabase);
   if(!user)return json(res,401,{error:'Sign in required.'});
   if(req.method==='GET'){
-   const {data,error}=await supabase.from('aj_notifications').select('id,title,body,target_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+   const {data,error}=await supabase.from('aj_notifications').select('id,title,body,target_url,image_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
    if(error)throw error;const rows=data||[];return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length});
   }
   if(req.method==='POST'){
