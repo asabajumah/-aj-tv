@@ -258,9 +258,9 @@ jobs:
       - name: Read and safely increase app release versions
         id: release_versions
         env:
-          GITHUB_RUN_NUMBER: \${{ github.run_number }}
-          GITHUB_TOKEN: \${{ github.token }}
-          GITHUB_REPOSITORY: \${{ github.repository }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           python3 - <<'PY'
           import json, os, re, urllib.request
