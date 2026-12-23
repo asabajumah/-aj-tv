@@ -65,24 +65,27 @@ jobs:
 
       - name: Configure Firebase Cloud Messaging for AJ TV
         env:
-          AJTV_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.AJTV_GOOGLE_SERVICES_JSON_BASE64 }}
+          AJ_TV_GOOGLE_SERVICES_JSON: ${{ secrets.AJ_TV_GOOGLE_SERVICES_JSON }}
         run: |
           set -e
-          if [ -n "${AJTV_GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
-            echo "$AJTV_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          if [ -n "${AJ_TV_GOOGLE_SERVICES_JSON:-}" ]; then
             python3 - <<'PY'
-          import json
+          import base64, json, os
           from pathlib import Path
-          p=Path("android/app/google-services.json")
-          data=json.loads(p.read_text())
+          raw=os.environ["AJ_TV_GOOGLE_SERVICES_JSON"]
+          try:
+              data=json.loads(raw)
+          except json.JSONDecodeError:
+              data=json.loads(base64.b64decode(raw).decode("utf-8"))
           package="top.asabajumah.ajradiotv"
           clients=data.get("client",[])
           if not any(c.get("client_info",{}).get("android_client_info",{}).get("package_name")==package for c in clients):
               raise SystemExit("Firebase google-services.json must include Android package top.asabajumah.ajradiotv.")
+          Path("android/app/google-services.json").write_text(json.dumps(data))
           print("Firebase Cloud Messaging config verified for AJ TV.")
           PY
           else
-            echo "::warning::AJTV_GOOGLE_SERVICES_JSON_BASE64 is not configured. AJ TV APK will build, but native FCM registration will not work until the Firebase Android config is added as a GitHub Actions secret."
+            echo "::warning::AJ_TV_GOOGLE_SERVICES_JSON is not configured. Native FCM registration will not work until the Firebase Android config is added as a GitHub Actions secret."
           fi
 
       - name: Configure in-app APK installer access
