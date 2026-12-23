@@ -13,7 +13,7 @@ create table if not exists public.aj_fcm_tokens (
 alter table public.aj_fcm_tokens add column if not exists platform text not null default 'android';
 alter table public.aj_fcm_tokens add column if not exists device_id text;
 alter table public.aj_fcm_tokens add column if not exists device_label text;
-alter table public.aj_fcm_tokens alter column label set default 'AJ TV Android device';
+alter table public.aj_fcm_tokens alter column device_label set default 'AJ TV Android device';
 create index if not exists aj_fcm_tokens_user_idx on public.aj_fcm_tokens(user_id);
 alter table public.aj_fcm_tokens enable row level security;
 -- All token reads/writes are performed by the server-side API using the service role.
