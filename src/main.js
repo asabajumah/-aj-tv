@@ -203,7 +203,7 @@ async function downloadContent(movieId,name,button){
  const filename=(String(name||"AJ-TV").replace(/[^a-z0-9 _.-]/gi,"").trim()||"AJ-TV")+".mp4",relativePath="Download/AJTV/"+filename;let reader=null;
  const progress=(done,total)=>{const got=formatDownloadBytes(done),all=formatDownloadBytes(total),pct=total>0?Math.min(100,Math.floor(done/total*100)):0;setDownloadButton(button,total>0?'<b>'+pct+'%</b><small class="download-progress-size">'+got+' / '+all+'</small>':'<b>↓</b><small class="download-progress-size">'+got+'</small>')};
  try{
-  const response=await fetch(downloadUrl,{mode:'cors',signal:controller.signal});if(!response.ok)throw Error('Download server returned '+response.status);
+  const response=await fetch(downloadUrl,{credentials:'same-origin',cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Download server returned '+response.status);
   const total=Number(response.headers.get('content-length')||0);reader=response.body?.getReader();
   if(Capacitor.getPlatform()==='android'){
    await Filesystem.mkdir({directory:Directory.ExternalStorage,path:"Download/AJTV",recursive:true});let done=0,first=true;

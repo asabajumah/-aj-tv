@@ -1,4 +1,5 @@
 import {db,json} from '../lib/aj.js';
+import {Readable} from 'node:stream';
 
 function bunnyVideoId(value,expectedLibrary){
  try{
@@ -52,8 +53,23 @@ export default async function handler(req,res){
   const host=(zone.Hostnames||[]).find(x=>x.IsSystemHostname&&/\.b-cdn\.net$/i.test(String(x.Value||'')))?.Value||(zone.Hostnames||[]).find(x=>/\.b-cdn\.net$/i.test(String(x.Value||'')))?.Value;
   if(!host)return json(res,502,{error:'No Bunny CDN hostname is configured for this video library.'});
   const target='https://'+host+'/'+encodeURIComponent(videoId)+'/play_'+resolution+'p.mp4';
-  const wantsJson=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('json')==='1';
-  if(wantsJson)return json(res,200,{download_url:target,resolution:resolution+'p',watermarked:true});
+  const params=new URL(req.url||'/', 'https://aj-tv.local').searchParams;
+  if(params.get('file')==='1'){
+   // Proxy the MP4 from the same AJ TV origin. This avoids Bunny CDN CORS
+   // restrictions in Android WebView and keeps the download response as an attachment.
+   const upstream=await fetch(target,{headers:{Accept:'video/mp4'}});
+   if(!upstream.ok||!upstream.body)return json(res,502,{error:'Bunny Stream could not provide the downloadable MP4. Please try again later.'});
+   const safeName=String(movie.title||'AJ-TV').replace(/[^a-z0-9 _.-]/gi,'').trim()||'AJ-TV';
+   res.statusCode=200;
+   res.setHeader('Content-Type',upstream.headers.get('content-type')||'video/mp4');
+   res.setHeader('Content-Disposition','attachment; filename="'+safeName.replace(/"/g,'')+'.mp4"');
+   const length=upstream.headers.get('content-length');if(length)res.setHeader('Content-Length',length);
+   res.setHeader('Cache-Control','private, no-store, max-age=0');
+   Readable.fromWeb(upstream.body).pipe(res);
+   return;
+  }
+  const wantsJson=params.get('json')==='1';
+  if(wantsJson)return json(res,200,{download_url:'/api/movie-download?id='+encodeURIComponent(id)+'&file=1',resolution:resolution+'p',watermarked:true});
   res.statusCode=302;res.setHeader('Location',target);return res.end();
  }catch(error){console.error('AJ TV watermarked movie download:',error);return json(res,500,{error:'Could not prepare the AJ TV watermarked download. Please try again later.'});}
 }
