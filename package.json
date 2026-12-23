@@ -24,7 +24,8 @@
     "@capawesome-team/capacitor-file-opener": "7.0.1",
     "@capacitor/ios": "^7.4.3",
     "@capacitor/push-notifications": "^7.0.2",
-    "firebase-admin": "^13.4.0"
+    "@vercel/oidc": "^4.0.0",
+    "google-auth-library": "^9.15.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
