@@ -1066,3 +1066,7 @@ html,body{touch-action:pan-x pan-y;}
 .vj-rank-pill{flex:0 0 auto;display:grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--text);font-size:12px;font-weight:900}
 @media(max-width:600px){.vj-profile-picture{width:42px;height:42px;flex-basis:42px}.vj-profile-lockup{gap:8px}.vj-profile-lockup h2{font-size:15px!important}.vj-rank-pill{min-width:30px;height:30px}}
 .poster-download{width:auto;min-width:34px;padding:5px 7px;gap:3px}.poster-download small{display:block;font-size:8px;line-height:1;white-space:nowrap;color:#fff}
+
+
+/* Visible radio playback controls inside AJ TV on web and Android. */
+.radio-player{align-items:center;gap:10px}.radio-player>span{flex:1;min-width:0}.radio-player-audio-slot{width:100%;min-width:0;margin-top:5px}.radio-player-native-audio{display:block;width:100%;max-width:270px;height:34px;min-width:150px;accent-color:#259cf1}.radio-player button{flex:none}@media(max-width:600px){.player.radio-player{bottom:73px;align-items:center;padding:8px 9px;gap:7px}.radio-player img{width:36px;height:36px}.radio-player-native-audio{max-width:100%;height:32px;min-width:130px}}
