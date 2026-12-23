@@ -2,7 +2,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    const response = await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases?per_page=30', {
+    const response = await fetch('https://api.github.com/repos/asabajumah/-aj-tv/releases?per_page=100', {
       headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
     });
     if (!response.ok) throw new Error('Could not read AJ TV Admin releases');
@@ -17,6 +17,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       tag_name: release.tag_name,
       version: release.name || release.tag_name,
+      // Prefer Android's versionCode from the release notes; the tag suffix is the GitHub run number.
+      build_code: Number((release.body || '').match(/Build code:\s*([0-9]+)/i)?.[1] || (release.tag_name || '').match(/-build-([0-9]+)$/i)?.[1] || 0),
       updated_at: release.published_at || release.created_at,
       downloads: asset.download_count || 0,
       size: asset.size,

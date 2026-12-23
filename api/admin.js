@@ -1,5 +1,7 @@
-import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans} from '../lib/aj.js';
+import {db,json,body,plans,adminCookie,setAdminCookie,clearAdminCookie,addDays,getPlans,getUsdUgxRate} from '../lib/aj.js';
 import crypto from 'node:crypto';
+import webpush from 'web-push';
+import {sendAjFcmNotification} from '../lib/fcm.js';
 
 const safeEqual=(a,b)=>{const x=Buffer.from(String(a||''));const y=Buffer.from(String(b||''));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 function readCookie(req,name){const raw=req.headers.cookie||'';const item=raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));return item?decodeURIComponent(item.slice(name.length+1)):''}
@@ -17,6 +19,30 @@ function setModCookie(res,uid){
 function clearStaffCookies(res){res.setHeader('Set-Cookie',['aj_admin=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0','aj_mod=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'])}
 async function audit(supabase,actor,action,targetType,targetId,details){
  try{await supabase.from('aj_admin_audit').insert({actor_id:actor?.id||null,actor_label:actor?.label||'admin',action,target_type:targetType||null,target_id:targetId?String(targetId):null,details:details||{}})}catch{}
+}
+async function notifyPublishedContent(supabase,{title,body,url,image,type='content',relatedId=null,contentType='movie'}){
+  let inAppSent=0,notificationError='';
+  try{
+    const userIds=[];
+    for(let page=1;;page++){
+      const {data:users,error:userError}=await supabase.auth.admin.listUsers({page,perPage:1000});
+      if(userError)throw userError;
+      const batch=(users.users||[]).map(u=>u.id);
+      userIds.push(...batch);
+      if(batch.length<1000)break;
+    }
+    for(let i=0;i<userIds.length;i+=500){
+      const rows=userIds.slice(i,i+500).map(user_id=>({user_id,title,body,target_url:url,image_url:image||null,notification_type:type,related_id:relatedId}));
+      if(rows.length){const {error}=await supabase.from('aj_notifications').insert(rows);if(error)throw error}
+    }
+    inAppSent=userIds.length;
+  }catch(e){notificationError=e?.message||'In-app notifications could not be saved.';console.warn('AJ TV in-app notifications:',notificationError)}
+  let webSent=0,webFailed=0;
+  if(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY){
+   try{webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:info@asabajumah.top',process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);const {data:subs,error}=await supabase.from('aj_push_subscriptions').select('id,subscription');if(error)throw error;const expired=[];await Promise.all((subs||[]).map(async row=>{try{await webpush.sendNotification(row.subscription,JSON.stringify({title,body,url,content_id:relatedId||'',content_type:contentType||'movie',icon:'https://radio.asabajumah.top/icons/aj-tv-radio.png',badge:'https://radio.asabajumah.top/icons/aj-tv-radio.png',image:image||'https://radio.asabajumah.top/icons/aj-tv-radio.png'}));webSent++}catch(e){webFailed++;if(e.statusCode===404||e.statusCode===410)expired.push(row.id)}}));if(expired.length)await supabase.from('aj_push_subscriptions').delete().in('id',expired)}catch(e){console.warn('AJ TV web push:',e?.message||e)}
+  }
+  let fcm={sent:0,failed:0,devices:0};try{fcm=await sendAjFcmNotification(supabase,{title,body,url,image,contentId:relatedId,contentType})}catch(e){console.warn('AJ TV native push:',e?.message||e)}
+  return {inAppSent,webSent,webFailed,fcmSent:fcm.sent||0,fcmFailed:fcm.failed||0,fcmDevices:fcm.devices||0,notificationError};
 }
 export default async function handler(req,res){
  try{
@@ -65,7 +91,9 @@ export default async function handler(req,res){
    ]);
    for(const x of [users,presence,profileCount,movieCount,settings])if(x.error)throw x.error;
    const cutoff=Date.now()-120000,online=(presence.data||[]).filter(x=>new Date(x.last_seen).getTime()>cutoff).length,total=profileCount.count??users.data.total??0;
-   return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:owner?await getPlans(supabase):{}});
+   const currentPlans=owner?await getPlans(supabase):{};
+   const {data:fxSetting}=owner?await supabase.from('aj_app_settings').select('setting_value').eq('setting_key','usd_ugx_rate').maybeSingle():{data:null};
+   return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:currentPlans,usdUgxRate:fxSetting?.setting_value||null});
   }
   if(req.method==='GET'&&action==='finance'){
    let rows=[],offset=0;while(offset<100000){const {data,error}=await supabase.from('aj_payments').select('id,user_id,tx_ref,plan_code,amount_ugx,status,created_at').order('created_at',{ascending:false}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break;offset+=1000;}const now=new Date(),startWeek=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const day=startWeek.getUTCDay();startWeek.setUTCDate(startWeek.getUTCDate()-(day===0?6:day-1));
@@ -87,7 +115,7 @@ export default async function handler(req,res){
    return json(res,200,{requests:rows});
   }
   if(req.method==='GET'&&action==='vj-names'){
-   const {data,error}=await supabase.from('aj_vj_names').select('id,name').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
+   const {data,error}=await supabase.from('aj_vj_names').select('id,name,avatar_url').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
   }
   if(req.method==='GET'&&action==='movies'){
    const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
@@ -187,9 +215,11 @@ export default async function handler(req,res){
     return json(res,200,{videoId:video.guid,libraryId,expirationTime,signature,embedUrl:'https://iframe.mediadelivery.net/embed/'+libraryId+'/'+video.guid});
    }
    if(action==='add-vj-name'){
-    const name=String(input.name||'').trim().replace(/\\s+/g,' ');if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
-    const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;if(existing)return json(res,200,{ok:true,vjName:existing,existing:true});
-    const {data,error}=await supabase.from('aj_vj_names').insert({name}).select('id,name').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name});return json(res,200,{ok:true,vjName:data});
+    const name=String(input.name||'').trim().replace(/\s+/g,' '),avatarUrl=String(input.avatarUrl||'').trim();if(!name||name.length>60)return json(res,400,{error:'Enter a VJ name between 1 and 60 characters.'});
+    if(avatarUrl){let parsed;try{parsed=new URL(avatarUrl)}catch{return json(res,400,{error:'Enter a valid VJ profile picture URL.'})}if(!['https:','http:'].includes(parsed.protocol)||avatarUrl.length>1200)return json(res,400,{error:'Enter a valid HTTP or HTTPS profile picture URL.'})}
+    const {data:existing,error:lookupError}=await supabase.from('aj_vj_names').select('id,name,avatar_url').ilike('name',name).maybeSingle();if(lookupError)throw lookupError;
+    if(existing){if(avatarUrl&&avatarUrl!==existing.avatar_url){const {data,error}=await supabase.from('aj_vj_names').update({avatar_url:avatarUrl}).eq('id',existing.id).select('id,name,avatar_url').single();if(error)throw error;await audit(supabase,actor,'vj_profile_updated','vj_name',existing.id,{name,avatarUrl});return json(res,200,{ok:true,vjName:data,existing:true,updated:true})}return json(res,200,{ok:true,vjName:existing,existing:true})}
+    const {data,error}=await supabase.from('aj_vj_names').insert({name,avatar_url:avatarUrl||null}).select('id,name,avatar_url').single();if(error)throw error;await audit(supabase,actor,'vj_name_created','vj_name',data.id,{name,avatarUrl});return json(res,200,{ok:true,vjName:data});
    }
    if(action==='update-movie-request'){
     const id=String(input.id||''),status=String(input.status||'');
@@ -211,17 +241,31 @@ export default async function handler(req,res){
     let validStream=false;try{const parsed=new URL(row.stream_url);validStream=['http:','https:'].includes(parsed.protocol)}catch{}if(!row.name||!validStream)return json(res,400,{error:'Station name and a valid authorized HTTP(S) stream URL are required.'});
     if(action==='update-radio'&&!input.id)return json(res,400,{error:'Station ID required.'});const q=action==='create-radio'?supabase.from('aj_radio_stations').insert(row):supabase.from('aj_radio_stations').update(row).eq('id',input.id);const {data,error}=await q.select().single();if(error)throw error;await audit(supabase,actor,action,'radio',data.id,{name:data.name});return json(res,200,{ok:true,station:data});
    }
+   if(action==='create-episodes-bulk'){
+    const seriesId=String(input.seriesId||''),seasonNumber=Number(input.seasonNumber||1),episodes=Array.isArray(input.episodes)?input.episodes:[];
+    if(!seriesId||!Number.isInteger(seasonNumber)||seasonNumber<1)return json(res,400,{error:'Choose a series and a valid season number.'});
+    if(episodes.length<1||episodes.length>70)return json(res,400,{error:'Add between 1 and 70 episodes in one submission.'});
+    const {data:series,error:seriesError}=await supabase.from('aj_movies').select('*').eq('id',seriesId).eq('content_type','series').maybeSingle();if(seriesError)throw seriesError;if(!series)return json(res,404,{error:'The selected series could not be found.'});
+    const {data:existingEpisodes,error:existingEpisodesError}=await supabase.from('aj_movies').select('episode_number').eq('series_id',seriesId).eq('season_number',seasonNumber).eq('content_type','episode');if(existingEpisodesError)throw existingEpisodesError;const existingNumbers=new Set((existingEpisodes||[]).map(row=>Number(row.episode_number)));const numbers=new Set(),rows=[];
+    for(let i=0;i<episodes.length;i++){const episode=episodes[i]||{},episodeNumber=Number(episode.episodeNumber),videoUrl=String(episode.videoUrl||'').trim(),episodeTitle=String(episode.title||'').trim()||('Episode '+episodeNumber);let valid=false;try{const u=new URL(videoUrl);valid=['http:','https:'].includes(u.protocol)}catch{}if(!Number.isInteger(episodeNumber)||episodeNumber<1||numbers.has(episodeNumber)||existingNumbers.has(episodeNumber)||!valid)return json(res,400,{error:'Episode '+(i+1)+' needs a unique positive episode number and a valid HTTP(S) playback link.'});numbers.add(episodeNumber);rows.push({title:episodeTitle,episode_title:episodeTitle,description:series.description||'',genre:series.genre||'Drama',release_year:series.release_year||null,language:series.language||'Luganda',poster_url:series.poster_url||'',video_url:videoUrl,is_premium:episode.isPremium===undefined?!!series.is_premium:!!episode.isPremium,is_published:input.isPublished!==false,content_type:'episode',series_id:series.id,season_number:seasonNumber,episode_number:episodeNumber,vj_name:series.vj_name||'',download_url:'',created_by:actor.id,updated_at:new Date().toISOString()})}
+    const {data:created,error}=await supabase.from('aj_movies').insert(rows).select();if(error)throw error;
+    await audit(supabase,actor,'episodes_bulk_created','series',series.id,{seasonNumber,count:created?.length||rows.length});
+    let notifications={};if(input.isPublished!==false){const slug=String(series.title||'series').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');notifications=await notifyPublishedContent(supabase,{title:'New episodes on AJ TV: '+series.title,body:(created?.length||rows.length)+' new episodes are ready to watch.',url:'/series/'+slug,image:series.poster_url||'',type:'new_episode',relatedId:series.id,contentType:'series'})}
+    return json(res,200,{ok:true,count:created?.length||rows.length,notifications,message:(created?.length||rows.length)+' episodes added to '+series.title+'. Notifications saved in users’ AJ TV notification bell; phone push was attempted for subscribed devices.'});
+   }
    if(action==='create-movie'||action==='update-movie'){
     const contentType=['movie','series','episode'].includes(String(input.contentType||'movie'))?String(input.contentType||'movie'):'movie';
-    const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||'').trim()||null,is_premium:!!input.isPremium,is_published:input.isPublished!==false,content_type:contentType,series_id:contentType==='episode'?(String(input.seriesId||'')||null):null,season_number:input.seasonNumber?Number(input.seasonNumber):null,episode_number:input.episodeNumber?Number(input.episodeNumber):null,episode_title:contentType==='episode'?String(input.title||'').trim():'',vj_name:String(input.vjName||'').trim(),download_url:String(input.downloadUrl||'').trim(),updated_at:new Date().toISOString()};
+    const movie={title:String(input.title||'').trim(),description:String(input.description||''),is_full_movie:contentType==='movie'&&input.isFullMovie!==false,genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||'').trim()||null,is_premium:!!input.isPremium,is_published:input.isPublished!==false,content_type:contentType,series_id:contentType==='episode'?(String(input.seriesId||'')||null):null,season_number:contentType==='movie'?(input.partNumber?Number(input.partNumber):1):(input.seasonNumber?Number(input.seasonNumber):null),episode_number:input.episodeNumber?Number(input.episodeNumber):null,episode_title:contentType==='episode'?String(input.title||'').trim():'',vj_name:String(input.vjName||'').trim(),download_url:String(input.downloadUrl||'').trim(),updated_at:new Date().toISOString()};
     if(!movie.title)return json(res,400,{error:'A title is required.'});
+    if(contentType!=='episode'){let q=supabase.from('aj_movies').select('id,title,vj_name,content_type,season_number').eq('content_type',contentType).ilike('title',movie.title);if(input.id)q=q.neq('id',input.id);const {data:existing,error:duplicateError}=await q.limit(20);if(duplicateError)throw duplicateError;const duplicate=(existing||[]).find(x=>String(x.title||'').trim().toLowerCase()===movie.title.toLowerCase()&&String(x.vj_name||'').trim().toLowerCase()===movie.vj_name.toLowerCase()&&(contentType!=='movie'||Number(x.season_number||1)===Number(movie.season_number||1)));if(duplicate)return json(res,409,{error:'This '+contentType+' already exists by '+(duplicate.vj_name?'VJ '+duplicate.vj_name:'No VJ name')+'. Choose a different VJ to add another version.',duplicate:{id:duplicate.id,title:duplicate.title,vj_name:duplicate.vj_name}});}
     if(contentType!=='series'&&!movie.video_url)return json(res,400,{error:'Add an authorized playback URL for a movie or episode.'});
+    if(contentType==='movie'&&!movie.is_full_movie&&(!Number.isInteger(movie.season_number)||movie.season_number<1))return json(res,400,{error:'Enter a valid positive movie part number.'});
     if(contentType==='episode'&&(!movie.series_id||!movie.episode_number||movie.episode_number<1||!movie.season_number||movie.season_number<1))return json(res,400,{error:'Select a series and enter valid season and episode numbers.'});
     if(contentType==='episode'){const {data:parent,error:parentError}=await supabase.from('aj_movies').select('id,content_type').eq('id',movie.series_id).maybeSingle();if(parentError)throw parentError;if(!parent||parent.content_type!=='series')return json(res,400,{error:'The selected series could not be found.'});}
     if(movie.release_year&&(!Number.isInteger(movie.release_year)||movie.release_year<1900||movie.release_year>2100))return json(res,400,{error:'Enter a valid release year.'});
     if(movie.download_url&&!/^https?:\/\//i.test(movie.download_url))return json(res,400,{error:'Download URL must use HTTP or HTTPS.'});
     let result;
-    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title})}
+    if(action==='create-movie'){movie.created_by=actor.id;const {data,error}=await supabase.from('aj_movies').insert(movie).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_created',contentType,data.id,{title:data.title});if(movie.is_published){let target='/series';if(contentType==='movie'){const slug=String(data.title||'movie').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');target='/'+slug}else if(contentType==='episode'){const {data:parent}=await supabase.from('aj_movies').select('title').eq('id',data.series_id).maybeSingle();const slug=String(parent?.title||'series').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');target='/series/'+slug+'/episode-'+Number(data.episode_number||1)+'/'+encodeURIComponent(String(data.id))}await notifyPublishedContent(supabase,{title:contentType==='episode'?'New episode on AJ TV: '+data.title+(data.vj_name?' by VJ '+data.vj_name:''):contentType==='series'?'New series on AJ TV: '+data.title+(data.vj_name?' by VJ '+data.vj_name:''):'New movie on AJ TV: '+data.title+(data.vj_name?' by VJ '+data.vj_name:''),body:contentType==='episode'?'A new episode is ready to watch.':'Now available to watch on AJ TV.',url:target,image:data.poster_url||'',type:contentType==='episode'?'new_episode':'new_content',relatedId:data.id,contentType})}}
     else{if(!input.id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').update(movie).eq('id',input.id).select().single();if(error)throw error;result=data;await audit(supabase,actor,contentType+'_updated',contentType,data.id,{title:data.title})}
     return json(res,200,{ok:true,movie:result});
    }
@@ -247,13 +291,6 @@ export default async function handler(req,res){
    }
    if(action==='ban-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {data,error}=await supabase.auth.admin.updateUserById(input.userId,{ban_duration:input.banned?'876000h':'none'});if(error)throw error;await audit(supabase,actor,input.banned?'user_banned':'user_unbanned','user',input.userId,{});return json(res,200,{ok:true,user:{id:data.user.id,banned_until:data.user.banned_until||null}})}
    if(action==='delete-user'){if(!input.userId)return json(res,400,{error:'User ID required.'});const {error}=await supabase.auth.admin.deleteUser(input.userId);if(error)throw error;await audit(supabase,actor,'user_deleted','user',input.userId,{});return json(res,200,{ok:true})}
-   if(action==='verify-payment'){
-    if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
-    const currentPlans=await getPlans(supabase),plan=currentPlans[p.plan_code];if(!plan)return json(res,400,{error:'The payment plan no longer exists.'});const now=new Date().toISOString();
-    const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now}).eq('id',p.id).select().single();if(updateError)throw updateError;
-    const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
-    await audit(supabase,actor,'payment_verified','payment',p.id,{userId:p.user_id});return json(res,200,{ok:true,payment:updated});
-   }
    if(action==='set-watermark'){
     const image=String(input.image||'').trim();
     if(image && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>480000))return json(res,400,{error:'Upload a PNG, JPG or WebP watermark smaller than 350 KB.'});
@@ -287,7 +324,7 @@ export default async function handler(req,res){
     return json(res,200,{ok:true,enabled:!!image,reencodeQueued:queued,reencodeFailed:failed,message:failed?'Watermark setting updated. Some existing videos could not be re-encoded; Bunny must retain their original source files.':'Watermark setting updated and re-encoding was queued for '+queued+' existing Bunny videos.'});
    }
    if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
-   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price:Number(input.price)});return json(res,200,{ok:true,plans:next})}
+   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});let rate=null;try{rate=await getUsdUgxRate(supabase)}catch(e){console.warn('AJ TV USD estimate refresh skipped:',e?.message||e)}const price=Number(input.price),now=new Date().toISOString(),updatedPlan={...current[input.planCode],price};if(rate!==null&&Number.isFinite(Number(rate))&&Number(rate)>0){updatedPlan.usd_price=Math.round((price*Number(rate)+Number.EPSILON)*100)/100;updatedPlan.usd_exchange_rate=Number(rate);updatedPlan.usd_updated_at=now}const next={...current,[input.planCode]:updatedPlan};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:now});if(error)throw error;const refreshed=await getPlans(supabase);await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price,usd_price:refreshed[input.planCode].usd_price,usd_exchange_rate:rate,discount_percent:refreshed[input.planCode].discount_percent});return json(res,200,{ok:true,plans:refreshed,usdUgxRate:rate,usdEstimateUpdated:rate!==null})}
   }
   return json(res,405,{error:'Unsupported admin action'});
  }catch(e){return json(res,500,{error:e.message||'Admin API error'})}

@@ -71,7 +71,11 @@ jobs:
           import json, os, plistlib
           from pathlib import Path
           versions = json.loads(Path("release-versions.json").read_text())
-          version = versions["aj_tv"]
+          parts = [int(part) for part in str(versions["aj_tv"]).split(".")]
+          if len(parts) != 4:
+              raise SystemExit("Invalid AJ TV iOS release version")
+          parts[3] += max(0, int(os.environ["IOS_BUILD_NUMBER"]) - 119)
+          version = ".".join(map(str, parts))
           path = Path("ios/App/App/Info.plist")
           with path.open("rb") as f:
               data = plistlib.load(f)

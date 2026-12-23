@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - ajtv-update-from-50969732655
 
 permissions:
   contents: write
@@ -62,6 +63,77 @@ jobs:
 
       - name: Sync Android
         run: npx cap sync android
+
+      - name: Configure Firebase for native AJ TV notifications
+        env:
+          AJ_TV_GOOGLE_SERVICES_JSON: ${{ secrets.AJ_TV_GOOGLE_SERVICES_JSON }}
+          AJTV_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.AJTV_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$AJ_TV_GOOGLE_SERVICES_JSON" ]; then
+            if printf '%s' "$AJ_TV_GOOGLE_SERVICES_JSON" | grep -q '^[[:space:]]*{'; then
+              printf '%s' "$AJ_TV_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            else
+              printf '%s' "$AJ_TV_GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json
+            fi
+            echo "Firebase Android configuration installed from AJ_TV_GOOGLE_SERVICES_JSON."
+          elif [ -n "$AJTV_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$AJTV_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            echo "Firebase Android configuration installed from base64 secret."
+          else
+            echo "Firebase Android configuration is missing; configure AJ_TV_GOOGLE_SERVICES_JSON or AJTV_GOOGLE_SERVICES_JSON_BASE64."
+          fi
+
+      - name: Check Firebase sender configuration
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = Path("android/app/google-services.json")
+          if not config.exists():
+              print("WARNING: Firebase Android config is missing; native push notifications will not work until AJ_TV_GOOGLE_SERVICES_JSON is configured.")
+              raise SystemExit(0)
+          data = json.loads(config.read_text())
+          project = data.get("project_info", {})
+          project_id = str(project.get("project_id", ""))
+          project_number = str(project.get("project_number", ""))
+          package = "top.asabajumah.ajradiotv"
+          has_package = any(c.get("client_info", {}).get("android_client_info", {}).get("package_name") == package for c in data.get("client", []))
+          print("Firebase Android config detected. Project ID:", project_id)
+          print("Firebase sender number:", project_number)
+          print("AJ TV package present:", has_package)
+          if project_id != "aj-tv-51f5c" or project_number != "301690042759" or not has_package:
+              print("WARNING: Firebase config does not match the server FCM sender. APK build will continue, but background push delivery will remain unavailable until the GitHub secret is replaced with the correct config.")
+          else:
+              print("Firebase Android config matches the AJ TV server sender.")
+          PY
+      - name: Install AJ TV native download manager
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          package = "top.asabajumah.ajradiotv"
+          package_path = Path("android/app/src/main/java") / package.replace(".", "/")
+          package_path.mkdir(parents=True, exist_ok=True)
+          for plugin in ("AJDownloadPlugin", "AJSettingsPlugin"):
+              source = Path("native/android/" + plugin + ".java")
+              if not source.exists():
+                  raise SystemExit("AJ TV native plugin source is missing: " + str(source))
+              (package_path / (plugin + ".java")).write_text(source.read_text())
+
+          candidates = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected one Android MainActivity.java, found {len(candidates)}")
+          activity = candidates[0]
+          content = activity.read_text()
+          if "AJDownloadPlugin.class" not in content or "AJSettingsPlugin.class" not in content:
+              content = content.replace(
+                  "public class MainActivity extends BridgeActivity {",
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(AJDownloadPlugin.class);\n        registerPlugin(AJSettingsPlugin.class);\n        super.onCreate(savedInstanceState);\n    }"
+              )
+              activity.write_text(content)
+          print("Registered AJ TV native download and settings plugins:", activity)
+          PY
 
       - name: Configure in-app APK installer access
         run: |
@@ -234,19 +306,56 @@ jobs:
         id: release_versions
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import json, os
+          import json, os, re, urllib.request
           from pathlib import Path
-          versions=json.loads(Path("release-versions.json").read_text())
+
+          fallback = json.loads(Path("release-versions.json").read_text())
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          releases = []
+          for page in range(1, 11):
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/asabajumah/-aj-tv/releases?per_page=100&page={page}",
+                  headers=headers,
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  batch = json.load(response)
+              releases.extend(batch)
+              if len(batch) < 100:
+                  break
+
+          patterns = {
+              "aj_tv": re.compile(r"^aj-tv-v(\d+\.\d+\.\d+\.\d+)(?:-build-\d+)?$", re.I),
+              "aj_tv_admin": re.compile(r"^aj-tv-admin-v(\d+\.\d+\.\d+\.\d+)(?:-build-\d+)?$", re.I),
+          }
           for key, output in (("aj_tv", "app_version"), ("aj_tv_admin", "admin_version")):
-              value=str(versions[key]).strip()
-              if not __import__("re").fullmatch(r"\d+\.\d+\.\d+\.\d+", value):
-                  raise SystemExit(f"Invalid semantic version for {key}: {value}")
-              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-                  f.write(f"{output}={value}\n")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"build_code={int(os.environ['GITHUB_RUN_NUMBER']) + 1000}\n")
+              base = tuple(int(part) for part in str(fallback[key]).split("."))
+              if len(base) != 4:
+                  raise SystemExit(f"Invalid four-part fallback version for {key}: {fallback[key]}")
+              published = []
+              for release in releases:
+                  if release.get("draft") or release.get("prerelease"):
+                      continue
+                  match = patterns[key].match(str(release.get("tag_name") or ""))
+                  if match:
+                      published.append(tuple(int(part) for part in match.group(1).split(".")))
+              latest = max(published) if published else base
+              next_version = max(base, latest)
+              next_version = next_version[:3] + (next_version[3] + 1,)
+              value = ".".join(map(str, next_version))
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+                  output_file.write(f"{output}={value}\n")
+              print(f"{key}: latest published={latest}, next={value}")
+
+          run_number = int(os.environ["GITHUB_RUN_NUMBER"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output_file:
+              output_file.write(f"build_code={run_number + 1000}\n")
           PY
 
       - name: Set Android app version
@@ -337,6 +446,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "AJ TV.apk"
 
       - name: Publish latest AJ TV APK release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}
@@ -443,7 +553,7 @@ jobs:
           echo "PASS: AJ TV Admin release APK is signed."
 
       - name: Publish latest AJ TV Admin APK release
-        if: steps.admin_build.outputs.signed == 'true'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655') && steps.admin_build.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}
@@ -455,6 +565,30 @@ jobs:
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Send AJ TV Admin release announcement to registered devices
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655') && steps.admin_build.outputs.signed == 'true'
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://radio.asabajumah.top/api/push?action=release-announcement" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            --data '{"appType":"aj_tv_admin","releaseTag":"aj-tv-admin-v${{ steps.release_versions.outputs.admin_version }}-build-${{ github.run_number }}","version":"${{ steps.release_versions.outputs.admin_version }}","buildCode":${{ steps.release_versions.outputs.build_code }}}'
+
+      - name: Send AJ TV release announcement to registered devices
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ajtv-update-from-50969732655')
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://radio.asabajumah.top/api/push?action=release-announcement" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            --data '{"releaseTag":"aj-tv-v${{ steps.release_versions.outputs.app_version }}-build-${{ github.run_number }}","version":"${{ steps.release_versions.outputs.app_version }}","buildCode":${{ steps.release_versions.outputs.build_code }}}'
 
       - name: Upload AJ TV Admin APK
         if: steps.admin_build.outputs.signed == 'true'
