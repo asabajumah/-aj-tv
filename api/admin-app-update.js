@@ -14,9 +14,12 @@ export default async function handler(req, res) {
     if (req.query?.download === '1') {
       return res.redirect(302, asset.browser_download_url);
     }
+    const buildCode = Number((release.body || '').match(/Build code:\s*(\d+)/i)?.[1] || 0);
+    const versionMatch = String(release.tag_name || '').match(/^aj-tv-admin-v(\d+\.\d+\.\d+\.\d+)-build-/i);
     return res.status(200).json({
       tag_name: release.tag_name,
-      version: release.name || release.tag_name,
+      version: versionMatch?.[1] || release.name || release.tag_name,
+      build_code: buildCode,
       updated_at: release.published_at || release.created_at,
       downloads: asset.download_count || 0,
       size: asset.size,
