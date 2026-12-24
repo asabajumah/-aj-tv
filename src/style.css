@@ -1202,3 +1202,30 @@ body:has(.series-detail-modal) {
   touch-action: pan-y;
   scroll-behavior: auto;
 }
+
+
+/* Restore reliable vertical page scrolling in Android WebView and mobile browsers.
+   Keep scroll locking only while a full-screen player or series dialog is open. */
+html {
+  min-height: 100%;
+  height: auto;
+  overflow-x: hidden;
+}
+body:not(:has(.tv-modal)):not(:has(.iptv-player-modal)):not(:has(.series-detail-modal)):not(:has(.movie-watch-modal)):not(:has(.tv-watch-modal)):not(.aj-player-landscape) {
+  height: auto !important;
+  min-height: 100dvh;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+#app {
+  height: auto !important;
+  min-height: 100dvh;
+  overflow: visible !important;
+}
+.layout,
+.layout > main,
+main {
+  height: auto !important;
+  overflow-y: visible !important;
+}
