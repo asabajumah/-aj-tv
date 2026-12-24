@@ -1204,28 +1204,43 @@ body:has(.series-detail-modal) {
 }
 
 
-/* Restore reliable vertical page scrolling in Android WebView and mobile browsers.
-   Keep scroll locking only while a full-screen player or series dialog is open. */
-html {
+/* Use one dedicated vertical scroll surface for every AJ TV page.
+   This avoids Android WebView gesture/scroll capture issues across tab content. */
+html, body {
+  width: 100%;
+  height: 100%;
   min-height: 100%;
-  height: auto;
-  overflow-x: hidden;
+  overflow: hidden !important;
 }
-body:not(:has(.tv-modal)):not(:has(.iptv-player-modal)):not(:has(.series-detail-modal)):not(:has(.movie-watch-modal)):not(:has(.tv-watch-modal)):not(.aj-player-landscape) {
-  height: auto !important;
-  min-height: 100dvh;
+#app {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  overflow: visible !important;
+}
+.page-scroll {
+  position: fixed;
+  top: 76px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
 }
-#app {
-  height: auto !important;
-  min-height: 100dvh;
-  overflow: visible !important;
+@media (max-width: 600px) {
+  .page-scroll {
+    top: 66px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
 }
-.layout,
-.layout > main,
-main {
-  height: auto !important;
-  overflow-y: visible !important;
+body:has(.series-detail-modal) .page-scroll,
+body:has(.tv-modal) .page-scroll,
+body:has(.iptv-player-modal) .page-scroll,
+body:has(.movie-watch-modal) .page-scroll,
+body:has(.tv-watch-modal) .page-scroll {
+  overflow: hidden !important;
 }
