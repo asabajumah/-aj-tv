@@ -4,13 +4,14 @@ export default async function handler(req,res){
   const supabase=db(),user=await userFromRequest(req,supabase);
   if(!user)return json(res,401,{error:'Sign in required.'});
   if(req.method==='GET'){
-   const [{data,error},{data:preferences,error:preferenceError}]=await Promise.all([
+   const [{data,error},{count:unreadCount,error:unreadError},{data:preferences,error:preferenceError}]=await Promise.all([
     supabase.from('aj_notifications').select('id,title,body,target_url,image_url,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+    supabase.from('aj_notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('is_read',false),
     supabase.from('aj_notification_preferences').select('announcements,movies,tv,radio,programmes,app_updates').eq('user_id',user.id).maybeSingle()
    ]);
-   if(error)throw error;if(preferenceError&&preferenceError.code!=='42P01')throw preferenceError;
+   if(error)throw error;if(unreadError)throw unreadError;if(preferenceError&&preferenceError.code!=='42P01')throw preferenceError;
    const rows=data||[];
-   return json(res,200,{notifications:rows,unread:rows.filter(x=>!x.is_read).length,preferences:preferences||{announcements:true,movies:true,tv:true,radio:true,programmes:true,app_updates:true}});
+   return json(res,200,{notifications:rows,unread:Number(unreadCount||0),preferences:preferences||{announcements:true,movies:true,tv:true,radio:true,programmes:true,app_updates:true}});
   }
   if(req.method==='POST'){
    const input=await body(req),action=String(input.action||req.query?.action||'');
