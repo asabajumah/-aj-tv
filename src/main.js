@@ -50,7 +50,8 @@ async function readOffline(key){try{const db=await offlineDB();const value=await
 let supabaseAuthClient=null;
 async function getSupabaseAuthClient(){if(supabaseAuthClient)return supabaseAuthClient;const cfg=await loadSupabaseConfig();if(!cfg.url||!cfg.anonKey)throw Error('Account service is not configured.');supabaseAuthClient=createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:!Capacitor.isNativePlatform(),flowType:'pkce'}});return supabaseAuthClient}
 async function restoreOAuthSession(){try{const client=await getSupabaseAuthClient();const {data,error}=await client.auth.getSession();if(error)throw error;if(data?.session?.access_token){saveAuthSession(data.session,true);return true}return false}catch(error){const detail=String(error?.message||'');if(detail)console.warn('AJ TV OAuth callback:',detail);return false}}
-async function loadNotifications(){const token=await refreshAuthSession();if(!token){S.notifications=[];S.notificationUnread=0;return}try{const r=await fetchApi('/api/notifications',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();S.notifications=d.notifications||[];S.notificationUnread=Number(d.unread||0);S.notificationPreferences=d.preferences||S.notificationPreferences}catch{S.notifications=[];S.notificationUnread=0}}
+function syncNotificationBadge(){const count=Math.max(0,Number(S.notificationUnread)||0),badge=document.querySelector('.notification-count'),button=document.querySelector('#notificationsToggle');if(badge){badge.textContent=count>99?'99+':count?String(count):'';badge.hidden=count===0}if(button)button.setAttribute('aria-label',count?('Notifications, '+count+' unread'):'Notifications')}
+async function loadNotifications(){const token=await refreshAuthSession();if(!token){S.notifications=[];S.notificationUnread=0;syncNotificationBadge();return}try{const r=await fetchApi('/api/notifications',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Could not refresh notifications.');const d=await r.json();S.notifications=d.notifications||[];S.notificationUnread=Number(d.unread||0);S.notificationPreferences=d.preferences||S.notificationPreferences}catch(error){console.warn('AJ TV notification refresh:',error);return}syncNotificationBadge()}
 async function markAllNotificationsRead(){const token=await refreshAuthSession();if(!token)return;try{await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'read-all'})});await loadNotifications()}catch{}}
 async function markNotificationRead(id){const token=await refreshAuthSession();if(!token)return notice('Sign in to view notifications.');try{const r=await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'read',id})});if(!r.ok)throw Error();await loadNotifications();render()}catch{notice('Could not update notification.')}}
 async function requestMovie(title,year,notes){const token=await refreshAuthSession();if(!token){S.page='profile';render();notice('Please sign in before requesting a movie.');return}try{const r=await fetchApi('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'request-movie',title,year,notes})});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not submit movie request');await loadNotifications();render();notice('Movie request submitted. Check your notifications.')}catch(e){notice(e.message||'Could not submit request.')}}
@@ -163,7 +164,7 @@ function openCatalogTarget(targetUrl){
 }
 async function init(){
   setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='AJ_TV_PUSH_RECEIVED')loadNotifications().then(()=>render())})}
   // Restore the visible offline snapshot before waiting for authentication or network calls.
   const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
   S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
@@ -178,7 +179,7 @@ async function init(){
   const authTask=restoreOAuthSession();
   const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
   await Promise.allSettled([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
-  if(Capacitor.isNativePlatform()&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token'))){try{const permission=await PushNotifications.checkPermissions();if(permission.receive==='granted')await PushNotifications.register()}catch(error){console.warn('AJ TV FCM re-registration:',error)}}
+  if(Capacitor.isNativePlatform()&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token'))){try{const permission=await PushNotifications.checkPermissions();if(permission.receive==='granted'){await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, series, episodes and AJ TV announcements',importance:5,visibility:1});await PushNotifications.register()}}catch(error){console.warn('AJ TV FCM re-registration:',error)}}
   await Promise.all([loadTrending(),loadVjSections()]);refreshHomeDiscovery();
   // Catalogue refresh is manual: do not poll or silently reload content in the background.
   if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}
@@ -395,7 +396,6 @@ function deviceLimitPage(){const d=S.deviceStatus||{},devices=d.devices||[];retu
 let nativePushListenersReady=false;
 async function setupNativePushListeners(){
  if(!Capacitor.isNativePlatform()||nativePushListenersReady)return;
- nativePushListenersReady=true;
  await PushNotifications.addListener('registration',async registration=>{
   try{
    const token=await refreshAuthSession();if(!token)return;
@@ -406,13 +406,14 @@ async function setupNativePushListeners(){
  });
  await PushNotifications.addListener('registrationError',error=>{console.warn('AJ TV FCM registration:',error);notice('AJ TV could not register this phone for push notifications. Check the Firebase app configuration.')});
  await PushNotifications.addListener('pushNotificationReceived',notification=>{
-  loadNotifications().then(()=>{if(S.page==='notifications')render()});
+  loadNotifications().then(()=>render());
   if(notification?.title)notice(notification.title+(notification.body?' · '+notification.body:''));
  });
  await PushNotifications.addListener('pushNotificationActionPerformed',action=>{
   const data=action?.notification?.data||{},target=data.target_url||data.url||'/';
   if(!openCatalogTarget(target)){const url=new URL(target,location.origin);S.page=url.pathname==='/download/ajtvapp'?'profile':S.page;location.assign(url.pathname+url.search+url.hash)}
  });
+ nativePushListenersReady=true;
 }
 async function unregisterAppPush(){
  const token=await refreshAuthSession();if(!token)return;
