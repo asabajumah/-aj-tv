@@ -1182,3 +1182,23 @@ body:has(.iptv-player-modal){overflow:hidden}
     max-height:calc(100dvh - 108px)!important;
   }
 }
+
+
+/* Keep episode-list scrolling inside the series dialog; never trigger page pull-to-refresh. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+body:has(.series-detail-modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.series-detail-modal {
+  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scroll-behavior: auto;
+}
