@@ -36,7 +36,7 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
  let data={title:'AJ TV update',body:'New content is available.',url:'/'};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- event.waitUntil(self.registration.showNotification(data.title||'AJ TV update',{body:data.body||'New content is available.',icon:data.icon||'/icons/aj-tv-radio.png',badge:data.badge||'/icons/aj-tv-radio.png',data:{url:data.url||'/'},image:data.image||undefined,vibrate:[100,50,100]}));
+ event.waitUntil(Promise.all([self.registration.showNotification(data.title||'AJ TV update',{body:data.body||'New content is available.',icon:data.icon||'/icons/aj-tv-radio.png',badge:data.badge||'/icons/aj-tv-radio.png',data:{url:data.url||'/'},image:data.image||undefined,vibrate:[100,50,100]}),self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>list.forEach(client=>client.postMessage({type:'AJ_TV_PUSH_RECEIVED'})))]));
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();const target=new URL(event.notification.data?.url||'/',self.location.origin).href;
