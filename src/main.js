@@ -204,17 +204,24 @@ async function downloadContent(movieId,name,button){
  setDownloadButton(button,'Preparing…');
  if(button){cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='download-cancel-btn';cancelButton.textContent='Cancel';cancelButton.setAttribute('aria-label','Cancel download');button.insertAdjacentElement('afterend',cancelButton);cancelButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();cancel()})}
  let downloadUrl;try{const response=await fetch("/api/movie-download?id="+encodeURIComponent(movieId)+"&json=1",{cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"The watermarked movie is not ready to download.");downloadUrl=data.download_url;if(!downloadUrl)throw Error("The watermarked download link is not ready.");}catch(error){restore();notice(error.message||"Could not prepare the watermarked download.");return}
- const filename=(String(name||"AJ-TV").replace(/[^a-z0-9 _.-]/gi,"").trim()||"AJ-TV")+".mp4",relativePath="Download/AJTV/"+filename;let reader=null;
- const progress=(done,total)=>{const got=formatDownloadBytes(done),all=formatDownloadBytes(total),pct=total>0?Math.min(100,Math.floor(done/total*100)):0;setDownloadButton(button,total>0?'<b>'+pct+'%</b><small class="download-progress-size">'+got+' / '+all+'</small>':'<b>↓</b><small class="download-progress-size">'+got+'</small>')};
+ const filename=(String(name||"AJ-TV").replace(/[^a-z0-9 _.-]/gi,"").trim()||"AJ-TV")+".mp4",relativePath="AJTV/"+filename;let reader=null;
+ const progress=(done,total)=>{const got=formatDownloadBytes(done),all=formatDownloadBytes(total);const pct=total>0?Math.min(100,Math.floor(done/total*100)):0;setDownloadButton(button,total>0?'<b>'+pct+'%</b><small class="download-progress-size">'+got+' / '+all+'</small>':'<b>↓</b><small class="download-progress-size">'+got+'</small>')};
+ if(Capacitor.getPlatform()==='android'){
+  let listener=null;
+  try{
+   setDownloadButton(button,'Preparing…');
+   await Filesystem.mkdir({directory:Directory.Documents,path:'AJTV',recursive:true});
+   const target=await Filesystem.getUri({directory:Directory.Documents,path:relativePath});
+   listener=await FileTransfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0)progress(done,total)});
+   await FileTransfer.downloadFile({url:downloadUrl,path:target.uri,progress:true});
+   setDownloadButton(button,'✓ Saved',false);cancelButton?.remove();notice('Download complete. Find your movie in Documents / AJTV.');setTimeout(restore,4500);
+  }catch(error){console.warn('AJ TV Android movie download:',error);restore();if(cancelled||error?.name==='AbortError'){notice('Download cancelled.');return}notice(error?.message||'Download failed. Please try again.')}
+  finally{try{await listener?.remove()}catch{}}
+  return;
+ }
  try{
   const response=await fetch(downloadUrl,{credentials:'same-origin',cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Download server returned '+response.status);
   const total=Number(response.headers.get('content-length')||0);reader=response.body?.getReader();
-  if(Capacitor.getPlatform()==='android'){
-   await Filesystem.mkdir({directory:Directory.ExternalStorage,path:"Download/AJTV",recursive:true});let done=0,first=true;
-   if(!reader){const blob=await response.blob();if(cancelled)throw new DOMException('Download cancelled','AbortError');await Filesystem.writeFile({directory:Directory.ExternalStorage,path:relativePath,data:bytesToBase64(new Uint8Array(await blob.arrayBuffer())),encoding:Encoding.BASE64,recursive:true});done=blob.size;progress(done,total||done)}
-   else{while(true){if(cancelled)throw new DOMException('Download cancelled','AbortError');const part=await reader.read();if(part.done)break;if(!part.value?.length)continue;const encoded=bytesToBase64(part.value);if(first){await Filesystem.writeFile({directory:Directory.ExternalStorage,path:relativePath,data:encoded,encoding:Encoding.BASE64,recursive:true});first=false}else await Filesystem.appendFile({directory:Directory.ExternalStorage,path:relativePath,data:encoded,encoding:Encoding.BASE64});done+=part.value.byteLength;progress(done,total)}}
-   if(cancelled)throw new DOMException('Download cancelled','AbortError');setDownloadButton(button,'✓ Saved · '+formatDownloadBytes(done),false);cancelButton?.remove();notice("Saved watermarked movie to Phone storage / Download / AJTV.");setTimeout(restore,3500);return;
-  }
   if(!reader){const blob=await response.blob();if(cancelled)throw new DOMException('Download cancelled','AbortError');progress(blob.size,total||blob.size);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);setDownloadButton(button,'✓ Saved · '+formatDownloadBytes(blob.size),false);cancelButton?.remove();setTimeout(restore,3500);return}
   const chunks=[];let done=0;while(true){if(cancelled)throw new DOMException('Download cancelled','AbortError');const part=await reader.read();if(part.done)break;chunks.push(part.value);done+=part.value.byteLength;progress(done,total)}if(cancelled)throw new DOMException('Download cancelled','AbortError');
   const blob=new Blob(chunks,{type:response.headers.get('content-type')||'video/mp4'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);setDownloadButton(button,'✓ Saved · '+formatDownloadBytes(blob.size),false);cancelButton?.remove();setTimeout(restore,3500);
