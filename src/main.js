@@ -582,6 +582,14 @@ async function showInstallNotificationPrompt(){
    try{if('serviceWorker'in navigator&&'PushManager'in window){const registration=await navigator.serviceWorker.ready;needsSetup=!(await registration.pushManager.getSubscription())}else needsSetup=false}catch{needsSetup=true}
   }else needsSetup=true;
  }else return;
+ if(Capacitor.isNativePlatform()&&permission==='granted'){
+  try{await setupNativePushListeners();await PushNotifications.register()}catch(error){console.warn('AJ TV native push refresh:',error)}
+  return;
+ }
+ if(!Capacitor.isNativePlatform()&&permission==='granted'&&!needsSetup){
+  try{const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(subscription){const token=await refreshAuthSession(),headers={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};await fetchApi('/api/push?action=subscribe',{method:'POST',headers,body:JSON.stringify({subscription:subscription.toJSON(),deviceId:getDeviceId()})})}}catch(error){console.warn('AJ TV web push refresh:',error)}
+  return;
+ }
  if(!needsSetup)return;
  const denied=permission==='denied';
  const el=document.createElement('div');el.id='ajInstallPushPrompt';el.className='aj-push-overlay';
