@@ -207,17 +207,17 @@ async function downloadContent(movieId,name,button){
  setDownloadButton(button,'Preparing…');
  if(button){cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='download-cancel-btn';cancelButton.textContent='Cancel';cancelButton.setAttribute('aria-label','Cancel download');button.insertAdjacentElement('afterend',cancelButton);cancelButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();cancel()})}
  let downloadUrl,directDownload=false;try{const authToken=await refreshAuthSession();if(!authToken)throw Error('Sign in to download movies. You can enable notifications without signing in.');const response=await fetch("/api/movie-download?id="+encodeURIComponent(movieId)+"&json=1",{cache:"no-store",headers:{Authorization:'Bearer '+authToken}});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"This video is not ready to download.");downloadUrl=data.download_url?new URL(data.download_url,location.origin).toString():'';directDownload=!!data.direct;if(!downloadUrl)throw Error("The download link is not ready.");}catch(error){restore();notice(error.message||"Could not prepare the download.");return}
- const filename=(String(name||"AJ-TV").replace(/[^a-z0-9 _.-]/gi,"").trim()||"AJ-TV")+".mp4",relativePath="AJTV/"+filename;let reader=null;
+ const filename=(String(name||"AJ-TV").replace(/[^a-z0-9 _.-]/gi,"").trim()||"AJ-TV")+".mp4",relativePath="Download/AJ TV/"+filename;let reader=null;
  const progress=(done,total)=>{const got=formatDownloadBytes(done),all=formatDownloadBytes(total);const pct=total>0?Math.min(100,Math.floor(done/total*100)):0;setDownloadButton(button,total>0?'<b>'+pct+'%</b><small class="download-progress-size">'+got+' / '+all+'</small>':'<b>↓</b><small class="download-progress-size">'+got+'</small>')};
  if(Capacitor.getPlatform()==='android'){
   let listener=null;
   try{
    setDownloadButton(button,'Preparing…');
-   await Filesystem.mkdir({directory:Directory.Documents,path:'AJTV',recursive:true});
-   const target=await Filesystem.getUri({directory:Directory.Documents,path:relativePath});
+   await Filesystem.mkdir({directory:Directory.ExternalStorage,path:'Download/AJ TV',recursive:true});
+   const target=await Filesystem.getUri({directory:Directory.ExternalStorage,path:relativePath});
    listener=await FileTransfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0)progress(done,total)});
    await FileTransfer.downloadFile({url:downloadUrl,path:target.uri,progress:true});
-   setDownloadButton(button,'✓ Saved',false);cancelButton?.remove();notice('Download complete. Find your movie in Documents / AJTV.');setTimeout(restore,4500);
+   setDownloadButton(button,'✓ Saved',false);cancelButton?.remove();notice('Download complete. Find your movie in Phone storage / Download / AJ TV.');setTimeout(restore,4500);
   }catch(error){console.warn('AJ TV Android movie download:',error);restore();if(cancelled||error?.name==='AbortError'){notice('Download cancelled.');return}notice(error?.message||'Download failed. Please try again.')}
   finally{try{await listener?.remove()}catch{}}
   return;
