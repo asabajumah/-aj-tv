@@ -9,31 +9,30 @@ export default async function handler(req,res){
   const supabase=db(),action=String(req.query?.action||requestUrl.searchParams.get('action')||'');
   if(req.method==='GET'&&action==='public-key'){const key=configure();return json(res,200,{publicKey:key})}
   if(req.method==='POST'&&action==='subscribe'){
-   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
-   const input=await body(req),sub=input.subscription;if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return json(res,400,{error:'Invalid push subscription'});
-   const {error}=await supabase.from('aj_push_subscriptions').upsert({user_id:user.id,endpoint:sub.endpoint,subscription:sub,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;
-   return json(res,200,{ok:true});
+   const user=await userFromRequest(req,supabase),input=await body(req),sub=input.subscription,deviceId=String(input.deviceId||'').trim();
+   if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return json(res,400,{error:'Invalid push subscription'});
+   if(deviceId.length<12||deviceId.length>180)return json(res,400,{error:'A valid device identifier is required.'});
+   const {error}=await supabase.from('aj_push_subscriptions').upsert({user_id:user?.id||null,device_id:deviceId,endpoint:sub.endpoint,subscription:sub,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;
+   return json(res,200,{ok:true,registeredAs:user?'account':'guest'});
   }
   if(req.method==='POST'&&action==='fcm-subscribe'){
-   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
-   const input=await body(req),token=String(input.token||'').trim();
+   const user=await userFromRequest(req,supabase),input=await body(req),token=String(input.token||'').trim(),deviceId=String(input.deviceId||'').trim();
    if(token.length<40||token.length>4096)return json(res,400,{error:'Invalid Firebase registration token.'});
-   const platform=input.platform==='ios'?'ios':'android';
-   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user.id,token,platform,device_id:String(input.deviceId||'').slice(0,160)||null,updated_at:new Date().toISOString()},{onConflict:'token'});
+   if(deviceId.length<12||deviceId.length>180)return json(res,400,{error:'A valid device identifier is required.'});
+   const platform=['android','ios'].includes(input.platform)?input.platform:'android';
+   const {error}=await supabase.from('aj_fcm_tokens').upsert({user_id:user?.id||null,token,platform,device_id:deviceId,updated_at:new Date().toISOString()},{onConflict:'token'});
    if(error)throw error;
-   return json(res,200,{ok:true});
+   return json(res,200,{ok:true,registeredAs:user?'account':'guest'});
   }
   if(req.method==='POST'&&action==='fcm-unsubscribe'){
-   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
-   const input=await body(req),token=String(input.token||'').trim();
-   if(!token)return json(res,400,{error:'Token required.'});
-   const {error}=await supabase.from('aj_fcm_tokens').delete().eq('user_id',user.id).eq('token',token);if(error)throw error;
+   const input=await body(req),token=String(input.token||'').trim(),deviceId=String(input.deviceId||'').trim();
+   if(!token||!deviceId)return json(res,400,{error:'Token and device identifier are required.'});
+   const {error}=await supabase.from('aj_fcm_tokens').delete().eq('device_id',deviceId).eq('token',token);if(error)throw error;
    return json(res,200,{ok:true});
   }
   if(req.method==='POST'&&action==='unsubscribe'){
-   const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in required'});
-   const input=await body(req);if(!input.endpoint)return json(res,400,{error:'Endpoint required'});
-   const {error}=await supabase.from('aj_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',input.endpoint);if(error)throw error;return json(res,200,{ok:true});
+   const input=await body(req),deviceId=String(input.deviceId||'').trim();if(!input.endpoint||!deviceId)return json(res,400,{error:'Endpoint and device identifier are required.'});
+   const {error}=await supabase.from('aj_push_subscriptions').delete().eq('device_id',deviceId).eq('endpoint',input.endpoint);if(error)throw error;return json(res,200,{ok:true});
   }
   if(req.method==='POST'&&action==='broadcast'){
    if(!adminCookie(req))return json(res,401,{error:'Owner sign-in required to send app-wide notifications.'});

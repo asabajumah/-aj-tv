@@ -53,7 +53,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile']);
+  const ownerOnly=new Set(['movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile','devices']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -163,6 +163,21 @@ export default async function handler(req,res){
    return json(res,200,{ok:true,cancelled,message:cancelled+' pending/review-required payment(s) cancelled.'});
   }
   if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,amount,currency,exchange_rate,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
+  if(req.method==='GET'&&action==='devices'){
+   const {data,error}=await supabase.from('aj_app_devices').select('id,device_key,user_id,label,platform,first_seen,last_seen').order('last_seen',{ascending:false}).limit(1000);
+   if(error)throw error;
+   const ids=[...new Set((data||[]).map(x=>x.user_id).filter(Boolean))];
+   const [profiles,accounts]=await Promise.all([
+    ids.length?supabase.from('aj_profiles').select('user_id,display_name').in('user_id',ids):Promise.resolve({data:[],error:null}),
+    supabase.auth.admin.listUsers({page:1,perPage:1000})
+   ]);
+   if(profiles.error)throw profiles.error;if(accounts.error)throw accounts.error;
+   const profileMap=new Map((profiles.data||[]).map(x=>[x.user_id,x.display_name||'']));
+   const emailMap=new Map((accounts.data?.users||[]).map(x=>[x.id,x.email||'']));
+   const cutoff=Date.now()-120000;
+   const devices=(data||[]).map(x=>({...x,device_key:undefined,display_name:profileMap.get(x.user_id)||'',email:emailMap.get(x.user_id)||'',is_guest:!x.user_id,is_online:new Date(x.last_seen).getTime()>cutoff}));
+   return json(res,200,{devices,onlineCount:devices.filter(x=>x.is_online).length,offlineCount:devices.filter(x=>!x.is_online).length});
+  }
   if(req.method==='GET'&&action==='staff'){
    const {data,error}=await supabase.from('aj_staff').select('user_id,role,is_active,created_at,created_by').order('created_at',{ascending:false});if(error)throw error;
    const rows=[];for(const s of data||[]){const {data:u}=await supabase.auth.admin.getUserById(s.user_id);rows.push({...s,email:u?.user?.email||'Unknown account'})}

@@ -2,6 +2,16 @@ import {db,json,body,userFromRequest} from '../lib/aj.js';
 export default async function handler(req,res){
  try{
   const supabase=db(),user=await userFromRequest(req,supabase);
+  const input=req.method==='POST'?await body(req):{},action=String(input.action||req.query?.action||'');
+  if(req.method==='POST'&&action==='presence'){
+   const deviceKey=String(input.deviceId||'').trim(),label=String(input.label||'AJ TV device').slice(0,100);
+   if(deviceKey.length<12||deviceKey.length>180)return json(res,400,{error:'A valid device identifier is required.'});
+   const platform=['android','ios','web'].includes(input.platform)?input.platform:'web',now=new Date().toISOString();
+   const {error}=await supabase.from('aj_app_devices').upsert({device_key:deviceKey,user_id:user?.id||null,label,platform,last_seen:now},{onConflict:'device_key'});
+   if(error)throw error;
+   if(user){const {error:presenceError}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:now},{onConflict:'user_id'});if(presenceError)throw presenceError;}
+   res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true,registeredAs:user?'account':'guest'});
+  }
   if(!user)return json(res,401,{error:'Sign in required.'});
   if(req.method==='GET'){
    const [{data,error},{count:unreadCount,error:unreadError},{data:preferences,error:preferenceError}]=await Promise.all([
@@ -14,7 +24,6 @@ export default async function handler(req,res){
    return json(res,200,{notifications:rows,unread:Number(unreadCount||0),preferences:preferences||{announcements:true,movies:true,tv:true,radio:true,programmes:true,app_updates:true}});
   }
   if(req.method==='POST'){
-   const input=await body(req),action=String(input.action||req.query?.action||'');
    if(action==='preferences'){
     const allowed=['announcements','movies','tv','radio','programmes','app_updates'];
     const updates={user_id:user.id,updated_at:new Date().toISOString()};
@@ -22,10 +31,6 @@ export default async function handler(req,res){
     if(Object.keys(updates).length===2)return json(res,400,{error:'Choose at least one notification preference to update.'});
     const {data,error}=await supabase.from('aj_notification_preferences').upsert(updates,{onConflict:'user_id'}).select('announcements,movies,tv,radio,programmes,app_updates').single();
     if(error)throw error;return json(res,200,{ok:true,preferences:data});
-   }
-   if(action==='presence'){
-    const {error}=await supabase.from('aj_user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
-    if(error)throw error;res.setHeader('Cache-Control','no-store');return json(res,200,{ok:true});
    }
    if(action==='request-movie'){
     const title=String(input.title||'').trim(),year=input.year?Number(input.year):null,notes=String(input.notes||'').trim().slice(0,500);
