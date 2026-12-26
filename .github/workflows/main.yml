@@ -85,8 +85,39 @@ jobs:
           print("Firebase Cloud Messaging config verified for AJ TV.")
           PY
           else
-            echo "::warning::AJ_TV_GOOGLE_SERVICES_JSON is not configured. Native FCM registration will not work until the Firebase Android config is added as a GitHub Actions secret."
+            echo "::error::AJ_TV_GOOGLE_SERVICES_JSON is required. Without Firebase Android configuration, native background notifications cannot work."
+            exit 1
           fi
+
+      - name: Apply Google Services Gradle plugin for native FCM
+        run: |
+          set -e
+          test -s android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("android/build.gradle")
+          app = Path("android/app/build.gradle")
+          if not root.exists() or not app.exists():
+              raise SystemExit("Expected generated Android Gradle files were not found.")
+          root_text = root.read_text()
+          if "com.google.gms:google-services" not in root_text:
+              buildscript = re.search(r"buildscript\\s*\\{", root_text)
+              if not buildscript:
+                  raise SystemExit("Android root build.gradle has no buildscript block.")
+              deps = re.search(r"dependencies\\s*\\{", root_text[buildscript.end():])
+              if not deps:
+                  raise SystemExit("Android root build.gradle has no buildscript dependencies block.")
+              pos = buildscript.end() + deps.end()
+              root_text = root_text[:pos] + "\\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[pos:]
+              root.write_text(root_text)
+          app_text = app.read_text()
+          plugin = "apply plugin: 'com.google.gms.google-services'"
+          if plugin not in app_text:
+              app.write_text(app_text.rstrip() + "\\n\\n" + plugin + "\\n")
+          print("Google Services Gradle plugin applied; Firebase configuration will be packaged into AJ TV.")
+          PY
 
       - name: Configure in-app APK installer access
         run: |
