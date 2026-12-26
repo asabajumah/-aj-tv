@@ -479,14 +479,14 @@ function welcomeSubscriptionPage(){const plans=Object.fromEntries(Object.entries
 function deviceLimitPage(){const d=S.deviceStatus||{},devices=d.devices||[];return '<header class="pagehead"><span class="eyebrow">DEVICE LIMIT</span><h1>Manage your AJ TV devices</h1><p>This subscription has reached its device limit. Remove a device you no longer use, then try again.</p></header><section class="profile-panel"><h2>'+Number(d.limit||1)+' device limit</h2><p class="profile-muted">Registered devices: '+devices.length+' / '+Number(d.limit||1)+'</p><div class="device-list">'+devices.map(x=>'<div class="device-row"><span><b>'+esc(x.label||'AJ TV device')+'</b><small>Last active '+esc(x.last_seen?new Date(x.last_seen).toLocaleString():'—')+'</small></span><button class="profile-secondary" data-remove-device="'+esc(x.id)+'">Remove</button></div>').join('')+'</div><button id="deviceLimitSignOut" class="profile-secondary">Sign out</button></section>'}
 async function saveNativeFcmToken(value){
  const fcmToken=String(value||localStorage.getItem('aj-fcm-token')||'').trim();if(!fcmToken)return false;
- const authToken=await refreshAuthSession();if(!authToken)return false;
- const response=await fetchApi('/api/push?action=fcm-subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+authToken},body:JSON.stringify({token:fcmToken,platform:Capacitor.getPlatform(),deviceId:getDeviceId()})});
+ const authToken=await refreshAuthSession().catch(()=>null);
+ const headers={'Content-Type':'application/json'};if(authToken)headers.Authorization='Bearer '+authToken;
+ const response=await fetchApi('/api/push?action=fcm-subscribe',{method:'POST',headers,body:JSON.stringify({token:fcmToken,platform:Capacitor.getPlatform(),deviceId:getDeviceId()})});
  const data=await responseJson(response);if(!response.ok)throw Error(data.error||'Could not save this phone for push notifications.');return true;
 }
 async function syncNativePushRegistration(){
  if(!Capacitor.isNativePlatform())return;
  await setupNativePushListeners();
- const token=await refreshAuthSession();if(!token)return;
  const permission=await PushNotifications.checkPermissions();
  if(permission.receive!=='granted')return;
  await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, series, episodes and AJ TV announcements',importance:5,visibility:1});
