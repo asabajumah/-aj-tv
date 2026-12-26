@@ -1,5 +1,4 @@
 
-import './style.css';
 
 import Hls from 'hls.js';
 import { createClient } from '@supabase/supabase-js';
