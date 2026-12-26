@@ -397,7 +397,33 @@ async function sendPasswordReset(){
 }
 async function registerProfileDevice(token){try{const device=await fetchApi('/api/devices?action=register',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({deviceId:getDeviceId(),label:getDeviceLabel()})});const deviceData=await responseJson(device);if(!device.ok){if(device.status===403){S.deviceStatus=deviceData;S.page='device-limit';render()}else console.warn('AJ TV device registration:',deviceData.error||'Could not register this device.')}else{S.deviceStatus=null;if(deviceData.replacedDevice)notice('Device limit reached. Your least recently used device was replaced with this device.');if(S.page==='device-limit'){S.page='home';render()}}}catch(error){console.warn('AJ TV device registration:',error)}}
 function scrollToPendingProfilePlans(){if(sessionStorage.getItem('aj-scroll-profile-plans')!=='1')return;sessionStorage.removeItem('aj-scroll-profile-plans');requestAnimationFrame(()=>{const target=$('#profilePlans')||$('.welcome-plans')||$('.auth-panel');target?.scrollIntoView({behavior:'smooth',block:'start'})})}
-async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');S.profile=d;S.profileLoading=false;if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();scrollToPendingProfilePlans();registerProfileDevice(token);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
+function showCouponAnnouncement(profile){
+ const userId=profile?.user?.id;if(!userId||!Array.isArray(profile.coupons)||!profile.coupons.length)return;
+ const plans=profile.plans||{};
+ const offer=profile.coupons.find(c=>{
+  const allowed=Array.isArray(c.allowed_plan_codes)?c.allowed_plan_codes:[];
+  return Object.keys(plans).some(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0);
+ });
+ if(!offer)return;
+ const allowed=Array.isArray(offer.allowed_plan_codes)?offer.allowed_plan_codes:[];
+ const planCode=Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0);
+ if(!planCode)return;
+ const key='aj-coupon-announcement:'+userId+':'+offer.id;
+ if(localStorage.getItem(key)==='dismissed'||document.getElementById('ajCouponAnnouncement'))return;
+ const plan=plans[planCode],discount=Math.min(Math.max(0,Number(plan.price)-1),Math.round(Number(plan.price)*Number(offer.discount_percent||0)/100)),due=Math.max(1,Number(plan.price)-discount);
+ const overlay=document.createElement('div');overlay.id='ajCouponAnnouncement';overlay.className='coupon-announcement-backdrop';
+ overlay.innerHTML='<section class="coupon-announcement" role="dialog" aria-modal="true" aria-labelledby="couponAnnouncementTitle"><button class="coupon-announcement-close" type="button" aria-label="Close offer">×</button><span class="eyebrow">LIMITED SUBSCRIPTION OFFER</span><div class="coupon-announcement-icon">％</div><h2 id="couponAnnouncementTitle">'+esc(offer.description||'Special AJ TV subscription offer')+'</h2><p>Use coupon <b>'+esc(offer.code)+'</b> and save '+Number(offer.discount_percent||0)+'% on '+esc(plan.label)+'.</p><div class="coupon-announcement-price"><del>UGX '+Number(plan.price).toLocaleString()+'</del><strong>UGX '+due.toLocaleString()+'</strong></div><div class="coupon-announcement-actions"><button type="button" class="coupon-announcement-buy">Buy plan</button><button type="button" class="coupon-announcement-later">Later</button></div></section>';
+ const close=()=>{localStorage.setItem(key,'dismissed');overlay.remove()};
+ overlay.querySelector('.coupon-announcement-close').onclick=close;overlay.querySelector('.coupon-announcement-later').onclick=close;
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+ overlay.querySelector('.coupon-announcement-buy').onclick=()=>{
+  S.profilePlan=planCode;S.page='profile';overlay.remove();render();
+  requestAnimationFrame(()=>{const input=$('#profileCoupon');if(input){input.value=offer.code;input.dispatchEvent(new Event('input',{bubbles:true}))}const section=$('.profile-payment');section?.scrollIntoView({behavior:'smooth',block:'center'});$('#profilePhone')?.focus({preventScroll:true})});
+  localStorage.setItem(key,'dismissed');
+ };
+ document.body.appendChild(overlay);
+}
+async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');S.profile=d;S.profileLoading=false;if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();showCouponAnnouncement(d);scrollToPendingProfilePlans();registerProfileDevice(token);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
 function getDeviceId(){let id=localStorage.getItem('aj-device-id');if(!id){id=crypto.randomUUID?crypto.randomUUID():'aj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);localStorage.setItem('aj-device-id',id)}return id}
 function getDeviceLabel(){const ua=navigator.userAgent||'';const mobile=/Android|iPhone|iPad/i.test(ua);return (mobile?'Mobile device':'Web browser')+' · '+(navigator.platform||'Device').slice(0,32)}
 async function completeOnboarding(){const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');try{const r=await fetchApi('/api/billing?action=complete-onboarding',{method:'POST',headers:{Authorization:'Bearer '+token}});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not finish welcome setup.');if(S.profile){S.profile.isNewUser=false;S.profile.onboardingCompleted=true}S.page='home';render();notice('Welcome to AJ TV. Enjoy exploring!')}catch(e){notice(e.message||'Could not finish setup.')}}
