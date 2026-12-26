@@ -433,7 +433,7 @@ function showCouponAnnouncement(profile){
  const activeOffers=activeCoupons(profile.coupons);
  const expiredOffers=Array.isArray(profile.expiredCoupons)?profile.expiredCoupons:[];
  const findPlan=offer=>{const allowed=Array.isArray(offer.allowed_plan_codes)?offer.allowed_plan_codes:[];return Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0)};
- const offer=activeOffers.find(c=>findPlan(c)&&localStorage.getItem('aj-coupon-announcement:'+userId+':'+c.id)!=='dismissed');
+ const offer=activeOffers.find(c=>findPlan(c)&&sessionStorage.getItem('aj-coupon-announcement:'+userId+':'+c.id)!=='dismissed');
  if(!offer){
   const expired=expiredOffers.find(c=>findPlan(c));
   if(!expired||document.getElementById('ajCouponAnnouncement'))return;
@@ -451,23 +451,24 @@ function showCouponAnnouncement(profile){
  const planCode=Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0);
  if(!planCode)return;
  const key='aj-coupon-announcement:'+userId+':'+offer.id;
- if(localStorage.getItem(key)==='dismissed'||document.getElementById('ajCouponAnnouncement'))return;
+ if(sessionStorage.getItem(key)==='dismissed'||document.getElementById('ajCouponAnnouncement'))return;
  const plan=plans[planCode],discount=Math.min(Math.max(0,Number(plan.price)-1),Math.round(Number(plan.price)*Number(offer.discount_percent||0)/100)),due=Math.max(1,Number(plan.price)-discount),expiryMs=offer.expires_at?new Date(offer.expires_at).getTime():null,hasExpiry=Number.isFinite(expiryMs);
  const overlay=document.createElement('div');overlay.id='ajCouponAnnouncement';overlay.className='coupon-announcement-backdrop';
  overlay.innerHTML='<section class="coupon-announcement" role="dialog" aria-modal="true" aria-labelledby="couponAnnouncementTitle"><button class="coupon-announcement-close" type="button" aria-label="Close offer">×</button><span class="eyebrow">LIMITED SUBSCRIPTION OFFER</span><div class="coupon-announcement-icon">％</div><h2 id="couponAnnouncementTitle">'+esc(offer.description||'Special AJ TV subscription offer')+'</h2><p>Use coupon <b>'+esc(offer.code)+'</b> and save '+Number(offer.discount_percent||0)+'% on '+esc(plan.label)+'.</p><div class="coupon-announcement-expiry" data-coupon-countdown>'+(hasExpiry?'Calculating offer time left…':'No expiry date')+'</div><div class="coupon-announcement-price"><del>UGX '+Number(plan.price).toLocaleString()+'</del><strong>UGX '+due.toLocaleString()+'</strong></div><div class="coupon-announcement-actions"><button type="button" class="coupon-announcement-buy">Buy plan</button><button type="button" class="coupon-announcement-later">Later</button></div></section>';
- let countdownTimer=null;const close=()=>{if(countdownTimer)clearInterval(countdownTimer);localStorage.setItem(key,'dismissed');overlay.remove()};
+ let countdownTimer=null;const close=()=>{if(countdownTimer)clearInterval(countdownTimer);sessionStorage.setItem(key,'dismissed');overlay.remove()};
  overlay.querySelector('.coupon-announcement-close').onclick=close;overlay.querySelector('.coupon-announcement-later').onclick=close;
  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
  overlay.querySelector('.coupon-announcement-buy').onclick=()=>{
   S.profilePlan=planCode;S.page='profile';overlay.remove();render();
   requestAnimationFrame(()=>{const input=$('#profileCoupon');if(input){input.value=offer.code;input.dispatchEvent(new Event('input',{bubbles:true}))}const section=$('.profile-payment');section?.scrollIntoView({behavior:'smooth',block:'center'});$('#profilePhone')?.focus({preventScroll:true})});
-  localStorage.setItem(key,'dismissed');
+  sessionStorage.setItem(key,'dismissed');
  };
  document.body.appendChild(overlay);if(hasExpiry){const countdown=overlay.querySelector('[data-coupon-countdown]');const updateCountdown=()=>{const remaining=expiryMs-Date.now();if(remaining<=0){countdown.textContent='Offer has expired';if(countdownTimer)clearInterval(countdownTimer);return}const totalSeconds=Math.floor(remaining/1000),days=Math.floor(totalSeconds/86400),hours=Math.floor((totalSeconds%86400)/3600),minutes=Math.floor((totalSeconds%3600)/60),seconds=totalSeconds%60;countdown.textContent=days+' days · '+String(hours).padStart(2,'0')+' hours · '+String(minutes).padStart(2,'0')+' minutes · '+String(seconds).padStart(2,'0')+' seconds left'};updateCountdown();countdownTimer=setInterval(updateCountdown,1000)}
 }
 
 async function checkCouponAnnouncements(){
- const token=localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token');if(!token||!navigator.onLine||document.visibilityState!=='visible'||document.getElementById('ajCouponAnnouncement'))return;
+ if(!navigator.onLine||document.visibilityState!=='visible'||document.getElementById('ajCouponAnnouncement'))return;
+ const token=await refreshAuthSession();if(!token)return;
  try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(r.ok)showCouponAnnouncement(d)}catch(error){console.warn('AJ TV coupon announcement check:',error)}
 }
 
