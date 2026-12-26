@@ -16,9 +16,20 @@ export default async function handler(req,res){
   const sub=await latestSubscription(supabase,userId),quota=await allowance(supabase,userId,sub);
   if(!quota.plan||quota.limit===0)return json(res,403,{error:'Movie downloads are not included in your current plan.'});
   if(!existing&&quota.limit>0&&quota.remaining<=0)return json(res,429,{error:'You have used all '+quota.limit+' downloads included in your '+(quota.plan.label||sub.plan_code)+' plan.'});
-  const [{data:movie,error:movieError},{data:watermark,error:watermarkError}]=await Promise.all([supabase.from('aj_movies').select('id,title,video_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle(),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
+  const [{data:movie,error:movieError},{data:watermark,error:watermarkError}]=await Promise.all([supabase.from('aj_movies').select('id,title,video_url,download_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle(),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
   if(movieError)throw movieError;if(watermarkError)throw watermarkError;if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie or episode is not available for download.'});
   if(movie.is_premium&&!activeEntitlement(sub))return json(res,403,{error:'This is a premium title. Subscribe to an AJ TV plan to download it.'});
+  // Direct MP4 files saved on a published AJ TV title can be downloaded from
+  // their original host. Never proxy arbitrary URLs or bypass host restrictions.
+  const partSources=Array.isArray(movie.parts)?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1)).map(x=>x?.video_url):[];
+  const directCandidates=[movie.download_url,movie.video_url,...partSources].filter(Boolean);
+  const directMp4=directCandidates.map(value=>{try{const u=new URL(String(value));if(u.protocol!=='https:'||u.username||u.password||!/\\.mp4$/i.test(decodeURIComponent(u.pathname))||/^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.)/i.test(u.hostname))return null;return u.href}catch{return null}}).find(Boolean);
+  if(directMp4){
+   const downloadToken=crypto.randomUUID();
+   const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:downloadToken});
+   if(error)throw error;
+   return json(res,200,{download_url:directMp4,direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
+  }
   if(!watermark?.setting_value)return json(res,409,{error:'AJ TV watermark is not configured. Admin must upload it in App Settings.'});
   const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
   if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
