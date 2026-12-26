@@ -53,7 +53,7 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile','devices']);
+  const ownerOnly=new Set(['coupons','save-coupon','delete-coupon','movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile','devices']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
   if(req.method==='GET'&&action==='overview'){
@@ -69,10 +69,10 @@ export default async function handler(req,res){
    return json(res,200,{role,userCount:total,onlineCount:online,offlineCount:Math.max(0,total-online),movieCount:movieCount.count||0,settings:settings.data||[],plans:owner?await getPlans(supabase):{}});
   }
   if(req.method==='GET'&&action==='finance'){
-   let rows=[],offset=0;while(offset<100000){const {data,error}=await supabase.from('aj_payments').select('id,user_id,tx_ref,plan_code,amount_ugx,status,created_at').order('created_at',{ascending:false}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break;offset+=1000;}const now=new Date(),startWeek=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const day=startWeek.getUTCDay();startWeek.setUTCDate(startWeek.getUTCDate()-(day===0?6:day-1));
+   let rows=[],offset=0;while(offset<100000){const {data,error}=await supabase.from('aj_payments').select('id,user_id,tx_ref,plan_code,amount_ugx,discount_ugx,status,created_at').order('created_at',{ascending:false}).range(offset,offset+999);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<1000)break;offset+=1000;}const now=new Date(),startWeek=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const day=startWeek.getUTCDay();startWeek.setUTCDate(startWeek.getUTCDate()-(day===0?6:day-1));
    const startMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1)),startLastMonth=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,1));
    const verified=rows.filter(p=>p.status==='verified'),sum=list=>list.reduce((n,p)=>n+Number(p.amount_ugx||0),0),since=(p,d)=>new Date(p.created_at)>=d;
-   return json(res,200,{currency:'UGX',allTime:sum(verified),thisWeek:sum(verified.filter(p=>since(p,startWeek))),thisMonth:sum(verified.filter(p=>since(p,startMonth))),lastMonth:sum(verified.filter(p=>since(p,startLastMonth)&&new Date(p.created_at)<startMonth)),verifiedCount:verified.length,pending:rows.filter(p=>['pending','processing','review_required'].includes(String(p.status).toLowerCase())),unsuccessful:rows.filter(p=>['failed','unsuccessful','cancelled','rejected'].includes(String(p.status).toLowerCase()))});
+   return json(res,200,{currency:'UGX',allTime:sum(verified),customerSavings:verified.reduce((n,p)=>n+Number(p.discount_ugx||0),0),thisWeek:sum(verified.filter(p=>since(p,startWeek))),thisMonth:sum(verified.filter(p=>since(p,startMonth))),lastMonth:sum(verified.filter(p=>since(p,startLastMonth)&&new Date(p.created_at)<startMonth)),verifiedCount:verified.length,pending:rows.filter(p=>['pending','processing','review_required'].includes(String(p.status).toLowerCase())),unsuccessful:rows.filter(p=>['failed','unsuccessful','cancelled','rejected'].includes(String(p.status).toLowerCase()))});
   }
   if(req.method==='GET'&&action==='renewals'){
    const now=new Date(),until=new Date(now.getTime()+7*86400000);
@@ -120,7 +120,7 @@ export default async function handler(req,res){
    const response=await fetch('https://api.jjuma.com/api/v1/payments/verify/'+encodeURIComponent(transactionId),{headers:{Authorization:'Bearer '+process.env.JJUMA_SECRET_KEY,Accept:'application/json'}});
    const result=await response.json().catch(()=>({})),verified=result?.data||{};
    if(!response.ok)return json(res,502,{error:'JJuma could not verify this transaction right now.'});
-   if(verified.status!=='successful'||Number(verified.amount)!==Number(payment.amount_ugx)||String(verified.currency||'').toUpperCase()!=='UGX'){
+   if(verified.status!=='successful'||Math.abs(Number(verified.amount)-Number(payment.amount??payment.amount_ugx))>=0.005||String(verified.currency||'').toUpperCase()!==String(payment.currency||'UGX').toUpperCase()){
     const status=['failed','cancelled','refunded','reversed'].includes(String(verified.status||''))?'failed':'review_required';
     await supabase.from('aj_payments').update({status,callback_payload:result}).eq('id',paymentId).neq('status','verified');
     return json(res,409,{status:verified.status||'pending',error:'JJuma has not confirmed a successful payment matching this amount and currency.'});
@@ -131,7 +131,7 @@ export default async function handler(req,res){
    const plan=(await getPlans(supabase))[payment.plan_code];
    if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);return json(res,409,{error:'The original plan configuration is missing. Payment held for review.'});}
    const now=new Date().toISOString();
-   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)});
+   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,Number(plan.days)+Math.max(0,Number(payment.bonus_days||0))),bonus_downloads:Math.max(0,Number(payment.bonus_downloads||0))});
    if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);throw subError;}
    const {error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now,callback_payload:result,request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('id',paymentId);
    if(updateError)throw updateError;
@@ -162,7 +162,12 @@ export default async function handler(req,res){
    await audit(supabase,actor,'pending_payments_cancelled','payment',null,{count:cancelled});
    return json(res,200,{ok:true,cancelled,message:cancelled+' pending/review-required payment(s) cancelled.'});
   }
-  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,amount,currency,exchange_rate,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
+  if(req.method==='GET'&&action==='payments'){const {data,error}=await supabase.from('aj_payments').select('id,tx_ref,user_id,plan_code,amount_ugx,list_price_ugx,discount_ugx,coupon_code,amount,currency,exchange_rate,status,phone,created_at').order('created_at',{ascending:false}).limit(200);if(error)throw error;return json(res,200,{payments:data||[]})}
+  if(req.method==='GET'&&action==='coupons'){
+   const {data,error}=await supabase.from('aj_coupons').select('*').order('created_at',{ascending:false});if(error)throw error;
+   const coupons=await Promise.all((data||[]).map(async coupon=>{const {count}=await supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',coupon.id).eq('status','verified');return {...coupon,used_count:count||0}}));
+   return json(res,200,{coupons});
+  }
   if(req.method==='GET'&&action==='devices'){
    const {data,error}=await supabase.from('aj_app_devices').select('id,device_key,user_id,label,platform,first_seen,last_seen').order('last_seen',{ascending:false}).limit(1000);
    if(error)throw error;
@@ -346,7 +351,18 @@ export default async function handler(req,res){
     return json(res,200,{ok:true,enabled:!!image,reencodeQueued:queued,reencodeFailed:failed,message:failed?'Watermark setting updated. Some existing videos could not be re-encoded; Bunny must retain their original source files.':'Watermark setting updated and re-encoding was queued for '+queued+' existing Bunny videos.'});
    }
    if(action==='set-ads'){const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'ads_enabled',setting_value:!!input.enabled,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'ads_setting_changed','setting','ads_enabled',{enabled:!!input.enabled});return json(res,200,{ok:true})}
-   if(action==='update-plan'){const current=await getPlans(supabase);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0)return json(res,400,{error:'Valid plan and price required.'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price)}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_changed','plan',input.planCode,{price:Number(input.price)});return json(res,200,{ok:true,plans:next})}
+   if(action==='update-plan'){const current=await getPlans(supabase),downloadLimit=Number(input.downloadLimit);if(!current[input.planCode]||!Number.isInteger(Number(input.price))||Number(input.price)<0||!Number.isInteger(downloadLimit)||downloadLimit< -1)return json(res,400,{error:'Enter a valid plan price and download limit (-1 means unlimited).'});const next={...current,[input.planCode]:{...current[input.planCode],price:Number(input.price),download_limit:downloadLimit}};const {error}=await supabase.from('aj_app_settings').upsert({setting_key:'plans',setting_value:next,updated_at:new Date().toISOString()});if(error)throw error;await audit(supabase,actor,'plan_price_and_download_limit_changed','plan',input.planCode,{price:Number(input.price),download_limit:downloadLimit});return json(res,200,{ok:true,plans:next})}
+    if(action==='save-coupon'){
+     const code=String(input.code||'').trim().toUpperCase().replace(/\\s+/g,'-'),discountPercent=Number(input.discountPercent||0),bonusDays=Number(input.bonusDays||0),bonusDownloads=Number(input.bonusDownloads||0),maxRedemptions=input.maxRedemptions===''||input.maxRedemptions==null?null:Number(input.maxRedemptions),allowedPlanCodes=String(input.planCodes||'').split(',').map(x=>x.trim()).filter(Boolean);
+     if(!/^[A-Z0-9-]{3,32}$/.test(code)||!Number.isInteger(discountPercent)||discountPercent<0||discountPercent>99||!Number.isInteger(bonusDays)||bonusDays<0||!Number.isInteger(bonusDownloads)||bonusDownloads<0||(maxRedemptions!==null&&(!Number.isInteger(maxRedemptions)||maxRedemptions<1)))return json(res,400,{error:'Enter a valid coupon code, discount (0–99%), bonus days/downloads and optional redemption limit.'});
+     const currentPlans=await getPlans(supabase);if(allowedPlanCodes.some(x=>!currentPlans[x]))return json(res,400,{error:'One or more allowed plan codes do not exist.'});
+     const row={code,description:String(input.description||'').trim().slice(0,160),discount_percent:discountPercent,bonus_days:bonusDays,bonus_downloads:bonusDownloads,max_redemptions:maxRedemptions,allowed_plan_codes:allowedPlanCodes,expires_at:input.expiresAt?new Date(input.expiresAt).toISOString():null,is_active:true,updated_at:new Date().toISOString()};
+     const {data,error}=await supabase.from('aj_coupons').upsert(row,{onConflict:'code'}).select().single();if(error)throw error;await audit(supabase,actor,'coupon_saved','coupon',data.id,{code,discountPercent,bonusDays,bonusDownloads});return json(res,200,{ok:true,coupon:data});
+    }
+    if(action==='delete-coupon'){
+     const id=String(input.id||'');if(!id)return json(res,400,{error:'Coupon ID is required.'});
+     const {data,error}=await supabase.from('aj_coupons').update({is_active:false,updated_at:new Date().toISOString()}).eq('id',id).select().single();if(error)throw error;await audit(supabase,actor,'coupon_deactivated','coupon',id,{code:data.code});return json(res,200,{ok:true,coupon:data});
+    }
   }
   return json(res,405,{error:'Unsupported admin action'});
  }catch(e){return json(res,500,{error:e.message||'Admin API error'})}

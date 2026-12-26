@@ -79,7 +79,7 @@ export default async function handler(req,res){
               const now=new Date().toISOString();
               const plan=(await getPlans(supabase))[payment.plan_code];
               if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
-              const subscriptionRow={user_id:user.id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)};
+              const subscriptionRow={user_id:user.id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,Number(plan.days)+Math.max(0,Number(payment.bonus_days||0))),bonus_downloads:Math.max(0,Number(payment.bonus_downloads||0))};
               const {error:subError}=await supabase.from('aj_subscriptions').insert(subscriptionRow);
               if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
               await supabase.from('aj_payments').update({status:'verified',request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('tx_ref',tx);
@@ -94,21 +94,22 @@ export default async function handler(req,res){
       return json(res,200,{status:updated?.status||payment.status,active:updated?.status==='verified'&&activeEntitlement(subscription),payment:updated||payment,subscription:updated?.status==='verified'?subscription:null});
     }
     if(req.method==='GET'&&action==='me'){
-      const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult,fxRateResult]=await Promise.all([
+      const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult,savingsResult,fxRateResult]=await Promise.all([
         latestSubscription(supabase,user.id),
         getPlans(supabase),
         supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle(),
-        supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,amount,currency,exchange_rate,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20),
+        supabase.from('aj_payments').select('id,tx_ref,plan_code,amount_ugx,list_price_ugx,discount_ugx,coupon_code,amount,currency,exchange_rate,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(20),
         supabase.from('aj_profiles').select('display_name,phone,avatar_url,referral_code,onboarding_completed_at').eq('user_id',user.id).maybeSingle(),
         supabase.from('aj_referrals').select('status').eq('referrer_id',user.id),
         supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id),
+        supabase.from('aj_payments').select('discount_ugx').eq('user_id',user.id).eq('status','verified'),
         ugxToUsdRate().then(rate=>({rate})).catch(()=>({rate:null}))
       ]);
-      const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count, fxRate=fxRateResult.rate;
+      const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count, totalSavedUgx=(savingsResult.data||[]).reduce((sum,p)=>sum+Number(p.discount_ugx||0),0), fxRate=fxRateResult.rate;
       const referralCode=profile?.referral_code||user.id.slice(0,8);
       const premiumAccess=activeEntitlement(sub);
       const adFree=premiumAccess&&(['one_month','six_months','one_year'].includes(sub?.plan_code)||sub?.plan_code==='lifetime'||sub?.status==='lifetime');
-      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,totalSavedUgx,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='complete-onboarding'){
       const now=new Date().toISOString();
@@ -135,13 +136,29 @@ export default async function handler(req,res){
       const tx='AJTV-'+crypto.randomUUID();
       const base=(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/$/,'');
       const callback=base+'/?payment=return&tx_ref='+encodeURIComponent(tx);
-      let chargeAmount=Number(plan.price),currency='UGX',exchangeRate=null;
+      let coupon=null,discountUgx=0,bonusDays=0,bonusDownloads=0;
+      const couponCode=String(input.couponCode||'').trim().toUpperCase();
+      if(couponCode){
+        const {data:found,error:couponError}=await supabase.from('aj_coupons').select('*').eq('code',couponCode).maybeSingle();if(couponError)throw couponError;
+        if(!found||!found.is_active)return json(res,400,{error:'This coupon code is invalid or inactive.'});
+        const now=Date.now();if(found.starts_at&&new Date(found.starts_at).getTime()>now)return json(res,400,{error:'This coupon is not active yet.'});
+        if(found.expires_at&&new Date(found.expires_at).getTime()<=now)return json(res,400,{error:'This coupon has expired.'});
+        if(Array.isArray(found.allowed_plan_codes)&&found.allowed_plan_codes.length&&!found.allowed_plan_codes.includes(planCode))return json(res,400,{error:'This coupon is not valid for the selected plan.'});
+        const {count:used,error:usageError}=await supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',found.id).eq('status','verified');if(usageError)throw usageError;
+        if(found.max_redemptions&&Number(used||0)>=Number(found.max_redemptions))return json(res,400,{error:'This coupon has reached its redemption limit.'});
+        const {count:personalUsed,error:personalError}=await supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',found.id).eq('user_id',user.id).eq('status','verified');if(personalError)throw personalError;
+        if(Number(personalUsed||0)>0)return json(res,400,{error:'You have already used this coupon.'});
+        coupon=found;discountUgx=Math.min(Math.max(0,Number(plan.price)-1),Math.round(Number(plan.price)*Number(found.discount_percent||0)/100));
+        bonusDays=Math.max(0,Number(found.bonus_days||0));bonusDownloads=Math.max(0,Number(found.bonus_downloads||0));
+      }
+      const payableUgx=Math.max(1,Number(plan.price)-discountUgx);
+      let chargeAmount=payableUgx,currency='UGX',exchangeRate=null;
       if(paymentMethod==='card'){
-        try{exchangeRate=await ugxToUsdRate();chargeAmount=usdAmount(plan.price,exchangeRate);currency='USD';}
+        try{exchangeRate=await ugxToUsdRate();chargeAmount=usdAmount(payableUgx,exchangeRate);currency='USD';}
         catch(error){return json(res,503,{error:error.message||'Could not get the current UGX/USD exchange rate.'});}
         if(chargeAmount<0.01)return json(res,400,{error:'The converted USD amount is below the minimum charge.'});
       }
-      const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:plan.price,amount:chargeAmount,currency,exchange_rate:exchangeRate,phone,status:'pending'});
+      const {error:insertError}=await supabase.from('aj_payments').insert({user_id:user.id,tx_ref:tx,plan_code:planCode,amount_ugx:payableUgx,list_price_ugx:plan.price,discount_ugx:discountUgx,coupon_code:couponCode||null,coupon_id:coupon?.id||null,bonus_days:bonusDays,bonus_downloads:bonusDownloads,amount:chargeAmount,currency,exchange_rate:exchangeRate,phone,status:'pending'});
       if(insertError)return json(res,500,{error:'Could not create payment record.'});
       const response=await fetch('https://api.jjuma.com/api/v1/payments/create',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({amount:chargeAmount,currency,description:'AJ TV '+plan.label,customer_name:user.user_metadata?.full_name||user.email||'AJ TV customer',customer_email:user.email||undefined,...(phone?{customer_phone:phone}:{}),payment_method:paymentMethod,external_order_id:tx,idempotency_key:tx,redirect_url:callback,cancel_redirect_url:callback,webhook_url:base+'/api/billing?action=jjuma-webhook',metadata:{aj_tv_user_id:user.id,plan_code:planCode,aj_tv_tx_ref:tx,payment_method:paymentMethod}})});
       const result=await response.json().catch(()=>({}));
@@ -153,8 +170,8 @@ export default async function handler(req,res){
       }
       let checkout;try{checkout=new URL(paymentUrl)}catch{return json(res,502,{error:'JJuma returned an invalid checkout link.'});}
       if(checkout.protocol!=='https:'||checkout.hostname!=='pay.jjuma.com')return json(res,502,{error:'JJuma returned an untrusted checkout link.'});
-      await supabase.from('aj_payments').update({provider_reference:transactionId,request_response:JSON.stringify({provider:'jjuma',jjuma_transaction_id:transactionId,checkout_url:checkout.toString(),reference:result?.data?.reference||null,currency,amount:chargeAmount,amount_ugx:plan.price,exchange_rate:exchangeRate})}).eq('tx_ref',tx);
-      return json(res,200,{ok:true,tx_ref:tx,status:'pending',payment_url:checkout.toString(),currency,amount:chargeAmount,amount_ugx:plan.price,exchange_rate:exchangeRate,message:'Continue to JJuma checkout. Your AJ TV plan activates only after payment verification.'});
+      await supabase.from('aj_payments').update({provider_reference:transactionId,request_response:JSON.stringify({provider:'jjuma',jjuma_transaction_id:transactionId,checkout_url:checkout.toString(),reference:result?.data?.reference||null,currency,amount:chargeAmount,amount_ugx:payableUgx,list_price_ugx:plan.price,discount_ugx:discountUgx,coupon_code:couponCode||null,bonus_days:bonusDays,bonus_downloads:bonusDownloads,exchange_rate:exchangeRate})}).eq('tx_ref',tx);
+      return json(res,200,{ok:true,tx_ref:tx,status:'pending',payment_url:checkout.toString(),currency,amount:chargeAmount,amount_ugx:payableUgx,list_price_ugx:plan.price,discount_ugx:discountUgx,coupon_code:couponCode||null,bonus_days:bonusDays,bonus_downloads:bonusDownloads,exchange_rate:exchangeRate,message:discountUgx?'Coupon applied. You save UGX '+discountUgx.toLocaleString()+'. Continue to JJuma checkout.':'Continue to JJuma checkout. Your AJ TV plan activates only after payment verification.'});
     }
     return json(res,405,{error:'Unsupported action'});
   }catch(e){return json(res,500,{error:e.message||'Server error'});}
