@@ -6,11 +6,34 @@ function secret(){return process.env.DOWNLOAD_TOKEN_SECRET||process.env.ADMIN_SE
 function sign(userId,movieId){const key=secret();if(!key)throw new Error('Download token signing is not configured.');const payload=Buffer.from(JSON.stringify({u:userId,m:movieId,e:Date.now()+1800000,n:crypto.randomUUID()})).toString('base64url');return payload+'.'+crypto.createHmac('sha256',key).update(payload).digest('hex')}
 function verify(token,movieId){const key=secret();if(!key)return null;const [payload,sig,...extra]=String(token||'').split('.');if(!payload||!sig||extra.length)return null;const expected=crypto.createHmac('sha256',key).update(payload).digest('hex'),a=Buffer.from(sig),b=Buffer.from(expected);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;try{const d=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));return d.m===movieId&&d.u&&Number(d.e)>=Date.now()?d:null}catch{return null}}
 async function allowance(supabase,userId,sub){if(!sub||!activeEntitlement(sub))return {limit:0,remaining:0,plan:null};const all=await getPlans(supabase),plan=all[sub.plan_code];if(!plan)return {limit:0,remaining:0,plan:null};const base=Number(plan.download_limit??0),bonus=Math.max(0,Number(sub.bonus_downloads||0)),limit=base<0?-1:Math.max(0,base)+bonus,since=sub.starts_at||sub.created_at||new Date(0).toISOString();const {count,error}=await supabase.from('aj_download_events').select('id',{count:'exact',head:true}).eq('user_id',userId).gte('created_at',since);if(error)throw error;return {limit,remaining:limit<0?-1:Math.max(0,limit-Number(count||0)),plan}}
+
+const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','media.vjluga.com']);
+function safeStreamSource(value){
+ try{const url=new URL(String(value||''));if(url.protocol!=='https:'||!STREAM_ALLOWED_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password)return null;return url}catch{return null}
+}
+async function streamMovie(req,res,supabase,id,params){
+ const {data:movie,error}=await supabase.from('aj_movies').select('id,title,video_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle();
+ if(error)throw error;
+ if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie is not available.'});
+ if(movie.is_premium){const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in and subscribe to watch this premium title.'});const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'This is a premium title. Subscribe to an AJ TV plan to watch it.'})}
+ const partNumber=Number(params.get('part')||0);let source=movie.video_url;
+ if(partNumber>0){const part=(Array.isArray(movie.parts)?movie.parts:[]).find(x=>Number(x?.part_number)===partNumber);if(!part)return json(res,404,{error:'This movie part is unavailable.'});source=part.video_url}
+ const upstreamUrl=safeStreamSource(source);if(!upstreamUrl)return json(res,409,{error:'This movie source is not supported by the AJ TV stream relay.'});
+ const headers={Accept:'video/mp4,video/*;q=0.9,*/*;q=0.5','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'};
+ const range=String(req.headers?.range||'').trim();if(range&&/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range))headers.Range=range;
+ const upstream=await fetch(upstreamUrl.href,{headers,redirect:'follow',signal:AbortSignal.timeout(55000)});
+ if(!upstream.ok||!upstream.body){if(upstream.status===416){res.statusCode=416;const cr=upstream.headers.get('content-range');if(cr)res.setHeader('Content-Range',cr);return res.end()}return json(res,502,{error:'The movie host could not provide a playable video stream.'})}
+ const type=upstream.headers.get('content-type')||'video/mp4';if(!/^video\//i.test(type)&&!/application\/octet-stream/i.test(type)){await upstream.body.cancel().catch(()=>{});return json(res,502,{error:'The movie host returned a non-video response.'})}
+ res.statusCode=upstream.status===206?206:200;res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Accept-Ranges',upstream.headers.get('accept-ranges')||'bytes');
+ for(const name of ['content-length','content-range','last-modified','etag']){const value=upstream.headers.get(name);if(value)res.setHeader(name.replace(/(^|-)([a-z])/g,(_,a,b)=>a+b.toUpperCase()),value)}
+ Readable.fromWeb(upstream.body).on('error',error=>{console.error('AJ TV movie stream relay:',error);res.destroy(error)}).pipe(res);
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store, max-age=0');if(req.method!=='GET')return json(res,405,{error:'Method not allowed.'});
  try{
   const params=new URL(req.url||'/', 'https://aj-tv.local').searchParams,id=String(req.query?.id||params.get('id')||'').trim();if(!id||id.length>80)return json(res,400,{error:'A valid movie ID is required.'});
-  const supabase=db(),file=params.get('file')==='1',wantJson=params.get('json')==='1';let userId='',downloadToken='',existing=null;
+  const supabase=db();if(params.get('mode')==='stream')return await streamMovie(req,res,supabase,id,params);const file=params.get('file')==='1',wantJson=params.get('json')==='1';let userId='',downloadToken='',existing=null;
   if(file){downloadToken=String(params.get('token')||'');const token=verify(downloadToken,id);if(!token)return json(res,401,{error:'This download link expired. Tap Download again.'});userId=String(token.u);const prior=await supabase.from('aj_download_events').select('id').eq('download_token',downloadToken).maybeSingle();if(prior.error)throw prior.error;existing=prior.data}
   else{const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in to download movies. You can enable notifications without signing in.'});userId=user.id}
   const sub=await latestSubscription(supabase,userId),quota=await allowance(supabase,userId,sub);
