@@ -103,19 +103,19 @@ jobs:
               raise SystemExit("Expected generated Android Gradle files were not found.")
           root_text = root.read_text()
           if "com.google.gms:google-services" not in root_text:
-              buildscript = re.search(r"buildscript\\s*\\{", root_text)
+              buildscript = re.search(r"buildscript\s*\{", root_text)
               if not buildscript:
                   raise SystemExit("Android root build.gradle has no buildscript block.")
-              deps = re.search(r"dependencies\\s*\\{", root_text[buildscript.end():])
+              deps = re.search(r"dependencies\s*\{", root_text[buildscript.end():])
               if not deps:
                   raise SystemExit("Android root build.gradle has no buildscript dependencies block.")
               pos = buildscript.end() + deps.end()
-              root_text = root_text[:pos] + "\\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[pos:]
+              root_text = root_text[:pos] + "\n        classpath 'com.google.gms:google-services:4.4.2'" + root_text[pos:]
               root.write_text(root_text)
           app_text = app.read_text()
           plugin = "apply plugin: 'com.google.gms.google-services'"
           if plugin not in app_text:
-              app.write_text(app_text.rstrip() + "\\n\\n" + plugin + "\\n")
+              app.write_text(app_text.rstrip() + "\n\n" + plugin + "\n")
           print("Google Services Gradle plugin applied; Firebase configuration will be packaged into AJ TV.")
           PY
 
