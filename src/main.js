@@ -166,7 +166,7 @@ function openCatalogTarget(targetUrl){
  return false;
 }
 async function init(){
-  setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
+  await setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='AJ_TV_PUSH_RECEIVED')loadNotifications().then(()=>{if(S.page==='notifications')render()})})}
   // Restore the visible offline snapshot before waiting for authentication or network calls.
   const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies')]);
@@ -182,11 +182,11 @@ async function init(){
   const authTask=restoreOAuthSession();
   const metadataTask=(async()=>{try{const [countries,tags]=await Promise.all([api('/countries?order=stationcount&reverse=true'),api('/tags?order=stationcount&reverse=true&limit=100')]);S.countries=countries;S.tags=tags;saveOffline('countries',countries);saveOffline('tags',tags)}catch{}})();
   await Promise.allSettled([stations(),loadWorldwideTV(),loadMovies(),authTask,metadataTask]);
-  if(Capacitor.isNativePlatform()&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token'))){try{const permission=await PushNotifications.checkPermissions();if(permission.receive==='granted'){await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, series, episodes and AJ TV announcements',importance:5,visibility:1});await PushNotifications.register()}}catch(error){console.warn('AJ TV FCM re-registration:',error)}}
+  if(Capacitor.isNativePlatform()){try{await syncNativePushRegistration()}catch(error){console.warn('AJ TV FCM re-registration:',error)}}
   await Promise.all([loadTrending(),loadVjSections()]);refreshHomeDiscovery();
   // Catalogue refresh is manual: do not poll or silently reload content in the background.
   if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){await loadProfile();await loadNotifications()}
-  render();registerNativeBackListener();const deepParams=new URLSearchParams(location.search);if(deepParams.has('aj_movie')||deepParams.has('aj_episode')||deepParams.has('aj_series')||deepParams.has('aj_tv')){const target=location.pathname+location.search;history.replaceState({},document.title,location.pathname+location.hash);openCatalogTarget(target)}initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive){checkForAppUpdate();handleAppForeground(()=>!!S.profile?.adFree);if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){loadProfile();loadNotifications()}}}).catch(()=>{});
+  render();registerNativeBackListener();const deepParams=new URLSearchParams(location.search);if(deepParams.has('aj_movie')||deepParams.has('aj_episode')||deepParams.has('aj_series')||deepParams.has('aj_tv')){const target=location.pathname+location.search;history.replaceState({},document.title,location.pathname+location.hash);openCatalogTarget(target)}initializeAds(()=>!!S.profile?.adFree).catch(error=>console.warn('AJ TV ads:',error));App.addListener('appStateChange',state=>{if(state.isActive){checkForAppUpdate();syncNativePushRegistration().catch(error=>console.warn('AJ TV foreground FCM sync:',error));handleAppForeground(()=>!!S.profile?.adFree);if(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')){loadProfile();loadNotifications()}}}).catch(()=>{});
   // Recheck the APK release periodically and refresh live catalogues whenever AJ TV returns to the foreground.
   if(!window.ajAppUpdateCheckTimer)window.ajAppUpdateCheckTimer=setInterval(()=>{if(navigator.onLine&&document.visibilityState==='visible')checkForAppUpdate()},15*60*1000);
   if(!window.ajNotificationRefreshTimer)window.ajNotificationRefreshTimer=setInterval(()=>{if(navigator.onLine&&document.visibilityState==='visible'&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')))loadNotifications()},30*1000);
@@ -478,16 +478,28 @@ function getDeviceLabel(){const ua=navigator.userAgent||'';const mobile=/Android
 async function completeOnboarding(){const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');try{const r=await fetchApi('/api/billing?action=complete-onboarding',{method:'POST',headers:{Authorization:'Bearer '+token}});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not finish welcome setup.');if(S.profile){S.profile.isNewUser=false;S.profile.onboardingCompleted=true}S.page='home';render();notice('Welcome to AJ TV. Enjoy exploring!')}catch(e){notice(e.message||'Could not finish setup.')}}
 function welcomeSubscriptionPage(){const plans=Object.fromEntries(Object.entries(S.profile?.plans||{}).filter(([key,plan])=>!/(free|trial)/i.test(key+' '+String(plan?.label||''))));return '<header class="pagehead welcome-head"><span class="eyebrow">YOUR AJ TV JOURNEY STARTS HERE</span><h1>Welcome to AJ TV!</h1><p>Your account is ready. Discover worldwide radio, explore live television and choose the subscription that fits how you watch.</p></header><section class="welcome-hero"><div class="welcome-brand">AJ <b>TV</b></div><h2>One app. A world of entertainment.</h2><p>Listen to radio from around the world, discover TV channels, save favourites and receive app updates.</p><div class="welcome-feature-grid"><div><b>◉ Worldwide radio</b><small>Explore stations by country and genre.</small></div><div><b>▣ TV discovery</b><small>Browse sports, movies and more.</small></div><div><b>♛ Premium access</b><small>Eligible subscriptions unlock AJ TV premium features.</small></div></div></section><section class="welcome-plans"><span class="eyebrow">CHOOSE YOUR EXPERIENCE</span><h2>Subscription plans</h2><p class="profile-muted">Subscriptions unlock eligible premium features. You can also continue on the free plan.</p><div class="profile-plans">'+Object.entries(plans).map(([k,p])=>'<div class="profile-plan"><b>'+esc(p.label)+'</b><strong>UGX '+Number(p.price).toLocaleString()+'</strong><em class="plan-deal">'+esc(planDeal(k))+'</em><small>'+(p.days?p.days+' days':'Lifetime access')+' · Up to '+Number(p.max_devices||1)+' device'+(Number(p.max_devices||1)===1?'':'s')+' · '+(Number(p.download_limit)===-1?'Unlimited downloads':Number(p.download_limit||0)+' downloads per plan period')+'</small><button data-welcome-plan="'+esc(k)+'">Choose plan</button></div>').join('')+'</div><button class="profile-secondary welcome-free" id="welcomeFreePlan">Continue with free plan</button><small class="welcome-note">You can upgrade or change your plan later from your Profile.</small></section>'}
 function deviceLimitPage(){const d=S.deviceStatus||{},devices=d.devices||[];return '<header class="pagehead"><span class="eyebrow">DEVICE LIMIT</span><h1>Manage your AJ TV devices</h1><p>This subscription has reached its device limit. Remove a device you no longer use, then try again.</p></header><section class="profile-panel"><h2>'+Number(d.limit||1)+' device limit</h2><p class="profile-muted">Registered devices: '+devices.length+' / '+Number(d.limit||1)+'</p><div class="device-list">'+devices.map(x=>'<div class="device-row"><span><b>'+esc(x.label||'AJ TV device')+'</b><small>Last active '+esc(x.last_seen?new Date(x.last_seen).toLocaleString():'—')+'</small></span><button class="profile-secondary" data-remove-device="'+esc(x.id)+'">Remove</button></div>').join('')+'</div><button id="deviceLimitSignOut" class="profile-secondary">Sign out</button></section>'}
+async function saveNativeFcmToken(value){
+ const fcmToken=String(value||localStorage.getItem('aj-fcm-token')||'').trim();if(!fcmToken)return false;
+ const authToken=await refreshAuthSession();if(!authToken)return false;
+ const response=await fetchApi('/api/push?action=fcm-subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+authToken},body:JSON.stringify({token:fcmToken,platform:Capacitor.getPlatform(),deviceId:getDeviceId()})});
+ const data=await responseJson(response);if(!response.ok)throw Error(data.error||'Could not save this phone for push notifications.');return true;
+}
+async function syncNativePushRegistration(){
+ if(!Capacitor.isNativePlatform())return;
+ await setupNativePushListeners();
+ const token=await refreshAuthSession();if(!token)return;
+ const permission=await PushNotifications.checkPermissions();
+ if(permission.receive!=='granted')return;
+ await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, series, episodes and AJ TV announcements',importance:5,visibility:1});
+ const saved=localStorage.getItem('aj-fcm-token');if(saved)await saveNativeFcmToken(saved);
+ await PushNotifications.register();
+}
 let nativePushListenersReady=false;
 async function setupNativePushListeners(){
  if(!Capacitor.isNativePlatform()||nativePushListenersReady)return;
  await PushNotifications.addListener('registration',async registration=>{
-  try{
-   const token=await refreshAuthSession(),headers={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};
-   const response=await fetchApi('/api/push?action=fcm-subscribe',{method:'POST',headers,body:JSON.stringify({token:registration.value,platform:Capacitor.getPlatform(),deviceId:getDeviceId()})});
-   if(!response.ok)throw Error((await responseJson(response)).error||'Could not save this device for notifications.');
-   localStorage.setItem('aj-fcm-token',registration.value);
-  }catch(error){console.warn('AJ TV FCM token registration:',error)}
+  localStorage.setItem('aj-fcm-token',registration.value);
+  try{await saveNativeFcmToken(registration.value)}catch(error){console.warn('AJ TV FCM token registration:',error)}
  });
  await PushNotifications.addListener('registrationError',error=>{console.warn('AJ TV FCM registration:',error);notice('AJ TV could not register this phone for push notifications. Check the Firebase app configuration.')});
  await PushNotifications.addListener('pushNotificationReceived',notification=>{
