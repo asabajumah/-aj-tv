@@ -1278,3 +1278,19 @@ body:has(.tv-watch-modal) .page-scroll {
 .plan-coupon-offer del{color:var(--muted);font-size:12px}
 .plan-coupon-offer>b{color:#20b879;font-size:19px;font-weight:900}
 .plan-coupon-apply{width:100%;min-height:36px;border:1px solid #16a36a66;border-radius:9px;background:#16a36a18;color:var(--text);font-weight:800}
+
+
+/* Active coupon announcement shown to signed-in AJ TV users. */
+.coupon-announcement-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
+.coupon-announcement{position:relative;width:min(100%,430px);padding:28px 22px 22px;border:1px solid rgba(244,178,91,.48);border-radius:24px;background:var(--panel,#171923);box-shadow:0 24px 90px rgba(0,0,0,.5);text-align:center;color:var(--text,#fff)}
+.coupon-announcement-close{position:absolute;right:13px;top:10px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(128,128,128,.14);color:inherit;font-size:25px}
+.coupon-announcement-icon{display:grid;place-items:center;width:58px;height:58px;margin:12px auto;border-radius:18px;background:rgba(244,178,91,.15);color:#f4b25b;font-size:34px;font-weight:900}
+.coupon-announcement h2{margin:8px 0;font-size:23px;line-height:1.2}
+.coupon-announcement p{color:var(--muted);line-height:1.55}
+.coupon-announcement-price{display:flex;flex-direction:column;gap:5px;margin:18px 0}
+.coupon-announcement-price del{color:var(--muted);font-size:14px}
+.coupon-announcement-price strong{color:#20b879;font-size:27px}
+.coupon-announcement-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.coupon-announcement-actions button{min-height:48px;border-radius:12px;font-weight:850}
+.coupon-announcement-buy{border:0;background:linear-gradient(110deg,#f3b35e,#e5ce91);color:#171717}
+.coupon-announcement-later{border:1px solid var(--border,rgba(128,128,128,.3));background:transparent;color:inherit}
