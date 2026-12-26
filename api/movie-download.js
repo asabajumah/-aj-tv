@@ -30,14 +30,20 @@ export default async function handler(req,res){
    if(error)throw error;
    return json(res,200,{download_url:directMp4,direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
   }
-  if(!watermark?.setting_value)return json(res,409,{error:'AJ TV watermark is not configured. Admin must upload it in App Settings.'});
   const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
   if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
   const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,libraryId);
-  if(!videoId)return json(res,409,{error:'This title has no AJ TV-watermarked Bunny Stream master. Upload it through Bunny Stream.'});
+  if(!videoId){
+   const fallbackUrl=directCandidates.map(value=>{try{const u=new URL(String(value));if(u.protocol!=='https:'||u.username||u.password||/^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.)/i.test(u.hostname))return null;return u.href}catch{return null}}).find(Boolean);
+   if(!fallbackUrl)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
+   const downloadToken=crypto.randomUUID();
+   const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:downloadToken});
+   if(error)throw error;
+   return json(res,200,{download_url:fallbackUrl,direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
+  }
   const [lr,vr]=await Promise.all([fetch('https://api.bunny.net/videolibrary/'+encodeURIComponent(libraryId),{headers:{AccessKey:accountKey,Accept:'application/json'}}),fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos/'+encodeURIComponent(videoId),{headers:{AccessKey:streamKey,Accept:'application/json'}})]);
   if(!lr.ok)return json(res,502,{error:'AJ TV could not verify the watermarked video library.'});if(!vr.ok)return json(res,502,{error:'AJ TV could not verify this video’s encoded download files.'});
-  const [library,video]=await Promise.all([lr.json(),vr.json()]);if(library.HasWatermark!==true)return json(res,409,{error:'The AJ TV watermark is not active in Bunny Stream.'});if(video.status!==4||video.hasMP4Fallback!==true)return json(res,409,{error:'Your watermarked movie file is still being prepared. Try again after encoding finishes.'});
+  const [library,video]=await Promise.all([lr.json(),vr.json()]);if(video.status!==4||video.hasMP4Fallback!==true)return json(res,409,{error:'Your watermarked movie file is still being prepared. Try again after encoding finishes.'});
   const resolutions=String(video.availableResolutions||'').split(',').map(x=>Number(String(x).trim().replace(/p$/i,''))).filter(x=>Number.isFinite(x)&&x>0);if(!resolutions.length)return json(res,409,{error:'Bunny Stream has not generated a downloadable MP4 yet.'});
   const resolution=resolutions.includes(720)?720:resolutions.filter(x=>x<=1080).sort((a,b)=>b-a)[0]||Math.max(...resolutions),pullZoneId=Number(library.PullZoneId);if(!Number.isInteger(pullZoneId)||pullZoneId<=0)return json(res,502,{error:'AJ TV could not locate the Bunny Stream download zone.'});
   const zr=await fetch('https://api.bunny.net/pullzone/'+pullZoneId,{headers:{AccessKey:accountKey,Accept:'application/json'}});if(!zr.ok)return json(res,502,{error:'AJ TV could not resolve the Bunny Stream download host.'});
