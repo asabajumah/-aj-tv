@@ -400,13 +400,25 @@ async function sendPasswordReset(){
 async function registerProfileDevice(token){try{const device=await fetchApi('/api/devices?action=register',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({deviceId:getDeviceId(),label:getDeviceLabel()})});const deviceData=await responseJson(device);if(!device.ok){if(device.status===403){S.deviceStatus=deviceData;S.page='device-limit';render()}else console.warn('AJ TV device registration:',deviceData.error||'Could not register this device.')}else{S.deviceStatus=null;if(deviceData.replacedDevice)notice('Device limit reached. Your least recently used device was replaced with this device.');if(S.page==='device-limit'){S.page='home';render()}}}catch(error){console.warn('AJ TV device registration:',error)}}
 function scrollToPendingProfilePlans(){if(sessionStorage.getItem('aj-scroll-profile-plans')!=='1')return;sessionStorage.removeItem('aj-scroll-profile-plans');requestAnimationFrame(()=>{const target=$('#profilePlans')||$('.welcome-plans')||$('.auth-panel');target?.scrollIntoView({behavior:'smooth',block:'start'})})}
 function showCouponAnnouncement(profile){
- const userId=profile?.user?.id;if(!userId||!Array.isArray(profile.coupons)||!profile.coupons.length)return;
+ const userId=profile?.user?.id;if(!userId)return;
  const plans=profile.plans||{};
- const offer=profile.coupons.find(c=>{
-  const allowed=Array.isArray(c.allowed_plan_codes)?c.allowed_plan_codes:[];
-  return Object.keys(plans).some(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0);
- });
- if(!offer)return;
+ const activeOffers=activeCoupons(profile.coupons);
+ const expiredOffers=Array.isArray(profile.expiredCoupons)?profile.expiredCoupons:[];
+ const findPlan=offer=>{const allowed=Array.isArray(offer.allowed_plan_codes)?offer.allowed_plan_codes:[];return Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0)};
+ const offer=activeOffers.find(c=>findPlan(c));
+ if(!offer){
+  const expired=expiredOffers.find(c=>findPlan(c));
+  if(!expired||document.getElementById('ajCouponAnnouncement'))return;
+  const planCode=findPlan(expired),plan=plans[planCode],key='aj-coupon-expired-announcement:'+userId+':'+expired.id;
+  if(localStorage.getItem(key)==='shown')return;
+  const discount=Math.min(Math.max(0,Number(plan.price)-1),Math.round(Number(plan.price)*Number(expired.discount_percent||0)/100)),oldPrice=Number(plan.price),expiredAt=new Date(expired.expires_at);
+  const overlay=document.createElement('div');overlay.id='ajCouponAnnouncement';overlay.className='coupon-announcement-backdrop';
+  overlay.innerHTML='<section class="coupon-announcement" role="dialog" aria-modal="true" aria-labelledby="couponAnnouncementTitle"><button class="coupon-announcement-close" type="button" aria-label="Close notice">×</button><span class="eyebrow">SUBSCRIPTION OFFER UPDATE</span><div class="coupon-announcement-icon">％</div><h2 id="couponAnnouncementTitle">This offer has expired</h2><p>The '+esc(expired.description||'AJ TV subscription offer')+' is no longer available. Coupon <b>'+esc(expired.code)+'</b> has expired.</p><div class="coupon-announcement-expiry">Expired: '+(Number.isFinite(expiredAt.getTime())?esc(expiredAt.toLocaleString()):'Date unavailable')+'</div><div class="coupon-announcement-price"><del>UGX '+oldPrice.toLocaleString()+'</del><strong>UGX '+Math.max(1,oldPrice-discount).toLocaleString()+'</strong></div><p class="profile-muted">The discounted price is no longer valid. Current plan price: <b>UGX '+oldPrice.toLocaleString()+'</b>.</p><div class="coupon-announcement-actions"><button type="button" class="coupon-announcement-later">Close</button></div></section>';
+  const close=()=>{localStorage.setItem(key,'shown');overlay.remove()};
+  overlay.querySelector('.coupon-announcement-close').onclick=close;overlay.querySelector('.coupon-announcement-later').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+  document.body.appendChild(overlay);return;
+ }
+
  const allowed=Array.isArray(offer.allowed_plan_codes)?offer.allowed_plan_codes:[];
  const planCode=Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0);
  if(!planCode)return;
