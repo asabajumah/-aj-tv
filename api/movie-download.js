@@ -23,7 +23,7 @@ export default async function handler(req,res){
   // their original host. Never proxy arbitrary URLs or bypass host restrictions.
   const partSources=Array.isArray(movie.parts)?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1)).map(x=>x?.video_url):[];
   const directCandidates=[movie.download_url,movie.video_url,...partSources].filter(Boolean);
-  const directMp4=directCandidates.map(value=>{try{const u=new URL(String(value));if(u.protocol!=='https:'||u.username||u.password||!/\\.mp4$/i.test(decodeURIComponent(u.pathname))||/^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.)/i.test(u.hostname))return null;return u.href}catch{return null}}).find(Boolean);
+  const directMp4=directCandidates.map(value=>{try{const u=new URL(String(value));if(u.protocol!=='https:'||u.username||u.password||!/\.mp4$/i.test(decodeURIComponent(u.pathname))||/^(localhost|127\.|10\.|192\.168\.|169\.254\.)/i.test(u.hostname))return null;return u.href}catch{return null}}).find(Boolean);
   if(directMp4){
    const downloadToken=crypto.randomUUID();
    const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:downloadToken});
