@@ -149,7 +149,7 @@ export default async function handler(req,res){
    const plan=(await getPlans(supabase))[payment.plan_code];
    if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);return json(res,409,{error:'The original plan configuration is missing. Payment held for review.'});}
    const now=new Date().toISOString();
-   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,plan.days)});
+   const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:payment.user_id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,Number(plan.days)+Math.max(0,Number(payment.bonus_days||0))),bonus_downloads:Math.max(0,Number(payment.bonus_downloads||0))});
    if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('id',paymentId);throw subError;}
    const {error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now,request_response:JSON.stringify({manual_approval:{approved_by:actor.label,approved_at:now,reason}})}).eq('id',paymentId);
    if(updateError)throw updateError;
