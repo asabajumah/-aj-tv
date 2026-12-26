@@ -97,10 +97,6 @@
     {
       "source": "/api/content-view",
       "destination": "/api/trending?action=content-view"
-    },
-    {
-      "source": "/api/movie-stream",
-      "destination": "/api/movie-stream"
     }
   ]
 }
