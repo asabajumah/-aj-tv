@@ -1294,3 +1294,5 @@ body:has(.tv-watch-modal) .page-scroll {
 .coupon-announcement-actions button{min-height:48px;border-radius:12px;font-weight:850}
 .coupon-announcement-buy{border:0;background:linear-gradient(110deg,#f3b35e,#e5ce91);color:#171717}
 .coupon-announcement-later{border:1px solid var(--border,rgba(128,128,128,.3));background:transparent;color:inherit}
+
+.coupon-announcement-expiry{display:inline-flex;align-items:center;justify-content:center;margin:10px auto 2px;padding:7px 12px;border:1px solid rgba(244,178,91,.38);border-radius:999px;background:rgba(244,178,91,.12);color:#f4b25b;font-size:12px;font-weight:850;letter-spacing:.02em}
