@@ -426,15 +426,15 @@ async function setupNativePushListeners(){
  nativePushListenersReady=true;
 }
 async function unregisterAppPush(){
- const token=await refreshAuthSession();if(!token)return;
+ const deviceId=getDeviceId();
  try{
   if(Capacitor.isNativePlatform()){
    const fcmToken=localStorage.getItem('aj-fcm-token');
-   if(fcmToken)await fetchApi('/api/push?action=fcm-unsubscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({token:fcmToken})});
+   if(fcmToken)await fetchApi('/api/push?action=fcm-unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:fcmToken,deviceId})});
    localStorage.removeItem('aj-fcm-token');
   }else if('serviceWorker'in navigator&&'PushManager'in window){
    const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();
-   if(subscription){await fetchApi('/api/push?action=unsubscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({endpoint:subscription.endpoint})});await subscription.unsubscribe();}
+   if(subscription){await fetchApi('/api/push?action=unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:subscription.endpoint,deviceId})});await subscription.unsubscribe();}
   }
  }catch(error){console.warn('AJ TV push unsubscribe:',error)}
 }
