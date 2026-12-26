@@ -221,3 +221,12 @@ Keep the Google Client Secret private. OAuth sign-in/registration is handled by 
 - Current live modules: overview, revenue totals (all-time, this week, this month and last month), pending/unsuccessful transactions, seven-day subscription renewals and push reminders, user search/ban/unban/delete, payment review and verification, manual subscription grants, movie management, managed TV channels, managed radio stations, advertising controls, plan prices, push announcements, moderator management and audit log.
 - TV and radio management use `aj_tv_channels` and `aj_radio_stations`. Published entries are loaded into the public app through `/api/content`; only the owner can change them. Add only broadcaster-authorized streams or approved embed URLs.
 - Existing `/adminpass` remains available as a fallback. The Admin app shares the AJ TV backend and database; it does not create a second user or subscription database.
+
+## App notifications, presence, downloads and payments
+
+- Push notifications can be enabled on a guest device without creating an account. When a user later signs in, the device registration is associated with that account.
+- The Admin app includes **App devices**, showing account and guest installations with online/offline status and first/last seen times.
+- Movie downloads use short-lived signed URLs, support HTTP byte ranges for resumable transfers, and count successful downloads against the active subscription's configurable allowance. Downloads remain restricted to AJ TV-watermarked Bunny Stream MP4s.
+- Admin subscription settings control plan prices and download limits. Use `-1` for unlimited downloads.
+- Admin coupons support percentage discounts, plan restrictions, expiry dates, redemption limits, bonus subscription days and bonus downloads. Verified discounts are included in the user's lifetime savings total and Admin Finance customer-savings metric.
+- Database changes and implementation notes: `supabase/aj-tv-guest-notifications-presence.sql`, `supabase/aj-tv-coupons-download-limits.sql`, `docs/AJ-TV-GUEST-NOTIFICATIONS-PRESENCE.md`, and `docs/AJ-TV-COUPONS-DOWNLOAD-LIMITS.md`.
