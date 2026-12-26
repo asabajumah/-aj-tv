@@ -43,7 +43,7 @@ function parsePublicPlaylist(text,region){
  }
  return out;
 }
-async function publicIptvChannels(){
+export async function publicIptvChannels(){
  const results=await Promise.all(IPTV_PLAYLISTS.map(async([region,url])=>{
   try{const response=await fetch(url,{headers:{Accept:'text/plain'},signal:AbortSignal.timeout(9000)});if(!response.ok)return [];return parsePublicPlaylist(await response.text(),region)}catch{return []}
  }));
