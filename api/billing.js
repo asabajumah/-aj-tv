@@ -110,22 +110,25 @@ export default async function handler(req,res){
       const referralCode=profile?.referral_code||user.id.slice(0,8);
       if(couponsResult.error)throw couponsResult.error;
       const nowMs=Date.now();
-      const availableCoupons=(couponsResult.data||[]).filter(c=>
+      const eligibleCoupons=(couponsResult.data||[]).filter(c=>
         (!c.starts_at||new Date(c.starts_at).getTime()<=nowMs)&&
-        (!c.expires_at||new Date(c.expires_at).getTime()>nowMs)&&
         (!Array.isArray(c.allowed_plan_codes)||!c.allowed_plan_codes.length||Object.keys(currentPlans).some(k=>c.allowed_plan_codes.includes(k)))
       );
-      const couponsWithUsage=await Promise.all(availableCoupons.map(async c=>{
+      const couponsWithUsage=await Promise.all(eligibleCoupons.map(async c=>{
         const [{count:used},{count:personalUsed}]=await Promise.all([
           supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',c.id).eq('status','verified'),
           supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',c.id).eq('user_id',user.id).eq('status','verified')
         ]);
         return {...c,used_count:used||0,already_used:Number(personalUsed||0)>0};
       }));
-      const publicCoupons=couponsWithUsage.filter(c=>!c.already_used&&(!c.max_redemptions||c.used_count<Number(c.max_redemptions)));
+      const publicCoupons=couponsWithUsage.filter(c=>
+        (!c.expires_at||new Date(c.expires_at).getTime()>nowMs)&&
+        !c.already_used&&(!c.max_redemptions||c.used_count<Number(c.max_redemptions))
+      );
+      const expiredCoupons=couponsWithUsage.filter(c=>!!c.expires_at&&new Date(c.expires_at).getTime()<=nowMs);
       const premiumAccess=activeEntitlement(sub);
       const adFree=premiumAccess&&(['one_month','six_months','one_year'].includes(sub?.plan_code)||sub?.plan_code==='lifetime'||sub?.status==='lifetime');
-      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,coupons:publicCoupons,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,totalSavedUgx,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,coupons:publicCoupons,expiredCoupons,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,totalSavedUgx,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='complete-onboarding'){
       const now=new Date().toISOString();
