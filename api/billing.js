@@ -94,7 +94,7 @@ export default async function handler(req,res){
       return json(res,200,{status:updated?.status||payment.status,active:updated?.status==='verified'&&activeEntitlement(subscription),payment:updated||payment,subscription:updated?.status==='verified'?subscription:null});
     }
     if(req.method==='GET'&&action==='me'){
-      const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult,savingsResult,fxRateResult]=await Promise.all([
+      const [sub,currentPlans,adSettingResult,paymentsResult,profileResult,referralsResult,daysEarnedResult,savingsResult,fxRateResult,couponsResult]=await Promise.all([
         latestSubscription(supabase,user.id),
         getPlans(supabase),
         supabase.from('aj_app_settings').select('setting_value').eq('setting_key','ads_enabled').maybeSingle(),
@@ -103,13 +103,29 @@ export default async function handler(req,res){
         supabase.from('aj_referrals').select('status').eq('referrer_id',user.id),
         supabase.from('aj_referral_rewards').select('id',{count:'exact',head:true}).eq('referrer_id',user.id),
         supabase.from('aj_payments').select('discount_ugx').eq('user_id',user.id).eq('status','verified'),
-        ugxToUsdRate().then(rate=>({rate})).catch(()=>({rate:null}))
+        ugxToUsdRate().then(rate=>({rate})).catch(()=>({rate:null})),
+        supabase.from('aj_coupons').select('id,code,description,discount_percent,allowed_plan_codes,starts_at,expires_at,max_redemptions,bonus_days,bonus_downloads').eq('is_active',true).order('created_at',{ascending:false})
       ]);
       const adSetting=adSettingResult.data, payments=paymentsResult.data, profile=profileResult.data, referrals=referralsResult.data, daysEarned=daysEarnedResult.count, totalSavedUgx=(savingsResult.data||[]).reduce((sum,p)=>sum+Number(p.discount_ugx||0),0), fxRate=fxRateResult.rate;
       const referralCode=profile?.referral_code||user.id.slice(0,8);
+      if(couponsResult.error)throw couponsResult.error;
+      const nowMs=Date.now();
+      const availableCoupons=(couponsResult.data||[]).filter(c=>
+        (!c.starts_at||new Date(c.starts_at).getTime()<=nowMs)&&
+        (!c.expires_at||new Date(c.expires_at).getTime()>nowMs)&&
+        (!Array.isArray(c.allowed_plan_codes)||!c.allowed_plan_codes.length||Object.keys(currentPlans).some(k=>c.allowed_plan_codes.includes(k)))
+      );
+      const couponsWithUsage=await Promise.all(availableCoupons.map(async c=>{
+        const [{count:used},{count:personalUsed}]=await Promise.all([
+          supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',c.id).eq('status','verified'),
+          supabase.from('aj_payments').select('id',{count:'exact',head:true}).eq('coupon_id',c.id).eq('user_id',user.id).eq('status','verified')
+        ]);
+        return {...c,used_count:used||0,already_used:Number(personalUsed||0)>0};
+      }));
+      const publicCoupons=couponsWithUsage.filter(c=>!c.already_used&&(!c.max_redemptions||c.used_count<Number(c.max_redemptions)));
       const premiumAccess=activeEntitlement(sub);
       const adFree=premiumAccess&&(['one_month','six_months','one_year'].includes(sub?.plan_code)||sub?.plan_code==='lifetime'||sub?.status==='lifetime');
-      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,totalSavedUgx,payments:payments||[]});
+      return json(res,200,{user:{id:user.id,email:user.email,phone:user.phone,created_at:user.created_at},profile:profile||{},isNewUser:!profile?.onboarding_completed_at,onboardingCompleted:!!profile?.onboarding_completed_at,referral:{code:referralCode,link:(process.env.APP_BASE_URL||'https://radio.asabajumah.top')+'/?ref='+encodeURIComponent(referralCode),confirmed:(referrals||[]).filter(x=>x.status==='confirmed').length,daysEarned:daysEarned||0},subscription:sub,premiumAccess,adFree,adsEnabled:adSetting?.setting_value!==false,plans:currentPlans,coupons:publicCoupons,cardPrices:fxRate?Object.fromEntries(Object.entries(currentPlans).map(([code,plan])=>[code,usdAmount(plan.price,fxRate)])):null,ugxUsdRate:fxRate,totalSavedUgx,payments:payments||[]});
     }
     if(req.method==='POST'&&action==='complete-onboarding'){
       const now=new Date().toISOString();
@@ -139,7 +155,7 @@ export default async function handler(req,res){
       let coupon=null,discountUgx=0,bonusDays=0,bonusDownloads=0;
       const couponCode=String(input.couponCode||'').trim().toUpperCase();
       if(couponCode){
-        const {data:found,error:couponError}=await supabase.from('aj_coupons').select('*').eq('code',couponCode).maybeSingle();if(couponError)throw couponError;
+        const {data:found,error:couponError}=await supabase.from('aj_coupons').select('*').ilike('code',couponCode).maybeSingle();if(couponError)throw couponError;
         if(!found||!found.is_active)return json(res,400,{error:'This coupon code is invalid or inactive.'});
         const now=Date.now();if(found.starts_at&&new Date(found.starts_at).getTime()>now)return json(res,400,{error:'This coupon is not active yet.'});
         if(found.expires_at&&new Date(found.expires_at).getTime()<=now)return json(res,400,{error:'This coupon has expired.'});
