@@ -190,6 +190,7 @@ async function init(){
   // Recheck the APK release periodically and refresh live catalogues whenever AJ TV returns to the foreground.
   if(!window.ajAppUpdateCheckTimer)window.ajAppUpdateCheckTimer=setInterval(()=>{if(navigator.onLine&&document.visibilityState==='visible')checkForAppUpdate()},15*60*1000);
   if(!window.ajNotificationRefreshTimer)window.ajNotificationRefreshTimer=setInterval(()=>{if(navigator.onLine&&document.visibilityState==='visible'&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')))loadNotifications()},30*1000);
+  if(!window.ajCouponAnnouncementCheckTimer)window.ajCouponAnnouncementCheckTimer=setInterval(checkCouponAnnouncements,60*1000);
   if(!window.ajNotificationVisibilityListener){window.ajNotificationVisibilityListener=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token')))loadNotifications()})}
   
   const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
@@ -405,7 +406,7 @@ function showCouponAnnouncement(profile){
  const activeOffers=activeCoupons(profile.coupons);
  const expiredOffers=Array.isArray(profile.expiredCoupons)?profile.expiredCoupons:[];
  const findPlan=offer=>{const allowed=Array.isArray(offer.allowed_plan_codes)?offer.allowed_plan_codes:[];return Object.keys(plans).find(k=>(!allowed.length||allowed.includes(k))&&Number(plans[k]?.price)>0)};
- const offer=activeOffers.find(c=>findPlan(c));
+ const offer=activeOffers.find(c=>findPlan(c)&&localStorage.getItem('aj-coupon-announcement:'+userId+':'+c.id)!=='dismissed');
  if(!offer){
   const expired=expiredOffers.find(c=>findPlan(c));
   if(!expired||document.getElementById('ajCouponAnnouncement'))return;
@@ -437,6 +438,12 @@ function showCouponAnnouncement(profile){
  };
  document.body.appendChild(overlay);if(hasExpiry){const countdown=overlay.querySelector('[data-coupon-countdown]');const updateCountdown=()=>{const remaining=expiryMs-Date.now();if(remaining<=0){countdown.textContent='Offer has expired';if(countdownTimer)clearInterval(countdownTimer);return}const totalSeconds=Math.floor(remaining/1000),days=Math.floor(totalSeconds/86400),hours=Math.floor((totalSeconds%86400)/3600),minutes=Math.floor((totalSeconds%3600)/60),seconds=totalSeconds%60;countdown.textContent=days+' days · '+String(hours).padStart(2,'0')+' hours · '+String(minutes).padStart(2,'0')+' minutes · '+String(seconds).padStart(2,'0')+' seconds left'};updateCountdown();countdownTimer=setInterval(updateCountdown,1000)}
 }
+
+async function checkCouponAnnouncements(){
+ const token=localStorage.getItem('aj_access_token')||sessionStorage.getItem('aj_access_token');if(!token||!navigator.onLine||document.visibilityState!=='visible'||document.getElementById('ajCouponAnnouncement'))return;
+ try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(r.ok)showCouponAnnouncement(d)}catch(error){console.warn('AJ TV coupon announcement check:',error)}
+}
+
 async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');S.profile=d;S.profileLoading=false;scheduleCouponExpiryRefresh();if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();showCouponAnnouncement(d);scrollToPendingProfilePlans();registerProfileDevice(token);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
 function getDeviceId(){let id=localStorage.getItem('aj-device-id');if(!id){id=crypto.randomUUID?crypto.randomUUID():'aj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);localStorage.setItem('aj-device-id',id)}return id}
 function getDeviceLabel(){const ua=navigator.userAgent||'';const mobile=/Android|iPhone|iPad/i.test(ua);return (mobile?'Mobile device':'Web browser')+' · '+(navigator.platform||'Device').slice(0,32)}
