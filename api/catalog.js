@@ -164,7 +164,7 @@ export default async function handler(req,res){
     publicIptvChannels()
    ]);
    if(error)throw error;
-   const managed=data||[],known=new Set(managed.map(x=>String(x.stream_url||'').toLowerCase()));
+   const allManaged=data||[],managed=allManaged.filter(x=>x.is_published===true),known=new Set(allManaged.map(x=>String(x.stream_url||'').toLowerCase()).filter(Boolean));
    const imported=publicChannels.filter(x=>!known.has(String(x.stream_url||'').toLowerCase()));
    res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
    return json(res,200,{channels:[...managed,...imported],brandingWatermark:watermark?.setting_value||null,source:'iptv-org',imported_count:imported.length,refreshed_at:new Date().toISOString()});
