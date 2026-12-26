@@ -240,7 +240,7 @@ async function downloadContent(movieId,name,button){
   let listener=null;
   try{
    setDownloadButton(button,'Preparing…');
-   const folderPath=storage==='app'?'AJTV':'Download/AJ TV';try{await Filesystem.stat({directory:storageDirectory,path:folderPath})}catch{await Filesystem.mkdir({directory:storageDirectory,path:folderPath,recursive:true})}
+   const folderPath=storage==='app'?'AJTV':'Download/AJ TV';try{await Filesystem.mkdir({directory:storageDirectory,path:folderPath,recursive:true)}catch(error){const message=String(error?.message||error||'').toLowerCase();if(!message.includes('already exists')&&!message.includes('eexist')&&!message.includes('exists'))throw error}
    const target=await Filesystem.getUri({directory:storageDirectory,path:relativePath});
    listener=await FileTransfer.addListener('progress',event=>{const total=Number(event.total||0),done=Number(event.bytes||0);if(total>0)progress(done,total)});
    await FileTransfer.downloadFile({url:downloadUrl,path:target.uri,progress:true});
