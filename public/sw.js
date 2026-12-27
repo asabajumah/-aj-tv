@@ -1,4 +1,4 @@
-const SHELL_CACHE='aj-tv-shell-v6';
+const SHELL_CACHE='aj-tv-shell-v7';
 const DATA_CACHE='aj-tv-data-v5';
 const SHELL_URLS=['/','/manifest.webmanifest'];
 self.addEventListener('install',event=>{
@@ -12,7 +12,6 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET')return;
   const url=new URL(request.url);
   if(url.origin!==self.location.origin)return;
-  // API responses must always come from the live server, never the offline shell cache.
   if(url.pathname.startsWith('/api/')){event.respondWith(fetch(request,{cache:'no-store'}));return;}
   if(request.mode==='navigate'){
     event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
@@ -25,10 +24,19 @@ self.addEventListener('fetch',event=>{
     event.respondWith(fetch(request,{cache:'no-store'}).then(response=>response).catch(async()=>await caches.match(request)||Response.error()));
     return;
   }
+  // Always check the server first for application code and styles. An older
+  // cached admin bundle must never hide newly deployed management controls.
+  if(/\\.(?:js|css)$/i.test(url.pathname)){
+    event.respondWith(fetch(request,{cache:'no-store'}).then(async response=>{
+      if(response.ok&&response.type==='basic')await caches.open(SHELL_CACHE).then(cache=>cache.put(request,response.clone()));
+      return response;
+    }).catch(async()=>await caches.match(request)||Response.error()));
+    return;
+  }
   event.respondWith(caches.match(request).then(cached=>{
     if(cached)return cached;
     return fetch(request).then(response=>{
-      if(response.ok&&response.type==='basic'&&(/\\.(?:js|css|woff2?|png|jpe?g|svg|webp|ico)$/i.test(url.pathname)))caches.open(SHELL_CACHE).then(cache=>cache.put(request,response.clone()));
+      if(response.ok&&response.type==='basic'&&(/\\.(?:woff2?|png|jpe?g|svg|webp|ico)$/i.test(url.pathname)))caches.open(SHELL_CACHE).then(cache=>cache.put(request,response.clone()));
       return response;
     });
   }));
