@@ -658,26 +658,26 @@ $('#profileSignOut')?.addEventListener('click',async()=>{try{if(supabaseAuthClie
 audio.onplay=()=>{S.playing=true;render()};audio.onpause=()=>{S.playing=false;render()};window.addEventListener('online',()=>{render();stations();loadWorldwideTV()});window.addEventListener('offline',render);window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.prompt=e});
 async function showInstallNotificationPrompt(){
  if(!document.body||document.getElementById('ajInstallPushPrompt'))return;
- const snoozeUntil=Number(localStorage.getItem('aj-push-prompt-snooze-until')||0);
- if(Date.now()<snoozeUntil)return;
- let permission='unsupported',needsSetup=true;
+ let permission='unsupported';
  if(Capacitor.isNativePlatform()){
-  try{const result=await PushNotifications.checkPermissions();permission=result.receive||'prompt';needsSetup=permission!=='granted';}catch{permission='prompt';}
+  try{const result=await PushNotifications.checkPermissions();permission=result.receive||'prompt'}catch{permission='prompt'}
+  // A granted OS permission means the user has already enabled notifications.
+  // Refresh registration silently and never show the enable announcement again.
+  if(permission==='granted'){
+   try{await setupNativePushListeners();await PushNotifications.createChannel({id:'aj-tv-updates',name:'AJ TV Updates',description:'New movies, series, episodes and AJ TV announcements',importance:5,visibility:1});await PushNotifications.register()}catch(error){console.warn('AJ TV native push refresh:',error)}
+   return;
+  }
  }else if('Notification'in window){
   permission=Notification.permission;
+  // Browser permission is authoritative. A missing subscription is repaired silently;
+  // it must not be mistaken for a user who has not enabled notifications.
   if(permission==='granted'){
-   try{if('serviceWorker'in navigator&&'PushManager'in window){const registration=await navigator.serviceWorker.ready;needsSetup=!(await registration.pushManager.getSubscription())}else needsSetup=false}catch{needsSetup=true}
-  }else needsSetup=true;
+   try{await enableAppPush()}catch(error){console.warn('AJ TV web push refresh:',error)}
+   return;
+  }
  }else return;
- if(Capacitor.isNativePlatform()&&permission==='granted'){
-  try{await setupNativePushListeners();await PushNotifications.register()}catch(error){console.warn('AJ TV native push refresh:',error)}
-  return;
- }
- if(!Capacitor.isNativePlatform()&&permission==='granted'&&!needsSetup){
-  try{const registration=await navigator.serviceWorker.ready,subscription=await registration.pushManager.getSubscription();if(subscription){const token=await refreshAuthSession(),headers={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};await fetchApi('/api/push?action=subscribe',{method:'POST',headers,body:JSON.stringify({subscription:subscription.toJSON(),deviceId:getDeviceId()})})}}catch(error){console.warn('AJ TV web push refresh:',error)}
-  return;
- }
- if(!needsSetup)return;
+ const snoozeUntil=Number(localStorage.getItem('aj-push-prompt-snooze-until')||0);
+ if(Date.now()<snoozeUntil)return;
  const denied=permission==='denied';
  const el=document.createElement('div');el.id='ajInstallPushPrompt';el.className='aj-push-overlay';
  el.innerHTML='<section class="aj-push-dialog" role="dialog" aria-modal="true" aria-labelledby="ajPushTitle"><div class="aj-push-symbol">🔔</div><span class="section-kicker">AJ TV NOTIFICATIONS</span><h2 id="ajPushTitle">'+(denied?'Allow notifications for AJ TV':'Never miss an AJ TV update')+'</h2><p>'+(denied?'Notifications are currently blocked on this device. Open your browser or phone settings, find AJ TV or radio.asabajumah.top, and change Notifications to Allow.':'Enable notifications to receive alerts about new movies, series episodes, TV channels, radio updates and important AJ TV app releases.')+'</p><button type="button" id="ajPushEnable" class="profile-primary">Allow</button><button type="button" id="ajPushLater" class="profile-secondary">Remind me later</button><small>You can change notification permissions anytime in your device or browser settings.</small></section>';
@@ -686,7 +686,6 @@ async function showInstallNotificationPrompt(){
  el.querySelector('#ajPushEnable').onclick=async()=>{
   if(denied){notice(Capacitor.isNativePlatform()?'Open Android Settings → Apps → AJ TV → Notifications, then turn on Allow notifications.':'Open browser Site settings for radio.asabajumah.top → Notifications → Allow, then reload AJ TV.');return}
   el.remove();await enableAppPush();
-  setTimeout(showInstallNotificationPrompt,1000);
  };
 }
 
