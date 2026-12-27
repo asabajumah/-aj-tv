@@ -11,7 +11,7 @@ async function allowance(supabase,userId,sub){if(!sub||!activeEntitlement(sub))r
 function requestHttps(url,headers){
  return new Promise((resolve,reject)=>{
   const agent=new https.Agent({keepAlive:false,ALPNProtocols:['http/1.1']});
-  const request=https.request(url,{method:'GET',headers,agent},response=>{agent.destroy();resolve(response)});
+  const request=https.request(url,{method:'GET',headers,agent},response=>{response.once('close',()=>agent.destroy());resolve(response)});
   request.setTimeout(60000,()=>request.destroy(new Error('Movie host connection timed out.')));
   request.once('error',error=>{agent.destroy();reject(error)});
   request.end();
@@ -47,7 +47,7 @@ async function streamMovie(req,res,supabase,id,params){
  const status=Number(upstream.statusCode||0);
  if(status===416){res.statusCode=416;const cr=upstream.headers['content-range'];if(cr)res.setHeader('Content-Range',cr);upstream.resume();return res.end()}
  if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}
- const type=String(upstream.headers['content-type']||'video/mp4');if(!/^video\\//i.test(type)&&!/application\\/octet-stream/i.test(type)){upstream.resume();return json(res,502,{error:'The movie host returned a non-video response ('+type+').'})}
+ const type=String(upstream.headers['content-type']||'video/mp4');if(!/^video\//i.test(type)&&!/application\/octet-stream/i.test(type)){upstream.resume();return json(res,502,{error:'The movie host returned a non-video response ('+type+').'})}
  res.statusCode=status===206?206:200;res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Cache-Control','private, no-store, no-transform');const rangeSupport=upstream.headers['accept-ranges'];if(rangeSupport||status===206)res.setHeader('Accept-Ranges',rangeSupport||'bytes');
  for(const name of ['content-length','content-range','last-modified','etag']){const value=upstream.headers[name];if(value)res.setHeader(name.replace(/(^|-)([a-z])/g,(_,a,b)=>a+b.toUpperCase()),value)}
  res.once('close',()=>{if(!upstream.destroyed)upstream.destroy()});upstream.once('error',error=>{console.error('AJ TV movie stream relay:',error);if(!res.headersSent)return json(res,502,{error:'The movie stream was interrupted. Please retry.'});res.destroy(error)});upstream.pipe(res);
