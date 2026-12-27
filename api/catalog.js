@@ -165,8 +165,9 @@ export default async function handler(req,res){
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
   if(type==='channels'){
-   const [{data,error},publicChannels]=await Promise.all([
+   const [{data,error},{data:watermark},publicChannels]=await Promise.all([
     supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false}).limit(500),
+    supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle(),
     publicIptvChannels()
    ]);
    if(error)throw error;
