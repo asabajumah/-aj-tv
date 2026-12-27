@@ -7,7 +7,7 @@ function sign(userId,movieId){const key=secret();if(!key)throw new Error('Downlo
 function verify(token,movieId){const key=secret();if(!key)return null;const [payload,sig,...extra]=String(token||'').split('.');if(!payload||!sig||extra.length)return null;const expected=crypto.createHmac('sha256',key).update(payload).digest('hex'),a=Buffer.from(sig),b=Buffer.from(expected);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;try{const d=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));return d.m===movieId&&d.u&&Number(d.e)>=Date.now()?d:null}catch{return null}}
 async function allowance(supabase,userId,sub){if(!sub||!activeEntitlement(sub))return {limit:0,remaining:0,plan:null};const all=await getPlans(supabase),plan=all[sub.plan_code];if(!plan)return {limit:0,remaining:0,plan:null};const base=Number(plan.download_limit??0),bonus=Math.max(0,Number(sub.bonus_downloads||0)),limit=base<0?-1:Math.max(0,base)+bonus,since=sub.starts_at||sub.created_at||new Date(0).toISOString();const {count,error}=await supabase.from('aj_download_events').select('id',{count:'exact',head:true}).eq('user_id',userId).gte('created_at',since);if(error)throw error;return {limit,remaining:limit<0?-1:Math.max(0,limit-Number(count||0)),plan}}
 
-const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','media.vjluga.com']);
+const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com']);
 function safeStreamSource(value){
  try{const url=new URL(String(value||''));if(url.protocol!=='https:'||!STREAM_ALLOWED_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password)return null;return url}catch{return null}
 }
