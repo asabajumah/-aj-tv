@@ -61,13 +61,29 @@ function githubHeaders(accept='application/vnd.github+json'){
  if(process.env.GITHUB_TOKEN)headers.Authorization='Bearer '+process.env.GITHUB_TOKEN;
  return headers;
 }
+
+async function getAllGitHubReleases(){
+ const all=[];
+ for(let page=1;page<=30;page++){
+  const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100&page='+page,{headers:githubHeaders()});
+  if(!response.ok)throw new Error('GitHub releases returned HTTP '+response.status);
+  const batch=await response.json();
+  if(!Array.isArray(batch))throw new Error('GitHub returned an invalid releases list.');
+  all.push(...batch);
+  if(batch.length<100)break;
+ }
+ return all;
+}
+async function preserveDownloadTotal(settingKey,measured){
+ const {data,error}=await db().rpc('aj_keep_download_total',{p_setting_key:settingKey,p_new_total:Math.max(0,Number(measured)||0)});
+ if(error)throw error;
+ return Math.max(0,Number(data)||0);
+}
 async function appUpdate(req,res){
  res.setHeader('Cache-Control','no-store, max-age=0');
  try{
   // AJ TV Admin releases must never be mistaken for the AJ TV player APK.
-  const response=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100',{headers:githubHeaders()});
-  if(!response.ok)throw new Error('Update service returned HTTP '+response.status);
-  const releases=await response.json();
+  const releases=await getAllGitHubReleases();
   const candidates=(releases||[]).filter(item=>{
    const tag=String(item.tag_name||'');
    return !item.draft&&!item.prerelease&&(/^aj-tv-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(tag)||/^aj-tv-build-\d+$/i.test(tag))&&
@@ -77,7 +93,8 @@ async function appUpdate(req,res){
   const release=candidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV APK has not been published yet.'});return;}
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk');
-  const totalDownloads=(releases||[]).filter(item=>/^aj-tv-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-build-\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const measuredDownloads=releases.filter(item=>/^aj-tv-v\\d+\\.\\d+\\.\\d+\\.\\d+(?:-build-\\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-build-\\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z]/g,'')==='ajtvapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const totalDownloads=await preserveDownloadTotal('aj_tv_download_total',measuredDownloads);
   if(req.query?.download==='1'){
    const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
    if(!fileResponse.ok)throw new Error('APK download returned HTTP '+fileResponse.status);
@@ -101,30 +118,19 @@ async function adminAppUpdate(req,res){
  try{
   // GitHub paginates releases. Admin releases can be beyond page one because
   // AJ TV player releases are published between Admin builds.
-  let scanned=[],candidates=[];
-  for(let page=1;page<=10;page++){
-   const url='https://api.github.com/repos/'+OWNER+'/'+REPO+'/releases?per_page=100&page='+page;
-   const response=await fetch(url,{headers:githubHeaders()});
-   if(!response.ok)throw new Error('Admin update service returned HTTP '+response.status);
-   const releases=await response.json();
-   scanned.push(...(releases||[]));
-   const matches=(releases||[]).filter(item=>
-    !item.draft&&!item.prerelease&&
-    (/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||'')))&&
-    (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk')
-   );
-   if(matches.length){
-    candidates=matches.map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\s*(\d+)/i)?.[1]||String(item.tag_name||'').match(/-build-(\d+)$/i)?.[1]||String(item.tag_name||'').match(/(\d+)$/)?.[1]||0)}));
-    break;
-   }
-   if(!Array.isArray(releases)||releases.length<100)break;
-  }
+  const scanned=await getAllGitHubReleases();
+  const candidates=scanned.filter(item=>
+   !item.draft&&!item.prerelease&&
+   (/^aj-tv-admin-v\\d+\\.\\d+\\.\\d+\\.\\d+(?:-build-\\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\\d+$/i.test(String(item.tag_name||'')))&&
+   (item.assets||[]).some(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk')
+  ).map(item=>({...item,_buildCode:Number(String(item.body||'').match(/Build code:\\s*(\\d+)/i)?.[1]||String(item.tag_name||'').match(/-build-(\\d+)$/i)?.[1]||String(item.tag_name||'').match(/(\\d+)$/)?.[1]||0)}));
   candidates.sort((a,b)=>b._buildCode-a._buildCode);
   const release=candidates[0];
   if(!release){json(res,404,{error:'Latest AJ TV Admin APK has not been published yet.'});return;}
   const apk=(release.assets||[]).find(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk');
   if(!apk){json(res,404,{error:'Latest AJ TV Admin APK is not available.'});return;}
-  const totalDownloads=scanned.filter(item=>/^aj-tv-admin-v\d+\.\d+\.\d+\.\d+(?:-build-\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const measuredDownloads=scanned.filter(item=>/^aj-tv-admin-v\\d+\\.\\d+\\.\\d+\\.\\d+(?:-build-\\d+)?$/i.test(String(item.tag_name||''))||/^aj-tv-admin-build-\\d+$/i.test(String(item.tag_name||''))).flatMap(item=>item.assets||[]).filter(asset=>String(asset.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='ajtvadminapk').reduce((sum,asset)=>sum+Number(asset.download_count||0),0);
+  const totalDownloads=await preserveDownloadTotal('aj_tv_admin_download_total',measuredDownloads);
   const download=new URL(req.url||'/', 'https://aj-tv.local').searchParams.get('download')==='1'||req.query?.download==='1';
   if(download){
    const fileResponse=await fetch(apk.url,{headers:githubHeaders('application/octet-stream')});
