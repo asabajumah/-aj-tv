@@ -196,7 +196,17 @@ async function init(){
   
   const returnParams=new URLSearchParams(window.location.search);const returnedTx=returnParams.get('tx_ref');const pendingTx=returnedTx||sessionStorage.getItem('aj-pending-payment');if(returnedTx){sessionStorage.setItem('aj-pending-payment',returnedTx);history.replaceState({},document.title,window.location.pathname+window.location.hash)}if(pendingTx)watchPremiumPayment(pendingTx);
 }
-async function stations(){let p=new URLSearchParams({limit:60,order:'clickcount',reverse:'true',hidebroken:'true'});if(S.country!=='Worldwide')p.set('country',S.country);if(S.genre)p.set('tag',S.genre);if(S.search)p.set('name',S.search);try{S.stations=await api('/stations/search?'+p)}catch{S.stations=await readOffline('stations')||[];if(!S.stations.length)notice('Radio directory unavailable. Connect to the internet to load stations.')}try{const managed=await fetchApi('/api/catalog?type=radio').then(r=>r.ok?r.json():{stations:[]});S.brandingWatermark=managed.brandingWatermark||S.brandingWatermark;const custom=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country,tags:[x.genre,x.language].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'aj-managed'}));S.stations=[...custom.filter(x=>(S.country==='Worldwide'||x.country===S.country)&&(!S.genre||x.tags.toLowerCase().includes(S.genre.toLowerCase()))&&(!S.search||x.name.toLowerCase().includes(S.search.toLowerCase()))),...S.stations]}catch{}saveOffline('stations',S.stations);render()}
+async function stations(){
+ try{
+  const managed=await fetchApi('/api/catalog?type=radio',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(Error('Radio catalogue unavailable')));
+  S.stations=(managed.stations||[]).map(x=>({stationuuid:'aj-'+x.id,name:x.name,country:x.country||'Worldwide',state:x.region||'',tags:[x.genre,x.language,x.tags].filter(Boolean).join(','),url_resolved:x.stream_url,favicon:x.logo_url,homepage:x.website,source:'fresh-teacher'})).filter(x=>x.url_resolved);
+  S.radioCatalogueSource=managed.source||'Fresh Teacher';
+ }catch(error){
+  S.stations=await readOffline('stations')||[];
+  if(!S.stations.length)notice('Fresh Teacher radio catalogue is temporarily unavailable. Please try again later.');
+ }
+ saveOffline('stations',S.stations);render();
+}
 function formatDownloadBytes(bytes){const value=Number(bytes||0);if(!Number.isFinite(value)||value<=0)return '';const units=['B','KB','MB','GB'];let size=value,index=0;while(size>=1024&&index<units.length-1){size/=1024;index++}return size.toFixed(index>=2?1:0)+' '+units[index]}
 function setDownloadButton(button,text,disabled=true){if(!button)return;button.disabled=disabled;button.innerHTML=text;button.classList.toggle('is-downloading',/\\d+%/.test(text)||text==='Preparing…');button.title=text.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();button.setAttribute('aria-label',button.title)}
 function bytesToBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)}
