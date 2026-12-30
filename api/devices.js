@@ -23,6 +23,11 @@ export default async function handler(req,res){
   const supabase=db(),user=await userFromRequest(req,supabase);
   if(!user)return json(res,401,{error:'Sign in required'});
   const action=String(req.query?.action||'');
+  if(req.method==='POST'&&action==='delete'){
+   const {error}=await supabase.auth.admin.deleteUser(user.id);
+   if(error){console.error('AJ TV account deletion failed:',error.message);return json(res,500,{error:'The account could not be deleted right now. Please contact AJ TV support.'});}
+   return json(res,200,{ok:true,message:'Account deleted.'});
+  }
   if(req.method==='GET'&&action==='list')return json(res,200,{devices:await deviceList(supabase,user.id)});
   if(req.method==='POST'&&action==='register'){
    const input=await body(req),deviceKey=String(input.deviceId||'').trim(),label=String(input.label||'AJ TV device').slice(0,100);
