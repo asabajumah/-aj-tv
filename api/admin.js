@@ -337,8 +337,9 @@ export default async function handler(req,res){
     const {data:active,error:activeError}=await supabase.from('aj_service_outages').select('id').eq('status','active').limit(1).maybeSingle();
     if(activeError)throw activeError;
     if(active)return json(res,409,{error:'An outage is already marked as active. Resolve it before opening another.'});
-    const title=String(input.title||'AJ TV service interruption').trim().slice(0,120),details=String(input.details||'').trim().slice(0,1000);
-    const {data,error}=await supabase.from('aj_service_outages').insert({title:title||'AJ TV service interruption',details,status:'active',recovery_enabled:input.recoveryEnabled!==false,created_by:'owner'}).select().single();
+    const title=String(input.title||'AJ TV service interruption').trim().slice(0,120),details=String(input.details||'').trim().slice(0,1000),startsAt=input.startsAt?new Date(input.startsAt):new Date();
+    if(!Number.isFinite(startsAt.getTime())||startsAt.getTime()>Date.now())return json(res,400,{error:'Outage start time must be a valid time in the past or present.'});
+    const {data,error}=await supabase.from('aj_service_outages').insert({title:title||'AJ TV service interruption',details,starts_at:startsAt.toISOString(),status:'active',recovery_enabled:input.recoveryEnabled!==false,created_by:'owner'}).select().single();
     if(error)throw error;
     await audit(supabase,actor,'service_outage_opened','service_outage',data.id,{title:data.title,recoveryEnabled:data.recovery_enabled});
     return json(res,200,{ok:true,outage:data});
@@ -348,10 +349,12 @@ export default async function handler(req,res){
     const {data:existing,error:lookupError}=await supabase.from('aj_service_outages').select('id,status,title').eq('id',outageId).maybeSingle();
     if(lookupError)throw lookupError;if(!existing)return json(res,404,{error:'Outage not found.'});
     if(existing.status!=='active')return json(res,409,{error:'This outage has already been resolved.'});
-    const now=new Date().toISOString();
-    const {data,error}=await supabase.from('aj_service_outages').update({status:'resolved',ends_at:now,resolved_at:now,resolved_by:'owner'}).eq('id',outageId).eq('status','active').select().single();
+    const now=new Date(),endsAt=input.endsAt?new Date(input.endsAt):now;
+    if(!Number.isFinite(endsAt.getTime())||endsAt.getTime()>now.getTime()||endsAt.getTime()<=new Date(existing.starts_at||0).getTime())return json(res,400,{error:'Service restoration time must be valid, not in the future, and later than the outage start.'});
+    const resolvedAt=now.toISOString(),endedAt=endsAt.toISOString();
+    const {data,error}=await supabase.from('aj_service_outages').update({status:'resolved',ends_at:endedAt,resolved_at:resolvedAt,resolved_by:'owner'}).eq('id',outageId).eq('status','active').select().single();
     if(error)throw error;
-    await audit(supabase,actor,'service_outage_resolved','service_outage',outageId,{title:existing.title,endsAt:now});
+    await audit(supabase,actor,'service_outage_resolved','service_outage',outageId,{title:existing.title,endsAt:endedAt});
     return json(res,200,{ok:true,outage:data});
    }
    if(action==='set-watermark'){
