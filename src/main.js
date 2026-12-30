@@ -17,6 +17,7 @@ const serverUrl=path=>'https://radio.asabajumah.top'+path;
 async function fetchApi(path,options){return fetch(serverUrl(path),options)}
 
 function safeStorageValue(kind,key,fallback=''){try{const storage=kind==='session'?window.sessionStorage:window.localStorage;return storage.getItem(key)??fallback}catch{return fallback}}
+function safeStorageWrite(kind,key,value){try{const storage=kind==='session'?window.sessionStorage:window.localStorage;storage.setItem(key,String(value));return true}catch{return false}}
 function safeStoredArray(key){try{const value=JSON.parse(safeStorageValue('local',key,'[]'));return Array.isArray(value)?value:[]}catch{return[]}}
 const S={page:safeStorageValue('session','aj-tv-page','home'),notifications:[],notificationUnread:0,notificationPreferences:{announcements:true,movies:true,tv:true,radio:true,programmes:true,app_updates:true},brandingWatermark:null,country:'Worldwide',genre:'',search:'',stations:[],countries:[],tags:[],tv:[],movies:[],series:[],episodes:[],vjSections:[],vjActive:null,vjMovies:[],vjMoviesLoading:false,searchVjMovies:[],searchVjName:'',movieWatermark:null,seriesActive:null,trending:[],trendingIndex:0,tvCat:'All',tvCountry:'All',tvSearch:'',tvLimit:80,tvWorldLoaded:false,tvWorldLoading:false,tvWorldError:null,tvActive:null,tvHls:null,tvQuality:'auto',fav:new Set(safeStoredArray('aj-fav')),current:null,playing:false,theme:safeStorageValue('local','aj-theme','dark'),prompt:null,searchOpen:false,globalSearch:'',searchStations:[],searchType:'all',profile:null,profileLoading:false,profilePlan:'one_month',deviceStatus:null,paymentWatchTx:null};
 function randomChannels(items,count){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,count)}
@@ -149,7 +150,7 @@ function goBackInApp(){
  if(S.seriesActive){S.seriesActive=null;render();return}
  if(S.page==='iptv'){closeIptv();S.page=nativePageHistory.pop()||'tv';restoringNativePage=true;render();return}
  const previous=nativePageHistory.pop();
- if(previous){S.page=previous;restoringNativePage=true;sessionStorage.setItem('aj-tv-page',S.page);render();return}
+ if(previous){S.page=previous;restoringNativePage=true;safeStorageWrite('session','aj-tv-page',S.page);render();return}
  if(S.page!=='home'){S.page='home';restoringNativePage=true;sessionStorage.setItem('aj-tv-page','home');render();return}
  if(Capacitor.isNativePlatform())App.exitApp();
 }
