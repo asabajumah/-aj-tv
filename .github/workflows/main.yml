@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - ajtv-update-from-50969732655
+      - ajtv-recovery-from-c325
 
 permissions:
   contents: write
