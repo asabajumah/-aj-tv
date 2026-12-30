@@ -500,7 +500,31 @@ async function checkCouponAnnouncements(){
  try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(r.ok)showCouponAnnouncement(d)}catch(error){console.warn('AJ TV coupon announcement check:',error)}
 }
 
-async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');try{const recoveryResponse=await fetchApi('/api/outage-recovery',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(recoveryResponse.ok){const recoveryData=await responseJson(recoveryResponse);d.outageRecovery=recoveryData.outages||[]}}catch(error){console.warn('AJ TV outage recovery check:',error)}S.profile=d;S.profileLoading=false;scheduleCouponExpiryRefresh();if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();showCouponAnnouncement(d);scrollToPendingProfilePlans();registerProfileDevice(token);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
+function showOutageRecoveryAnnouncement(profile){
+ const offers=Array.isArray(profile?.outageRecovery)?profile.outageRecovery:[];
+ if(!offers.length||document.getElementById('aj-outage-announcement'))return;
+ const item=offers[0],key='aj-outage-recovery-later-'+item.id;
+ if(sessionStorage.getItem(key))return;
+ const overlay=document.createElement('div');
+ overlay.id='aj-outage-announcement';overlay.className='aj-update-overlay';
+ overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');
+ overlay.innerHTML='<section class="aj-update-card aj-outage-recovery-card" aria-labelledby="aj-outage-recovery-title"><div class="aj-update-mark">AJ</div><span class="eyebrow">AJ TV SUBSCRIPTION PROTECTION</span><h2 id="aj-outage-recovery-title">We’re sorry for the interruption</h2><p>AJ TV has confirmed a service interruption that affected your paid subscription. You can restore the unused days without losing the days remaining on your plan.</p><div class="aj-outage-days"><strong>'+Number(item.days_restored||0)+'</strong><span>subscription day'+(Number(item.days_restored||0)===1?'':'s')+' available to restore</span></div><button type="button" class="profile-primary" id="aj-outage-restore">Restore my days</button><button type="button" class="aj-update-later" id="aj-outage-later">Later</button></section>';
+ document.body.append(overlay);
+ overlay.querySelector('#aj-outage-later').onclick=()=>{sessionStorage.setItem(key,'1');overlay.remove()};
+ overlay.querySelector('#aj-outage-restore').onclick=async()=>{
+  const button=overlay.querySelector('#aj-outage-restore');if(button.disabled)return;
+  button.disabled=true;button.textContent='Restoring your days…';
+  try{
+   const token=await refreshAuthSession();
+   const response=await fetchApi('/api/outage-recovery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({outageId:item.id})});
+   const result=await responseJson(response);if(!response.ok)throw Error(result.error||'Could not restore subscription days.');
+   sessionStorage.setItem(key,'1');overlay.remove();
+   notice(result.daysRestored+' subscription day(s) restored. Your expiry date has been extended.');
+   await loadProfile();
+  }catch(error){button.disabled=false;button.textContent='Restore my days';notice(error.message||'Could not restore subscription days.')}
+ };
+}
+async function loadProfile(){const token=await refreshAuthSession();if(!token){startPresence();S.profile=null;S.profileLoading=false;render();scrollToPendingProfilePlans();return}startPresence();const hadProfile=!!S.profile;if(!hadProfile){S.profileLoading=true;render()}try{const r=await fetchApi('/api/billing?action=me',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Please sign in again.');try{const recoveryResponse=await fetchApi('/api/outage-recovery',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(recoveryResponse.ok){const recoveryData=await responseJson(recoveryResponse);d.outageRecovery=recoveryData.outages||[]}}catch(error){console.warn('AJ TV outage recovery check:',error)}S.profile=d;S.profileLoading=false;scheduleCouponExpiryRefresh();if(S.profile.isNewUser&&!S.profile.onboardingCompleted)S.page='welcome-subscription';render();showCouponAnnouncement(d);setTimeout(()=>{if(!document.getElementById('ajCouponAnnouncement'))showOutageRecoveryAnnouncement(d)},900);scrollToPendingProfilePlans();registerProfileDevice(token);const pending=(d.payments||[]).find(p=>['pending','review_required','processing'].includes(String(p.status||'')));if(pending&&!S.paymentWatchTx)watchPremiumPayment(pending.tx_ref)}catch(e){S.profileLoading=false;if(!S.profile)S.profile=null;notice(e.message||'Could not load your profile.');render()}}
 function getDeviceId(){let id=localStorage.getItem('aj-device-id');if(!id){id=crypto.randomUUID?crypto.randomUUID():'aj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);localStorage.setItem('aj-device-id',id)}return id}
 function getDeviceLabel(){const ua=navigator.userAgent||'';const mobile=/Android|iPhone|iPad/i.test(ua);return (mobile?'Mobile device':'Web browser')+' · '+(navigator.platform||'Device').slice(0,32)}
 async function completeOnboarding(){const token=await refreshAuthSession();if(!token)return notice('Please sign in again.');try{const r=await fetchApi('/api/billing?action=complete-onboarding',{method:'POST',headers:{Authorization:'Bearer '+token}});const d=await responseJson(r);if(!r.ok)throw Error(d.error||'Could not finish welcome setup.');if(S.profile){S.profile.isNewUser=false;S.profile.onboardingCompleted=true}S.page='home';render();notice('Welcome to AJ TV. Enjoy exploring!')}catch(e){notice(e.message||'Could not finish setup.')}}
