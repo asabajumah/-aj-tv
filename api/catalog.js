@@ -195,6 +195,28 @@ export default async function handler(req,res){
  try{
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
+  if(type==='movie-cast'){
+   const title=String(url.searchParams.get('title')||'').trim();
+   if(!title)return json(res,400,{error:'Movie title is required.'});
+   const token=process.env.TMDB_ACCESS_TOKEN;
+   if(!token)return json(res,200,{cast:[]});
+   try{
+    const headers={Authorization:'Bearer '+token,Accept:'application/json'};
+    const searchResponse=await fetch('https://api.themoviedb.org/3/search/movie?include_adult=false&language=en-US&page=1&query='+encodeURIComponent(title),{headers});
+    if(!searchResponse.ok)return json(res,200,{cast:[]});
+    const search=await searchResponse.json();
+    const normalized=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const candidates=Array.isArray(search.results)?search.results:[];
+    const match=candidates.find(item=>normalized(item.title)===normalized(title))||candidates[0];
+    if(!match?.id)return json(res,200,{cast:[]});
+    const creditsResponse=await fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(match.id)+'/credits?language=en-US',{headers});
+    if(!creditsResponse.ok)return json(res,200,{cast:[]});
+    const credits=await creditsResponse.json();
+    const cast=(credits.cast||[]).slice(0,20).map(person=>({name:person.name||'',character:person.character||'',photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);
+    res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=604800');
+    return json(res,200,{cast});
+   }catch(error){return json(res,200,{cast:[]})}
+  }
   if(type==='service-recovery'){
    const {data,error}=await supabase.from('aj_service_outages').select('id,title,details,starts_at,ends_at,status,recovery_enabled').in('status',['active','resolved']).eq('recovery_enabled',true).order('starts_at',{ascending:false}).limit(1).maybeSingle();
    if(error)throw error;
