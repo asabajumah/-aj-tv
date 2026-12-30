@@ -16,10 +16,11 @@ export default async function handler(req,res){
       if(!validSubs.length)return json(res,200,{outages:[]});
       const paymentIds=[...new Set(validSubs.map(s=>s.payment_id).filter(Boolean))];
       const {data:payments,error:paymentError}=await supabase.from('aj_payments')
-        .select('id').in('id',paymentIds).eq('status','verified');
+        .select('id,created_at').in('id',paymentIds).eq('status','verified');
       if(paymentError)throw paymentError;
-      const paidIds=new Set((payments||[]).map(p=>p.id));
-      const paidSubs=validSubs.filter(s=>paidIds.has(s.payment_id));
+      const paidById=new Map((payments||[]).map(p=>[p.id,p]));
+      const windowStart=Date.parse('2026-12-26T00:00:00.000Z'),windowEnd=Date.parse('2026-12-30T00:00:00.000Z');
+      const paidSubs=validSubs.filter(s=>{const payment=paidById.get(s.payment_id),purchasedAt=new Date(payment?.created_at||0).getTime();return payment&&purchasedAt>=windowStart&&purchasedAt<windowEnd;});
       if(!paidSubs.length)return json(res,200,{outages:[]});
       const {data:events,error:eventError}=await supabase.from('aj_service_outages')
         .select('id,title,details,starts_at,ends_at').eq('status','resolved')
@@ -34,14 +35,12 @@ export default async function handler(req,res){
       const eligible=[];
       for(const event of events){
         if(claimed.has(event.id))continue;
-        const outageStart=new Date(event.starts_at).getTime(),outageEnd=new Date(event.ends_at).getTime();
-        const outageDayStart=new Date(new Date(event.starts_at).toISOString().slice(0,10)+'T00:00:00.000Z').getTime();
-        const outageDayEnd=outageDayStart+DAY_MS;
+        const outageStart=Math.max(new Date(event.starts_at).getTime(),windowStart),outageEnd=Math.min(new Date(event.ends_at).getTime(),windowEnd);
         const sub=paidSubs.find(s=>{
           const subStart=new Date(s.starts_at).getTime(),subEnd=new Date(s.ends_at).getTime();
           const overlapStart=Math.max(subStart,outageStart);
           const overlapEnd=Math.min(subEnd,outageEnd);
-          return Number.isFinite(subStart)&&Number.isFinite(subEnd)&&subStart<outageDayEnd&&subEnd>outageDayStart&&overlapEnd>overlapStart;
+          return Number.isFinite(subStart)&&Number.isFinite(subEnd)&&overlapEnd>overlapStart;
         });
         if(!sub)continue;
         const overlapStart=Math.max(new Date(sub.starts_at).getTime(),outageStart);
