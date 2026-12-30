@@ -212,7 +212,8 @@ export default async function handler(req,res){
     const creditsResponse=await fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(match.id)+'/credits?language=en-US',{headers});
     if(!creditsResponse.ok)return json(res,200,{cast:[]});
     const credits=await creditsResponse.json();
-    const cast=(credits.cast||[]).slice(0,20).map(person=>({name:person.name||'',character:person.character||'',job:'Cast',photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);\n    const crew=(credits.crew||[]).filter(person=>['Director','Writer','Screenplay','Producer'].includes(person.job)).slice(0,10).map(person=>({name:person.name||'',character:'',job:person.job,photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);
+    const cast=(credits.cast||[]).slice(0,20).map(person=>({name:person.name||'',character:person.character||'',job:'Cast',photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);
+    const crew=(credits.crew||[]).filter(person=>['Director','Writer','Screenplay','Producer','Executive Producer','Director of Photography','Cinematography','Editor','Original Music Composer','Production Design','Casting'].includes(person.job)).slice(0,14).map(person=>({name:person.name||'',character:'',job:person.job,photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);
     res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=604800');
     return json(res,200,{cast:[...cast,...crew]});
    }catch(error){return json(res,200,{cast:[]})}
