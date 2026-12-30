@@ -195,6 +195,12 @@ export default async function handler(req,res){
  try{
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
+  if(type==='service-recovery'){
+   const {data,error}=await supabase.from('aj_service_outages').select('id,title,details,starts_at,ends_at,status,recovery_enabled').in('status',['active','resolved']).eq('recovery_enabled',true).order('starts_at',{ascending:false}).limit(1).maybeSingle();
+   if(error)throw error;
+   res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
+   return json(res,200,{announcement:data||null});
+  }
   if(type==='channels'){
    const [rows,{data:watermark}]=await Promise.all([
     freshTeacherChannels(),
@@ -209,8 +215,13 @@ export default async function handler(req,res){
    return json(res,200,{stations,source:'Fresh Teacher',imported_count:stations.length,refreshed_at:new Date().toISOString()});
   }
   if(type==='movies'){
-   const [{data,error},{data:watermark}]=await Promise.all([supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
-   if(error)throw error;return json(res,200,{movies:data||[],movieWatermark:watermark?.setting_value||null,brandingWatermark:watermark?.setting_value||null});
+   const [{data,error},{data:watermark},{data:drafts,error:draftError}]=await Promise.all([
+    supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),
+    supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle(),
+    supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,access_type,vj_name,parts').eq('is_published',false).eq('content_type','movie').order('created_at',{ascending:false}).limit(500)
+   ]);
+   if(error)throw error;if(draftError)throw draftError;
+   return json(res,200,{movies:data||[],nonTranslatedMovies:drafts||[],movieWatermark:watermark?.setting_value||null,brandingWatermark:watermark?.setting_value||null});
   }
   return json(res,400,{error:'Unknown content type'});
  }catch(error){return json(res,500,{error:error.message||'Could not load AJ TV content'});}
