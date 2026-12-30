@@ -35,10 +35,13 @@ export default async function handler(req,res){
       for(const event of events){
         if(claimed.has(event.id))continue;
         const outageStart=new Date(event.starts_at).getTime(),outageEnd=new Date(event.ends_at).getTime();
+        const outageDayStart=new Date(new Date(event.starts_at).toISOString().slice(0,10)+'T00:00:00.000Z').getTime();
+        const outageDayEnd=outageDayStart+DAY_MS;
         const sub=paidSubs.find(s=>{
-          const start=Math.max(new Date(s.starts_at).getTime(),outageStart);
-          const end=Math.min(new Date(s.ends_at).getTime(),outageEnd);
-          return Number.isFinite(start)&&Number.isFinite(end)&&end>start;
+          const subStart=new Date(s.starts_at).getTime(),subEnd=new Date(s.ends_at).getTime();
+          const overlapStart=Math.max(subStart,outageStart);
+          const overlapEnd=Math.min(subEnd,outageEnd);
+          return Number.isFinite(subStart)&&Number.isFinite(subEnd)&&subStart<outageDayEnd&&subEnd>outageDayStart&&overlapEnd>overlapStart;
         });
         if(!sub)continue;
         const overlapStart=Math.max(new Date(sub.starts_at).getTime(),outageStart);
@@ -57,8 +60,10 @@ export default async function handler(req,res){
       const reasons={
         outage_unavailable:'This recovery offer is no longer available.',
         already_claimed:'You have already restored days for this service interruption.',
-        no_eligible_paid_subscription:'Only users with a verified paid subscription affected by the outage qualify.',
-        no_overlap:'Your paid subscription did not overlap this service interruption.'
+        no_eligible_paid_subscription:'Only users with a verified paid plan active on the day the service interruption began qualify.',
+        no_eligible_paid_subscription_on_outage_day:'Only users with a verified paid plan active on the day the service interruption began qualify.',
+        no_overlap:'Your paid subscription did not overlap this service interruption.',
+        no_outage_time_to_restore:'Your paid subscription did not lose any service time during this interruption.'
       };
       return json(res,409,{error:reasons[data?.reason]||'You are not eligible for this recovery.'});
     }
