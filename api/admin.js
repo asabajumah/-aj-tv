@@ -54,9 +54,18 @@ export default async function handler(req,res){
    if(uid){const {data:staff,error}=await supabase.from('aj_staff').select('user_id,is_active,role').eq('user_id',uid).maybeSingle();if(error)throw error;if(staff?.is_active){role='moderator';actor={id:uid,label:'moderator'}}}
   }
   if(!role)return json(res,401,{error:'Admin or moderator sign-in required.'});
-  const ownerOnly=new Set(['coupons','save-coupon','delete-coupon','movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile','devices']);
+  const ownerOnly=new Set(['outages','start-outage','resolve-outage','coupons','save-coupon','delete-coupon','movie-analytics','set-watermark','bunny-create-upload','create-movie','update-movie','delete-movie','channels','radio','create-channel','update-channel','delete-channel','create-radio','update-radio','delete-radio','finance','renewals','users','ban-user','delete-user','set-subscription','delete-subscription','payments','verify-payment','manual-approve-payment','cancel-pending-payments','set-ads','update-plan','staff','add-moderator','remove-moderator','audit','movie-requests','update-movie-request','add-vj-name','update-vj-profile','devices']);
   if(ownerOnly.has(action)&&!owner)return json(res,403,{error:'Only the account owner can perform this action.'});
 
+  if(req.method==='GET'&&action==='outages'){
+   const [{data:events,error:eventError},{data:claims,error:claimError}]=await Promise.all([
+    supabase.from('aj_service_outages').select('*').order('starts_at',{ascending:false}).limit(50),
+    supabase.from('aj_outage_recovery_claims').select('outage_id,days_restored')
+   ]);
+   if(eventError)throw eventError;if(claimError)throw claimError;
+   const totals=new Map();for(const claim of claims||[]){const item=totals.get(claim.outage_id)||{count:0,days:0};item.count++;item.days+=Number(claim.days_restored||0);totals.set(claim.outage_id,item)}
+   return json(res,200,{outages:(events||[]).map(event=>({...event,claims_count:totals.get(event.id)?.count||0,days_restored:totals.get(event.id)?.days||0}))});
+  }
   if(req.method==='GET'&&action==='overview'){
    const [users,presence,profileCount,movieCount,settings]=await Promise.all([
     supabase.auth.admin.listUsers({page:1,perPage:1}),
@@ -321,8 +330,29 @@ export default async function handler(req,res){
     if(!input.paymentId)return json(res,400,{error:'Payment ID required.'});const {data:p,error}=await supabase.from('aj_payments').select('*').eq('id',input.paymentId).single();if(error||!p)return json(res,404,{error:'Payment not found.'});if(p.status==='verified')return json(res,409,{error:'This payment has already been approved.'});
     const currentPlans=await getPlans(supabase),plan=currentPlans[p.plan_code];if(!plan)return json(res,400,{error:'The payment plan no longer exists.'});const now=new Date().toISOString();
     const {data:updated,error:updateError}=await supabase.from('aj_payments').update({status:'verified',verified_at:now}).eq('id',p.id).select().single();if(updateError)throw updateError;
-    const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
+    const {error:subError}=await supabase.from('aj_subscriptions').insert({user_id:p.user_id,payment_id:p.id,plan_code:p.plan_code,status:p.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days?addDays(now,Number(plan.days)):null});if(subError)throw subError;
     await audit(supabase,actor,'payment_verified','payment',p.id,{userId:p.user_id});return json(res,200,{ok:true,payment:updated});
+   }
+   if(action==='start-outage'){
+    const {data:active,error:activeError}=await supabase.from('aj_service_outages').select('id').eq('status','active').limit(1).maybeSingle();
+    if(activeError)throw activeError;
+    if(active)return json(res,409,{error:'An outage is already marked as active. Resolve it before opening another.'});
+    const title=String(input.title||'AJ TV service interruption').trim().slice(0,120),details=String(input.details||'').trim().slice(0,1000);
+    const {data,error}=await supabase.from('aj_service_outages').insert({title:title||'AJ TV service interruption',details,status:'active',recovery_enabled:input.recoveryEnabled!==false,created_by:'owner'}).select().single();
+    if(error)throw error;
+    await audit(supabase,actor,'service_outage_opened','service_outage',data.id,{title:data.title,recoveryEnabled:data.recovery_enabled});
+    return json(res,200,{ok:true,outage:data});
+   }
+   if(action==='resolve-outage'){
+    const outageId=String(input.outageId||'');if(!outageId)return json(res,400,{error:'Outage ID is required.'});
+    const {data:existing,error:lookupError}=await supabase.from('aj_service_outages').select('id,status,title').eq('id',outageId).maybeSingle();
+    if(lookupError)throw lookupError;if(!existing)return json(res,404,{error:'Outage not found.'});
+    if(existing.status!=='active')return json(res,409,{error:'This outage has already been resolved.'});
+    const now=new Date().toISOString();
+    const {data,error}=await supabase.from('aj_service_outages').update({status:'resolved',ends_at:now,resolved_at:now,resolved_by:'owner'}).eq('id',outageId).eq('status','active').select().single();
+    if(error)throw error;
+    await audit(supabase,actor,'service_outage_resolved','service_outage',outageId,{title:existing.title,endsAt:now});
+    return json(res,200,{ok:true,outage:data});
    }
    if(action==='set-watermark'){
     const image=String(input.image||'').trim();
