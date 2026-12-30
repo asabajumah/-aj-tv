@@ -1070,3 +1070,13 @@ html,body{touch-action:pan-x pan-y;}
 
 /* Visible radio playback controls inside AJ TV on web and Android. */
 .radio-player{align-items:center;gap:10px}.radio-player>span{flex:1;min-width:0}.radio-player-audio-slot{width:100%;min-width:0;margin-top:5px}.radio-player-native-audio{display:block;width:100%;max-width:270px;height:34px;min-width:150px;accent-color:#259cf1}.radio-player button{flex:none}@media(max-width:600px){.player.radio-player{bottom:73px;align-items:center;padding:8px 9px;gap:7px}.radio-player img{width:36px;height:36px}.radio-player-native-audio{max-width:100%;height:32px;min-width:130px}}
+
+
+/* AJ TV Cast & Crew directly below the movie description in the player. */
+.movie-cast-section{margin-top:22px;padding-top:18px;border-top:1px solid var(--border,rgba(255,255,255,.1))}
+.movie-cast-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;margin-top:12px}
+.movie-cast-person{display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.movie-cast-person img,.movie-cast-avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:var(--surface-2,#252525)}
+.movie-cast-avatar{display:grid;place-items:center;font-size:25px;font-weight:700;color:var(--text,#fff)}
+.movie-cast-person b{max-width:100%;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.movie-cast-person small{max-width:100%;font-size:11px;line-height:1.3;color:var(--muted,#999);overflow-wrap:anywhere}
