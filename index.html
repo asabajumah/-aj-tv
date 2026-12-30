@@ -163,7 +163,21 @@
       <span class="splash-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
     </div>
   </div>
-  <script>window.__ajSplashStartedAt = Date.now();</script>
+  <script>
+    window.__ajSplashStartedAt = Date.now();
+    // Independent safety net: never leave users trapped on the splash if the app bundle
+    // fails to load or startup code throws before it can dismiss the splash itself.
+    window.setTimeout(function () {
+      var splash = document.querySelector('.boot-splash');
+      if (!splash) return;
+      splash.classList.add('is-hidden');
+      window.setTimeout(function () { if (splash.isConnected) splash.remove(); }, 450);
+      var app = document.getElementById('app');
+      if (app && !app.children.length) {
+        app.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#06111f;color:#fff;font-family:Arial,sans-serif;text-align:center"><section style="max-width:420px"><h2>AJ TV could not finish loading</h2><p>Please check your internet connection and try again. Your account and subscriptions are not being removed.</p><button onclick="window.location.reload()" style="padding:13px 22px;border:0;border-radius:10px;background:#e91e83;color:#fff;font-weight:700">Try again</button><p><a style="color:#fff" href="https://radio.asabajumah.top/download/ajtvapp">Open AJ TV update page</a></p></section></main>';
+      }
+    }, 9000);
+  </script>
 
   <script type="module" src="/src/main.js"></script>
 
