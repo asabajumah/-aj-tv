@@ -813,6 +813,12 @@ body:has(.iptv-player-modal){overflow:hidden}
 .aj-update-versions{display:flex;justify-content:space-between;gap:12px;margin:18px 0;padding:12px;border-radius:11px;background:var(--bg);color:var(--muted);font-size:10px}
 .aj-update-card #aj-update-now{width:100%;min-height:47px}
 .aj-update-later{margin-top:12px;border:0;background:transparent;color:var(--muted);font-size:12px;padding:10px}
+.aj-outage-recovery-card{max-height:min(90vh,680px);overflow:auto}
+.aj-outage-recovery-card>button{width:100%;min-height:46px}
+.aj-outage-days{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.aj-outage-days strong{font-size:34px;color:#16a34a}
+.aj-outage-days span{font-size:12px;color:var(--muted);text-align:left}
+
 
 /* Full light palette: no dark-only surfaces remain when Light Mode is selected */
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#e8eff7;--text:#17263a;--muted:#62748a;--line:#1d38551b}
