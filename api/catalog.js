@@ -157,9 +157,11 @@ export default async function handler(req,res){
     const creditsResponse=await fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(match.id)+'/credits?language=en-US',{headers});
     if(!creditsResponse.ok)return json(res,200,{cast:[]});
     const credits=await creditsResponse.json();
-    const cast=(credits.cast||[]).slice(0,20).map(person=>({name:person.name||'',character:person.character||'',photo:person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:''})).filter(person=>person.name);
+    const photo=person=>person.profile_path?'https://image.tmdb.org/t/p/w185'+person.profile_path:'';
+    const cast=(credits.cast||[]).slice(0,20).map(person=>({name:person.name||'',character:person.character||'',photo:photo(person)})).filter(person=>person.name);
+    const crew=(credits.crew||[]).filter(person=>['Director','Writer','Screenplay','Producer','Director of Photography','Editor','Original Music Composer'].includes(person.job)).slice(0,12).map(person=>({name:person.name||'',job:person.job||'Crew',photo:photo(person)})).filter(person=>person.name);
     res.setHeader('Cache-Control','public, s-maxage=86400, stale-while-revalidate=604800');
-    return json(res,200,{cast});
+    return json(res,200,{cast,crew});
    }catch{return json(res,200,{cast:[]})}
   }
   const supabase=db();
