@@ -171,10 +171,14 @@ function openCatalogTarget(targetUrl){
  return false;
 }
 async function init(){
-  await setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
+  // Push setup must never block the first screen from opening.
+  setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='AJ_TV_PUSH_RECEIVED')loadNotifications().then(()=>{if(S.page==='notifications')render()})})}
-  // Restore the visible offline snapshot before waiting for authentication or network calls.
-  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies,cachedNonTranslated]=await Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies'),readOffline('managed-non-translated-movies')]);
+  // Restore the offline snapshot quickly; a slow or unavailable IndexedDB must not
+  // leave the app stuck on its loading screen.
+  const emptySnapshot=[null,null,null,null,null,null];
+  const snapshotPromise=Promise.all([readOffline('managed-tv'),readOffline('stations'),readOffline('countries'),readOffline('tags'),readOffline('managed-movies'),readOffline('managed-non-translated-movies')]);
+  const [cachedTV,cachedStations,cachedCountries,cachedTags,cachedMovies,cachedNonTranslated]=await Promise.race([snapshotPromise,new Promise(resolve=>setTimeout(()=>resolve(emptySnapshot),1200))]);
   S.tv=Array.isArray(cachedTV)?cachedTV:[];S.tvWorldLoaded=false;S.tvWorldError=null;if(S.tv.length)refreshChannelPicks();
   if(Array.isArray(cachedStations))S.stations=cachedStations;
   if(Array.isArray(cachedCountries))S.countries=cachedCountries;
