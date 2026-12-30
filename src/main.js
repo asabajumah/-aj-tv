@@ -513,7 +513,14 @@ async function checkCouponAnnouncements(){
 
 async function checkServiceRecoveryAnnouncement(){
  if(!navigator.onLine||document.visibilityState!=='visible'||document.getElementById('aj-outage-announcement'))return;
- try{const response=await fetchApi('/api/catalog?type=service-recovery&_='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});if(!response.ok)return;const data=await response.json(),item=data.announcement;if(!item?.id)return;showServiceRecoveryAnnouncement(item)}catch(error){console.warn('AJ TV service recovery announcement:',error)}
+ const token=await refreshAuthSession();if(!token)return;
+ try{
+  const response=await fetchApi('/api/outage-recovery',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  if(!response.ok)return;
+  const data=await responseJson(response);
+  if(!Array.isArray(data.outages)||!data.outages.length)return;
+  showOutageRecoveryAnnouncement({outageRecovery:data.outages});
+ }catch(error){console.warn('AJ TV service recovery eligibility check:',error)}
 }
 function showServiceRecoveryAnnouncement(item){
  const id=String(item?.id||'');if(!id||document.getElementById('aj-outage-announcement'))return;
