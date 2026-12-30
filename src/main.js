@@ -783,7 +783,16 @@ async function showInstallNotificationPrompt(){
 }
 
 window.addEventListener('appinstalled',()=>{sessionStorage.setItem('aj-app-installed','1');setTimeout(showInstallNotificationPrompt,700)});
-init().then(()=>{startPresence();refreshChannelPicks();render();setTimeout(showInstallNotificationPrompt,1400);}).catch(error=>{console.error('AJ TV startup failed:',error);const app=document.querySelector('#app');if(app){const message=String(error?.message||'Please check your connection and try again.');app.innerHTML='<main class="aj-startup-error" role="alert"><img src="/icons/aj-tv-radio.png" alt="AJ TV" onerror="this.style.display=\\'none\\'"><h1>AJ TV could not start</h1><p>The app encountered a startup problem. Please reload to try again.</p><small>'+message.replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\"':'&quot;'}[c]))+'</small><button type="button" onclick="location.reload()">Reload AJ TV</button></main>';}const splash=document.querySelector('.boot-splash');if(splash)splash.remove();});
+init().then(()=>{startPresence();refreshChannelPicks();render();setTimeout(showInstallNotificationPrompt,1400);}).catch(error=>{
+ console.error('AJ TV startup failed:',error);
+ const app=document.querySelector('#app');
+ if(app){
+  const message=String(error?.message||'Please check your connection and try again.');
+  app.innerHTML=`<main class="aj-startup-error" role="alert"><img src="/icons/aj-tv-radio.png" alt="AJ TV"><h1>AJ TV could not start</h1><p>The app encountered a startup problem. Please reload to try again.</p><small>${message.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</small><button type="button" onclick="location.reload()">Reload AJ TV</button></main>`;
+ }
+ const splash=document.querySelector('.boot-splash');
+ if(splash)splash.remove();
+});
 /* AJ TV cross-platform app download promotion */
 function showAjDownloadBanner(){
   if(Capacitor?.isNativePlatform?.())return;
