@@ -10,7 +10,7 @@ export default async function handler(req,res){
     const rows=await Promise.all((leaders||[]).map(async (leader,index)=>{
       const {data:movies,error:movieError}=await supabase.from('aj_movies').select('id,title,description,poster_url,release_year,genre,language,views_count,is_premium,video_url,download_url,vj_name,parts').eq('content_type','movie').eq('is_published',true).ilike('vj_name',leader.vj_name).order('created_at',{ascending:false}).limit(9);
       if(movieError)throw movieError;
-      return {...leader,movies:movies||[]};
+      return {...leader,rank:index+1,movies:movies||[]};
     }));
     return json(res,200,{sections:rows});
   }catch(error){console.error('AJ TV VJ sections:',error);return json(res,500,{error:'VJ sections are temporarily unavailable.'})}
