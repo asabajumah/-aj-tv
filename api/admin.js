@@ -346,7 +346,7 @@ export default async function handler(req,res){
    }
    if(action==='resolve-outage'){
     const outageId=String(input.outageId||'');if(!outageId)return json(res,400,{error:'Outage ID is required.'});
-    const {data:existing,error:lookupError}=await supabase.from('aj_service_outages').select('id,status,title').eq('id',outageId).maybeSingle();
+    const {data:existing,error:lookupError}=await supabase.from('aj_service_outages').select('id,status,title,starts_at').eq('id',outageId).maybeSingle();
     if(lookupError)throw lookupError;if(!existing)return json(res,404,{error:'Outage not found.'});
     if(existing.status!=='active')return json(res,409,{error:'This outage has already been resolved.'});
     const now=new Date(),endsAt=input.endsAt?new Date(input.endsAt):now;
