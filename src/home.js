@@ -14,14 +14,14 @@ export function professionalHome(S, helpers) {
   const movieCard=m=>helpers.moviePoster?helpers.moviePoster(m):'<button class="poster-open" data-movie-play="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'')+'" alt="'+esc(m.title)+'"><span class="poster-ribbon">AJ TV</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>';
   const tvCard=c=>helpers.tvPoster?helpers.tvPoster(c):'<button class="poster-open" data-tvplay="'+esc(c.id)+'"><img src="'+esc(c.logoUrl||'')+'" alt="'+esc(c.name)+'"><span class="poster-ribbon">LIVE TV</span></button><div class="poster-caption"><b>'+esc(c.name)+'</b></div>';
   const nonTranslatedCard=m=>'<article class="poster-card movie-poster"><button class="poster-open" data-movie-play="'+esc(m.id)+'" aria-label="Open '+esc(m.title)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'" alt="'+esc(m.title)+'" loading="lazy" onerror="this.onerror=null;this.src=\'/icons/aj-tv-radio.png\'"><span class="poster-ribbon">NOT TRANSLATED</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b><small>'+esc(m.release_year||m.genre||'Original language')+'</small></div></article>';
-  const movieRail=movies.slice(0,18).map(movieCard).join('');
+  const movieRail=[...movies].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,9).map(movieCard).join('');
   const freeMovies=movies.filter(m=>!m.is_premium);
   const freeSeries=series.filter(s=>!s.is_premium&&(S.episodes||[]).some(e=>String(e.series_id)===String(s.id)&&!e.is_premium));
   const freeRail=[...freeMovies.map(movieCard),...freeSeries.map(m=>helpers.seriesPoster?helpers.seriesPoster(m):'<button class="poster-open" data-series-open="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'"><span class="poster-ribbon">FREE SERIES</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>')].slice(0,18).join('');
   const seriesRail=series.slice(0,18).map(m=>helpers.seriesPoster?helpers.seriesPoster(m):'<button class="poster-open" data-series-open="'+esc(m.id)+'"><img src="'+esc(m.poster_url||'/icons/aj-tv-radio.png')+'"><span class="poster-ribbon">SERIES</span></button><div class="poster-caption"><b>'+esc(m.title)+'</b></div>').join('');
   const tvRail=tv.slice(0,18).map(tvCard).join('');
-  const nonTranslatedRail=nonTranslated.slice(0,9).map(nonTranslatedCard).join('');
-  const cartoons=movies.filter(m=>/cartoon|animation|animated/i.test(String(m.genre||'')+' '+String(m.category||''))).slice(0,9);
+  const nonTranslatedRail=[...nonTranslated].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,9).map(nonTranslatedCard).join('');
+  const cartoons=[...movies].filter(m=>/cartoon|animation|animated|kids|children/i.test(String(m.genre||'')+' '+String(m.category||''))).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,9);
   const kidsRail=cartoons.map(movieCard).join('');
   const rail=(title,kicker,items,empty,action)=>'<section class="stream-section"><div class="stream-section-head"><div><span class="stream-eyebrow">'+kicker+'</span><h2>'+title+'</h2></div><button class="stream-seeall" data-page="'+action+'">See all ›</button></div><div class="poster-grid home-poster-grid">'+(items||empty)+'</div></section>';
   const categoryButtons=['Football','News','Movies','Music','Gospel','Entertainment'].map((x,i)=>'<button class="stream-category" data-interest="'+x.toLowerCase()+'"><span>'+['⚽','◉','▣','♫','✦','✧'][i]+'</span><b>'+x+'</b></button>').join('');
