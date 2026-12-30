@@ -43,6 +43,37 @@ function parsePublicPlaylist(text,region){
  }
  return out;
 }
+const FRESH_TEACHER='https://raw.githubusercontent.com/Fresh-Teacher/fresh-teacher.github.io/main/src/lib/';
+async function freshTeacherJson(path){
+ const response=await fetch(FRESH_TEACHER+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000),cache:'no-store'});
+ if(!response.ok)throw new Error('Fresh Teacher catalogue returned HTTP '+response.status);
+ const rows=await response.json();if(!Array.isArray(rows))throw new Error('Fresh Teacher catalogue format is invalid.');return rows;
+}
+function safeStream(value){try{const u=new URL(String(value||''));return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}}
+async function freshTeacherChannels(){
+ const rows=await freshTeacherJson('freshflix/tv-home-snapshot.json'),seen=new Set(),out=[];
+ for(const row of rows){
+  if(!Array.isArray(row)||row.length<6)continue;
+  const stream=safeStream(row[2]);if(!stream||seen.has(stream))continue;seen.add(stream);
+  out.push({id:String(row[0]||'fresh-tv-'+out.length),name:String(row[1]||'Live TV'),country:String(row[5]||'Worldwide'),category:Array.isArray(row[7])?row[7].join(', '):String(row[7]||row[6]||'General'),website:String(row[4]||''),stream_url:stream,embed_url:'',logo_text:'',logo_url:safeStream(row[3]),is_premium:!!row[8],source:'fresh-teacher'});
+ }
+ return out;
+}
+async function freshTeacherRadio(){
+ const [local,global]=await Promise.all([
+  freshTeacherJson('music/live-stations-catalog.json'),
+  freshTeacherJson('music/radio-home-snapshot.json')
+ ]);
+ const seen=new Set(),out=[];
+ for(const [kind,rows] of [['uganda',local],['world',global]])for(const row of rows){
+  if(!Array.isArray(row)||row.length<6)continue;
+  const stream=safeStream(row[5]);if(!stream||seen.has(stream))continue;seen.add(stream);
+  const isLocal=kind==='uganda';
+  out.push({id:String(row[0]||'fresh-radio-'+out.length),name:String(row[1]||'Radio station'),country:isLocal?'Uganda':String(row[2]||'Worldwide'),region:isLocal?String(row[3]||''):'',genre:String(row[4]||'Music'),stream_url:stream,logo_url:safeStream(row[6]),website:safeStream(row[7]),language:String(row[8]||''),tags:String(row[9]||row[4]||'radio'),source:'fresh-teacher'});
+ }
+ return out;
+}
+
 export async function publicIptvChannels(){
  const results=await Promise.all(IPTV_PLAYLISTS.map(async([region,url])=>{
   try{const response=await fetch(url,{headers:{Accept:'text/plain'},signal:AbortSignal.timeout(9000)});if(!response.ok)return [];return parsePublicPlaylist(await response.text(),region)}catch{return []}
@@ -165,20 +196,17 @@ export default async function handler(req,res){
   if(type==='config')return json(res,200,{url:process.env.SUPABASE_URL||'https://agvcfnsdpibbphfrblfq.supabase.co',anonKey:process.env.SUPABASE_ANON_KEY||'sb_publishable_xK_OMrqf8jSlaxWL11p-gQ_esnaNRuq'});
   const supabase=db();
   if(type==='channels'){
-   const [{data,error},{data:watermark},publicChannels]=await Promise.all([
-    supabase.from('aj_tv_channels').select('*').order('created_at',{ascending:false}).limit(500),
-    supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle(),
-    publicIptvChannels()
+   const [rows,{data:watermark}]=await Promise.all([
+    freshTeacherChannels(),
+    supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()
    ]);
-   if(error)throw error;
-   const allManaged=data||[],feedUrls=new Set(publicChannels.map(x=>String(x.stream_url||'').toLowerCase())),overrides=new Map(allManaged.filter(x=>x.source_stream_url||feedUrls.has(String(x.stream_url||'').toLowerCase())).map(x=>[String(x.source_stream_url||x.stream_url||'').toLowerCase(),x])),managed=allManaged.filter(x=>x.is_published===true&&!feedUrls.has(String(x.source_stream_url||x.stream_url||'').toLowerCase()));
-   const imported=publicChannels.map(x=>{const override=overrides.get(String(x.stream_url||'').toLowerCase());return override?{...x,...override,id:override.id,is_imported:true,source_stream_url:x.stream_url}:{...x,is_imported:true,source_stream_url:x.stream_url}}).filter(x=>x.is_published!==false);
    res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
-   return json(res,200,{channels:[...managed,...imported],brandingWatermark:watermark?.setting_value||null,source:'iptv-org',imported_count:imported.length,refreshed_at:new Date().toISOString()});
+   return json(res,200,{channels:rows,brandingWatermark:watermark?.setting_value||null,source:'Fresh Teacher',imported_count:rows.length,refreshed_at:new Date().toISOString()});
   }
   if(type==='radio'){
-   const {data,error}=await supabase.from('aj_radio_stations').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500);
-   if(error)throw error;return json(res,200,{stations:data||[]});
+   const stations=await freshTeacherRadio();
+   res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
+   return json(res,200,{stations,source:'Fresh Teacher',imported_count:stations.length,refreshed_at:new Date().toISOString()});
   }
   if(type==='movies'){
    const [{data,error},{data:watermark}]=await Promise.all([supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle()]);
