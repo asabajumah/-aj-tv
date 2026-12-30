@@ -79,10 +79,10 @@ export default async function handler(req,res){
               const now=new Date().toISOString();
               const plan=(await getPlans(supabase))[payment.plan_code];
               if(!plan){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
-              const subscriptionRow={user_id:user.id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,Number(plan.days)+Math.max(0,Number(payment.bonus_days||0))),bonus_downloads:Math.max(0,Number(payment.bonus_downloads||0))};
+              const subscriptionRow={user_id:user.id,payment_id:payment.id,plan_code:payment.plan_code,status:payment.plan_code==='lifetime'?'lifetime':'active',starts_at:now,ends_at:plan.days===null?null:addDays(now,Number(plan.days)+Math.max(0,Number(payment.bonus_days||0))),bonus_downloads:Math.max(0,Number(payment.bonus_downloads||0))};
               const {error:subError}=await supabase.from('aj_subscriptions').insert(subscriptionRow);
               if(subError){await supabase.from('aj_payments').update({status:'review_required'}).eq('tx_ref',tx);return json(res,200,{status:'review_required',active:false});}
-              await supabase.from('aj_payments').update({status:'verified',request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('tx_ref',tx);
+              await supabase.from('aj_payments').update({status:'verified',verified_at:now,request_response:JSON.stringify({...saved,verified_status:'successful'})}).eq('tx_ref',tx);
             }
           }else if(vr.ok&&['failed','cancelled','refunded','reversed'].includes(String(verified.status||''))){
             await supabase.from('aj_payments').update({status:verified.status}).eq('tx_ref',tx).in('status',['pending','review_required']);
