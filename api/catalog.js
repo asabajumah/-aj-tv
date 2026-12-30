@@ -241,7 +241,7 @@ export default async function handler(req,res){
    const [{data,error},{data:watermark},{data:drafts,error:draftError}]=await Promise.all([
     supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),
     supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle(),
-    supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,access_type,vj_name,parts').eq('is_published',false).eq('content_type','movie').order('created_at',{ascending:false}).limit(500)
+    supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,access_type,vj_name,parts,created_at').eq('is_published',false).eq('content_type','movie').order('created_at',{ascending:false}).limit(500)
    ]);
    if(error)throw error;if(draftError)throw draftError;
    return json(res,200,{movies:data||[],nonTranslatedMovies:drafts||[],movieWatermark:watermark?.setting_value||null,brandingWatermark:watermark?.setting_value||null});
