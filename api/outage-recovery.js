@@ -60,8 +60,7 @@ export default async function handler(req,res){
         outage_unavailable:'This recovery offer is no longer available.',
         already_claimed:'You have already restored days for this service interruption.',
         no_eligible_paid_subscription:'Only users with a verified paid plan active on the day the service interruption began qualify.',
-        no_eligible_paid_subscription_on_outage_day:'Only users with a verified paid plan purchased from 26 to 29 December qualify.',
-        no_eligible_paid_subscription_on_recovery_window:'Only users with a verified paid plan purchased from 26 to 29 December qualify.',
+        no_eligible_paid_subscription_on_outage_day:'Only users with a verified paid plan active on the day the service interruption began qualify.',
         no_overlap:'Your paid subscription did not overlap this service interruption.',
         no_outage_time_to_restore:'Your paid subscription did not lose any service time during this interruption.'
       };
