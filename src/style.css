@@ -1325,3 +1325,13 @@ body:has(.tv-watch-modal) .page-scroll {
 .offline-download-info button:first-child{background:var(--accent,#e51b2a);border-color:transparent;color:#fff}
 .downloads-empty{padding:30px 12px;text-align:center}
 @media(max-width:600px){.download-storage-panel{padding:13px}.offline-download-item>img{width:58px;height:78px;flex-basis:58px}.offline-download-info button{padding:7px 9px}}
+
+
+/* AJ TV movie cast list */
+.movie-cast-section{margin-top:22px;padding-top:18px;border-top:1px solid var(--border,rgba(255,255,255,.1))}
+.movie-cast-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;margin-top:12px}
+.movie-cast-person{display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.movie-cast-person img,.movie-cast-avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:var(--surface-2,#252525)}
+.movie-cast-avatar{display:grid;place-items:center;font-size:25px;font-weight:700;color:var(--text,#fff)}
+.movie-cast-person b{max-width:100%;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.movie-cast-person small{max-width:100%;font-size:11px;line-height:1.3;color:var(--muted,#999);overflow-wrap:anywhere}
