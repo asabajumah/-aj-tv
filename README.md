@@ -22,6 +22,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - In-app profile with subscription status, payment history, profile-picture upload and referral link.
 - One-time 24-hour trial claim per account.
 - Subscription plan catalogue and server-side entitlement checks.
+- Outage-only subscription recovery: users with a verified paid subscription can restore affected days once after the owner confirms a real service outage. Restored days extend the existing expiry date; free users and manually granted subscriptions without a verified payment are not eligible.
 - Refer five friends: referral rewards are issued when referred users confirm their email; each group of five confirmed referrals earns one extra day.
 - Android ads are currently wired through Capacitor AdMob. The checked-in `src/ads.js` is deliberately using Google's official demo banner unit for diagnostics; replace it with AJ TV's approved live AdMob unit only after testing and review. Ads require consent where applicable. Supported ad placements are suppressed for eligible ad-free subscriptions.
 - The account and billing API uses Supabase server-side service-role access. Never expose the service-role key in frontend code.
@@ -30,7 +31,7 @@ AJ TV is a responsive worldwide radio and TV discovery app with a Vite web build
 - Admin page: `/adminpass`.
 - Admin login uses `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET`.
 - Red-themed owner dashboard with account counts, user search, online/offline presence, ban/unban and account deletion.
-- Owners can grant or permanently delete subscriptions, verify payments, change plan prices and control ads.
+- Owners can grant or permanently delete subscriptions, verify payments, change plan prices and control ads. Owners can also start and resolve service-outage tracking and review recovery claims.
 - Movie manager supports Luganda movie metadata, poster URLs, authorized playback URLs, genres, drafts/publishing and premium/free flags. Video files are hosted by a video provider such as Bunny Stream; AJ TV stores playback references and metadata.
 - Moderator accounts sign in using their existing AJ TV email/password after the owner adds their registered email. Moderators can manage movies only; they cannot manage users, payments, subscriptions, staff or app settings.
 - Recent administrative actions are recorded in the audit log.
@@ -94,6 +95,7 @@ Run the SQL files in the Supabase SQL Editor in this order:
 4. `supabase/aj-tv-push-notifications.sql` — device/browser push subscription records.
 5. `supabase/aj-tv-onboarding-devices.sql` — first-login onboarding completion and subscription device limits.
 6. `supabase/aj-tv-managed-content.sql` — owner-managed TV channels and radio stations.
+7. `supabase/aj-tv-outage-recovery.sql` — verified-payment links, outage records and one-time paid subscription day recovery.
 
 Run the migrations in order. The second expects the first migration to have been applied. Review SQL before running on production. Configure a Supabase SMS provider for phone OTP. In Supabase → Authentication → URL Configuration, add `ajtv://auth/callback` to the Additional Redirect URLs list, as well as your deployed domain and `/reset-password.html`. Keep the Google and Facebook provider callback URL set to `https://agvcfnsdpibbphfrblfq.supabase.co/auth/v1/callback` in each provider's developer console.
 
