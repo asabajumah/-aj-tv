@@ -176,6 +176,8 @@ async function init(){
   // Push setup must never block the first screen from opening.
   setupNativePushListeners().catch(error=>console.warn('AJ TV native push listeners:',error));
   if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='AJ_TV_PUSH_RECEIVED')loadNotifications().then(()=>{if(S.page==='notifications')render()})})}
+  // Show the home shell before any cache or network work. This matches the known-working recovery startup path.
+  S.country='Worldwide';refreshHomeDiscovery();render();dismissBootSplash();
   // Restore the offline snapshot quickly; a slow or unavailable IndexedDB must not
   // leave the app stuck on its loading screen.
   const emptySnapshot=[null,null,null,null,null,null];
