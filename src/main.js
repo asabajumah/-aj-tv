@@ -372,6 +372,7 @@ document.addEventListener('click',async event=>{
   const token=await refreshAuthSession();
   const response=await fetchApi('/api/outage-recovery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({outageId})});
   const result=await responseJson(response);if(!response.ok)throw Error(result.error||'Could not restore subscription days.');
+  localStorage.setItem('aj-outage-recovery-restored-'+outageId,'1');
   notice(result.daysRestored+' subscription day(s) restored. Your expiry date has been extended.');
   await loadProfile();
  }catch(error){button.disabled=false;button.textContent='Restore '+days+' day(s)';notice(error.message||'Could not restore subscription days.',true)}
@@ -503,8 +504,8 @@ async function checkCouponAnnouncements(){
 function showOutageRecoveryAnnouncement(profile){
  const offers=Array.isArray(profile?.outageRecovery)?profile.outageRecovery:[];
  if(!offers.length||document.getElementById('aj-outage-announcement'))return;
- const item=offers[0],key='aj-outage-recovery-later-'+item.id;
- if(sessionStorage.getItem(key))return;
+ const item=offers[0],key='aj-outage-recovery-later-'+item.id,restoredKey='aj-outage-recovery-restored-'+item.id;
+ if(localStorage.getItem(restoredKey)==='1'||sessionStorage.getItem(key))return;
  const overlay=document.createElement('div');
  overlay.id='aj-outage-announcement';overlay.className='aj-update-overlay';
  overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');
@@ -518,8 +519,8 @@ function showOutageRecoveryAnnouncement(profile){
    const token=await refreshAuthSession();
    const response=await fetchApi('/api/outage-recovery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({outageId:item.id})});
    const result=await responseJson(response);if(!response.ok)throw Error(result.error||'Could not restore subscription days.');
-   sessionStorage.setItem(key,'1');overlay.remove();
-   notice(result.daysRestored+' subscription day(s) restored. Your expiry date has been extended.');
+   localStorage.setItem(restoredKey,'1');sessionStorage.setItem(key,'1');overlay.remove();
+   notice(result.daysRestored+' subscription day(s) restored. Your expiry date has been extended. This announcement will not appear again for this outage.');
    await loadProfile();
   }catch(error){button.disabled=false;button.textContent='Restore my days';notice(error.message||'Could not restore subscription days.')}
  };
