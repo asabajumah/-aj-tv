@@ -17,20 +17,34 @@ function requestHttps(url,headers){
   request.end();
  });
 }
+const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com']);
+function safeStreamSource(value,base){
+ try{const url=new URL(String(value||''),base);if(url.protocol!=='https:'||!STREAM_ALLOWED_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password)return null;return url}catch{return null}
+}
 async function openMovieStream(url,headers,redirects=0){
- const response=await requestHttps(url,headers),status=Number(response.statusCode||0);
+ const safe=safeStreamSource(url.href||url);if(!safe)throw new Error('This Mobifliks media host is not supported.');
+ const response=await requestHttps(safe,headers),status=Number(response.statusCode||0);
  if([301,302,303,307,308].includes(status)&&response.headers.location){
   response.resume();
-  if(redirects>=5)throw new Error('Movie host redirected too many times.');
-  const next=new URL(response.headers.location,url);
-  if(next.protocol!=='https:')throw new Error('Movie host redirected to an unsupported protocol.');
+  if(redirects>=7)throw new Error('Movie host redirected too many times.');
+  const next=safeStreamSource(response.headers.location,safe);if(!next)throw new Error('Movie host redirected outside supported media hosts.');
   return openMovieStream(next,headers,redirects+1);
  }
  return response;
 }
-const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com']);
-function safeStreamSource(value){
- try{const url=new URL(String(value||''));if(url.protocol!=='https:'||!STREAM_ALLOWED_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password)return null;return url}catch{return null}
+async function resolveMobifliksStream(url,headers,depth=0){
+ const response=await openMovieStream(url,headers);
+ const type=String(response.headers['content-type']||'').toLowerCase();
+ if(/^video\\//.test(type)||/application\\/(octet-stream|x-download)/.test(type)||/attachment/i.test(String(response.headers['content-disposition']||'')))return response;
+ if(!/text\\/html|application\\/xhtml\\+xml/.test(type)||depth>=3){response.resume();throw new Error('Mobifliks did not return a video file.');}
+ const chunks=[];let size=0;
+ for await(const chunk of response){size+=chunk.length;if(size>1200000)break;chunks.push(Buffer.from(chunk))}
+ const html=Buffer.concat(chunks).toString('utf8');
+ const candidates=new Set();
+ const patterns=[/(?:src|href|data-src|data-file|file|url|source)\\s*=\\s*["']([^"'<>]+)["']/gi,/(https?:\\/\\/[^"'\\s<>\\\\]+|\\/[^"'\\s<>]+\\.mp4(?:\\?[^"'\\s<>]*)?)/gi];
+ for(const pattern of patterns){let match;while((match=pattern.exec(html))!==null){const candidate=safeStreamSource(match[1],url);if(candidate&&candidate.href!==url.href)candidates.add(candidate.href)}}
+ for(const candidate of candidates){try{return await resolveMobifliksStream(new URL(candidate),headers,depth+1)}catch{}}
+ throw new Error('Mobifliks page did not expose a playable video file.');
 }
 async function streamMovie(req,res,supabase,id,params){
  const {data:movie,error}=await supabase.from('aj_movies').select('id,title,video_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle();
@@ -43,7 +57,7 @@ async function streamMovie(req,res,supabase,id,params){
  const headers={Accept:'video/mp4,video/*;q=0.9,*/*;q=0.5','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'};
  const range=String(req.headers?.range||'').trim();if(range&&/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range))headers.Range=range;
  const requestHeaders={...headers,'Accept-Encoding':'identity','Referer':'https://mobifliks.info/','Origin':'https://mobifliks.info',...(req.headers?.['if-range']?{'If-Range':String(req.headers['if-range'])}:{})};
- const upstream=await openMovieStream(upstreamUrl,requestHeaders);
+ const upstream=await resolveMobifliksStream(upstreamUrl,requestHeaders);
  const status=Number(upstream.statusCode||0);
  if(status===416){res.statusCode=416;const cr=upstream.headers['content-range'];if(cr)res.setHeader('Content-Range',cr);upstream.resume();return res.end()}
  if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}
