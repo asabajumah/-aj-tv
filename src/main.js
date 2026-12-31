@@ -65,11 +65,19 @@ async function loadMovies(){
  let lastError=null;
  for(let attempt=0;attempt<3;attempt++){
   try{
-   const response=await fetchApi('/api/catalog?type=movies&_='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
-   if(!response.ok)throw Error('Movie catalogue returned HTTP '+response.status);
-   const data=await response.json();
-   if(!data||!Array.isArray(data.movies))throw Error('Movie catalogue response is invalid.');
-   const rows=data.movies;S.movieWatermark=data.movieWatermark||null;S.brandingWatermark=data.brandingWatermark||data.movieWatermark||S.brandingWatermark;
+   const rows=[];let offset=0,firstPage=null;
+   for(let page=0;page<30;page++){
+    const response=await fetchApi('/api/catalog?type=movies&offset='+offset+'&limit=1000&_='+Date.now(),{cache:'no-store',headers:{Accept:'application/json'}});
+    if(!response.ok)throw Error('Movie catalogue returned HTTP '+response.status);
+    const data=await response.json();
+    if(!data||!Array.isArray(data.movies))throw Error('Movie catalogue response is invalid.');
+    if(page===0)firstPage=data;
+    rows.push(...data.movies);
+    if(data.movies.length<1000||!data.hasMore)break;
+    offset=Number(data.nextOffset)||offset+data.movies.length;
+   }
+   if(!firstPage)throw Error('Movie catalogue response is empty.');
+   const data=firstPage;S.movieWatermark=data.movieWatermark||null;S.brandingWatermark=data.brandingWatermark||data.movieWatermark||S.brandingWatermark;
    S.movies=rows.filter(x=>(x.content_type||'movie')==='movie');
    S.nonTranslatedMovies=Array.isArray(data.nonTranslatedMovies)?data.nonTranslatedMovies:[];
    await saveOffline('managed-non-translated-movies',S.nonTranslatedMovies);
