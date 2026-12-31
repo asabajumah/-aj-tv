@@ -18,8 +18,9 @@ function requestHttps(url,headers){
  });
 }
 const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com']);
+function isMobifliksHost(host){const name=String(host||'').toLowerCase();return STREAM_ALLOWED_HOSTS.has(name)||name.endsWith('.mobifliks.info')||name.endsWith('.mobifliks.com')}
 function safeStreamSource(value,base){
- try{const url=new URL(String(value||''),base);if(url.protocol!=='https:'||!STREAM_ALLOWED_HOSTS.has(url.hostname.toLowerCase())||url.username||url.password)return null;return url}catch{return null}
+ try{const url=new URL(String(value||''),base);if(url.protocol!=='https:'||(!isMobifliksHost(url.hostname)&&url.hostname!=='media.vjluga.com')||url.username||url.password)return null;return url}catch{return null}
 }
 async function openMovieStream(url,headers,redirects=0){
  const safe=safeStreamSource(url.href||url);if(!safe)throw new Error('This Mobifliks media host is not supported.');
@@ -93,7 +94,7 @@ export default async function handler(req,res){
   }
   const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,process.env.BUNNY_STREAM_LIBRARY_ID||'');
   if(!videoId){
-   const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com'].includes(u.hostname.toLowerCase()));
+   const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&isMobifliksHost(u.hostname));
    if(!mobifliksSource)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
    const streamToken=sign(userId,id);
    const base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/+$/,'');
