@@ -35,13 +35,13 @@ async function openMovieStream(url,headers,redirects=0){
 async function resolveMobifliksStream(url,headers,depth=0){
  const response=await openMovieStream(url,headers);
  const type=String(response.headers['content-type']||'').toLowerCase();
- if(/^video\\//.test(type)||/application\\/(octet-stream|x-download)/.test(type)||/attachment/i.test(String(response.headers['content-disposition']||'')))return response;
- if(!/text\\/html|application\\/xhtml\\+xml/.test(type)||depth>=3){response.resume();throw new Error('Mobifliks did not return a video file.');}
+ if(/^video\//.test(type)||/application\/(octet-stream|x-download)/.test(type)||/attachment/i.test(String(response.headers['content-disposition']||'')))return response;
+ if(!/text\/html|application\/xhtml\+xml/.test(type)||depth>=3){response.resume();throw new Error('Mobifliks did not return a video file.');}
  const chunks=[];let size=0;
  for await(const chunk of response){size+=chunk.length;if(size>1200000)break;chunks.push(Buffer.from(chunk))}
  const html=Buffer.concat(chunks).toString('utf8');
  const candidates=new Set();
- const patterns=[/(?:src|href|data-src|data-file|file|url|source)\\s*=\\s*["']([^"'<>]+)["']/gi,/(https?:\\/\\/[^"'\\s<>\\\\]+|\\/[^"'\\s<>]+\\.mp4(?:\\?[^"'\\s<>]*)?)/gi];
+ const patterns=[/(?:src|href|data-src|data-file|file|url|source)\s*=\s*["']([^"'<>]+)["']/gi,/(https?:\/\/[^"'\s<>\\]+|\/[^"'\s<>]+\.mp4(?:\?[^"'\s<>]*)?)/gi];
  for(const pattern of patterns){let match;while((match=pattern.exec(html))!==null){const candidate=safeStreamSource(match[1],url);if(candidate&&candidate.href!==url.href)candidates.add(candidate.href)}}
  for(const candidate of candidates){try{return await resolveMobifliksStream(new URL(candidate),headers,depth+1)}catch{}}
  throw new Error('Mobifliks page did not expose a playable video file.');
@@ -61,7 +61,7 @@ async function streamMovie(req,res,supabase,id,params){
  const status=Number(upstream.statusCode||0);
  if(status===416){res.statusCode=416;const cr=upstream.headers['content-range'];if(cr)res.setHeader('Content-Range',cr);upstream.resume();return res.end()}
  if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}
- const type=String(upstream.headers['content-type']||'video/mp4');if(!/^video\//i.test(type)&&!/application\/octet-stream/i.test(type)){upstream.resume();return json(res,502,{error:'The movie host returned a non-video response ('+type+').'})}
+  if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
  res.statusCode=status===206?206:200;res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Cache-Control','private, no-store, no-transform');const rangeSupport=upstream.headers['accept-ranges'];if(rangeSupport||status===206)res.setHeader('Accept-Ranges',rangeSupport||'bytes');
  for(const name of ['content-length','content-range','last-modified','etag']){const value=upstream.headers[name];if(value)res.setHeader(name.replace(/(^|-)([a-z])/g,(_,a,b)=>a+b.toUpperCase()),value)}
  res.once('close',()=>{if(!upstream.destroyed)upstream.destroy()});upstream.once('error',error=>{console.error('AJ TV movie stream relay:',error);if(!res.headersSent)return json(res,502,{error:'The movie stream was interrupted. Please retry.'});res.destroy(error)});upstream.pipe(res);
@@ -93,7 +93,7 @@ export default async function handler(req,res){
   }
   const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,process.env.BUNNY_STREAM_LIBRARY_ID||'');
   if(!videoId){
-   const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com'].includes(u.hostname.toLowerCase())&&(/^\/downloadserie\.php$/i.test(u.pathname)||/\.mp4$/i.test(decodeURIComponent(u.pathname))));
+   const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com'].includes(u.hostname.toLowerCase()));
    if(!mobifliksSource)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
    const streamToken=sign(userId,id);
    const base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/+$/,'');
