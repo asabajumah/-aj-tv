@@ -77,19 +77,18 @@ export default async function handler(req,res){
    if(error)throw error;
    return json(res,200,{download_url:directMp4,direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
   }
-  const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
-  if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
-  const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,libraryId);
+  const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,process.env.BUNNY_STREAM_LIBRARY_ID||'');
   if(!videoId){
    const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com'].includes(u.hostname.toLowerCase())&&(/^\\/downloadserie\\.php$/i.test(u.pathname)||/\\.mp4$/i.test(decodeURIComponent(u.pathname))));
    if(!mobifliksSource)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
-   const downloadToken=crypto.randomUUID();
-   const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:downloadToken});
-   if(error)throw error;
    const streamToken=sign(userId,id);
    const base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\\/+$/,'');
+   const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:crypto.randomUUID()});
+   if(error)throw error;
    return json(res,200,{download_url:base+'/api/movie-download?mode=stream&id='+encodeURIComponent(id)+'&token='+encodeURIComponent(streamToken),direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
   }
+  const libraryId=String(process.env.BUNNY_STREAM_LIBRARY_ID||''),streamKey=String(process.env.BUNNY_STREAM_API_KEY||''),accountKey=String(process.env.BUNNY_ACCOUNT_API_KEY||'');
+  if(!/^\\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
   const [lr,vr]=await Promise.all([fetch('https://api.bunny.net/videolibrary/'+encodeURIComponent(libraryId),{headers:{AccessKey:accountKey,Accept:'application/json'}}),fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos/'+encodeURIComponent(videoId),{headers:{AccessKey:streamKey,Accept:'application/json'}})]);
   if(!lr.ok)return json(res,502,{error:'AJ TV could not verify the watermarked video library.'});if(!vr.ok)return json(res,502,{error:'AJ TV could not verify this video’s encoded download files.'});
   const [library,video]=await Promise.all([lr.json(),vr.json()]);if(video.status!==4||video.hasMP4Fallback!==true)return json(res,409,{error:'Your watermarked movie file is still being prepared. Try again after encoding finishes.'});
