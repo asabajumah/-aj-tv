@@ -101,7 +101,13 @@ export default async function handler(req,res){
    const {data,error}=await supabase.from('aj_vj_names').select('id,name').order('name',{ascending:true});if(error)throw error;return json(res,200,{vjNames:data||[]});
   }
   if(req.method==='GET'&&action==='movies'){
-   const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false});if(error)throw error;return json(res,200,{movies:data||[]});
+   const {data,error}=await supabase.from('aj_movies').select('*').order('created_at',{ascending:false}).limit(1000);if(error)throw error;return json(res,200,{movies:data||[]});
+  }
+  if(req.method==='GET'&&action==='movie-by-id'){
+   const id=String(requestUrl.searchParams.get('id')||req.query?.id||'');if(!id)return json(res,400,{error:'Content ID required.'});const {data,error}=await supabase.from('aj_movies').select('*').eq('id',id).maybeSingle();if(error)throw error;if(!data)return json(res,404,{error:'Content not found.'});return json(res,200,{movie:data});
+  }
+  if(req.method==='GET'&&action==='mobifliks-catalogue'){
+   const page=Math.max(1,Math.min(10000,Number(requestUrl.searchParams.get('page')||1)||1)),limit=Math.max(10,Math.min(100,Number(requestUrl.searchParams.get('limit')||50)||50));const type=['movie','series','episode'].includes(requestUrl.searchParams.get('type'))?requestUrl.searchParams.get('type'):'movie';const q=String(requestUrl.searchParams.get('q')||'').replace(/[(),%_*]/g,' ').trim().slice(0,80);let query=supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,content_type,series_id,season_number,episode_number,episode_title,vj_name,video_url,download_url,is_premium,is_published,cast_members,crew,tmdb_id,source_key',{count:'exact'}).like('source_key','ft:%').eq('content_type',type).order('title',{ascending:true}).range((page-1)*limit,page*limit-1);if(q)query=query.or('title.ilike.%'+q+'%,vj_name.ilike.%'+q+'%');const {data,error,count}=await query;if(error)throw error;return json(res,200,{rows:data||[],total:count||0,page,limit,type});
   }
   if(req.method==='GET'&&action==='movie-analytics'){
    const period=String(requestUrl.searchParams.get('period')||req.query?.period||'today');
@@ -271,7 +277,7 @@ export default async function handler(req,res){
    }
    if(action==='create-movie'||action==='update-movie'){
     const contentType=['movie','series','episode'].includes(String(input.contentType||'movie'))?String(input.contentType||'movie'):'movie';
-    const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),video_url:String(input.videoUrl||'').trim()||null,is_premium:!!input.isPremium,is_published:input.isPublished!==false,content_type:contentType,series_id:contentType==='episode'?(String(input.seriesId||'')||null):null,season_number:input.seasonNumber?Number(input.seasonNumber):null,episode_number:input.episodeNumber?Number(input.episodeNumber):null,episode_title:contentType==='episode'?String(input.title||'').trim():'',vj_name:String(input.vjName||'').trim(),download_url:String(input.downloadUrl||'').trim(),updated_at:new Date().toISOString()};
+    const movie={title:String(input.title||'').trim(),description:String(input.description||''),genre:String(input.genre||'Drama'),release_year:input.releaseYear?Number(input.releaseYear):null,language:String(input.language||'Luganda'),poster_url:String(input.posterUrl||''),cast_members:String(input.castMembers||''),crew:String(input.crew||''),tmdb_id:input.tmdbId?Number(input.tmdbId):null,video_url:String(input.videoUrl||'').trim()||null,is_premium:!!input.isPremium,is_published:input.isPublished!==false,content_type:contentType,series_id:contentType==='episode'?(String(input.seriesId||'')||null):null,season_number:input.seasonNumber?Number(input.seasonNumber):null,episode_number:input.episodeNumber?Number(input.episodeNumber):null,episode_title:contentType==='episode'?String(input.title||'').trim():'',vj_name:String(input.vjName||'').trim(),download_url:String(input.downloadUrl||'').trim(),updated_at:new Date().toISOString()};
     movie.is_premium=contentType==='episode'?(input.isPremium===undefined?true:!!input.isPremium):!!input.isPremium;
     movie.access_type=movie.is_premium?'premium':'free';
     movie.upload_mode=input.uploadMode==='parts'?'parts':'full';
