@@ -182,6 +182,8 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','s-maxage=60, stale-while-revalidate=120');
  const url=new URL(req.url||'/', 'https://aj-tv.local');
  const type=url.searchParams.get('type')||'channels';
+ const offset=Math.max(0,Number.parseInt(url.searchParams.get('offset')||'0',10)||0);
+ const pageSize=Math.min(1000,Math.max(100,Number.parseInt(url.searchParams.get('limit')||'1000',10)||1000));
  if(type==='app-update')return appUpdate(req,res);
  if(type==='admin-app-update')return adminAppUpdate(req,res);
  if(type==='ios-app-update'){
@@ -240,12 +242,12 @@ export default async function handler(req,res){
   }
   if(type==='movies'){
    const [{data,error},{data:watermark},{data:drafts,error:draftError}]=await Promise.all([
-    supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).limit(500),
+    supabase.from('aj_movies').select('*').eq('is_published',true).order('created_at',{ascending:false}).range(offset,offset+pageSize-1),
     supabase.from('aj_app_settings').select('setting_value').eq('setting_key','movie_watermark').maybeSingle(),
     supabase.from('aj_movies').select('id,title,description,genre,release_year,language,poster_url,video_url,download_url,is_premium,access_type,vj_name,parts,created_at').eq('is_published',false).eq('content_type','movie').order('created_at',{ascending:false}).limit(500)
    ]);
    if(error)throw error;if(draftError)throw draftError;
-   return json(res,200,{movies:data||[],nonTranslatedMovies:drafts||[],movieWatermark:watermark?.setting_value||null,brandingWatermark:watermark?.setting_value||null});
+   return json(res,200,{movies:data||[],hasMore:(data||[]).length===pageSize,nextOffset:offset+(data||[]).length,nonTranslatedMovies:drafts||[],movieWatermark:watermark?.setting_value||null,brandingWatermark:watermark?.setting_value||null});
   }
   return json(res,400,{error:'Unknown content type'});
  }catch(error){return json(res,500,{error:error.message||'Could not load AJ TV content'});}
