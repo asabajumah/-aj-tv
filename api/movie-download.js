@@ -36,7 +36,7 @@ async function streamMovie(req,res,supabase,id,params){
  const {data:movie,error}=await supabase.from('aj_movies').select('id,title,video_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle();
  if(error)throw error;
  if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie is not available.'});
- if(movie.is_premium){const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in and subscribe to watch this premium title.'});const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'This is a premium title. Subscribe to an AJ TV plan to watch it.'})}
+ if(movie.is_premium){const signed=verify(params.get('token'),id);const user=signed?{id:signed.u}:await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in and subscribe to watch this premium title.'});const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'This is a premium title. Subscribe to an AJ TV plan to watch it.'})}
  const partNumber=Number(params.get('part')||0);let source=movie.video_url;
  if(partNumber>0){const part=(Array.isArray(movie.parts)?movie.parts:[]).find(x=>Number(x?.part_number)===partNumber);if(!part)return json(res,404,{error:'This movie part is unavailable.'});source=part.video_url}
  const upstreamUrl=safeStreamSource(source);if(!upstreamUrl)return json(res,409,{error:'This movie source is not supported by the AJ TV stream relay.'});
@@ -81,12 +81,14 @@ export default async function handler(req,res){
   if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
   const source=Array.isArray(movie.parts)&&movie.parts.length?movie.parts.slice().sort((a,b)=>(Number(a.part_number)||1)-(Number(b.part_number)||1))[0].video_url:movie.video_url,videoId=bunnyVideoId(source,libraryId);
   if(!videoId){
-   const fallbackUrl=directCandidates.map(value=>{try{const u=new URL(String(value));if(u.protocol!=='https:'||u.username||u.password||/^(localhost|127\\.|10\\.|192\\.168\\.|169\\.254\\.)/i.test(u.hostname))return null;return u.href}catch{return null}}).find(Boolean);
-   if(!fallbackUrl)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
+   const mobifliksSource=directCandidates.map(value=>safeStreamSource(value)).find(u=>u&&['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com'].includes(u.hostname.toLowerCase())&&(/^\\/downloadserie\\.php$/i.test(u.pathname)||/\\.mp4$/i.test(decodeURIComponent(u.pathname))));
+   if(!mobifliksSource)return json(res,409,{error:'This video host does not provide a supported downloadable link.'});
    const downloadToken=crypto.randomUUID();
    const {error}=await supabase.from('aj_download_events').insert({user_id:userId,movie_id:id,plan_code:sub.plan_code,download_token:downloadToken});
    if(error)throw error;
-   return json(res,200,{download_url:fallbackUrl,direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
+   const streamToken=sign(userId,id);
+   const base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\\/+$/,'');
+   return json(res,200,{download_url:base+'/api/movie-download?mode=stream&id='+encodeURIComponent(id)+'&token='+encodeURIComponent(streamToken),direct:true,watermarked:false,remainingDownloads:quota.limit<0?-1:Math.max(0,quota.remaining-1),downloadLimit:quota.limit});
   }
   const [lr,vr]=await Promise.all([fetch('https://api.bunny.net/videolibrary/'+encodeURIComponent(libraryId),{headers:{AccessKey:accountKey,Accept:'application/json'}}),fetch('https://video.bunnycdn.com/library/'+encodeURIComponent(libraryId)+'/videos/'+encodeURIComponent(videoId),{headers:{AccessKey:streamKey,Accept:'application/json'}})]);
   if(!lr.ok)return json(res,502,{error:'AJ TV could not verify the watermarked video library.'});if(!vr.ok)return json(res,502,{error:'AJ TV could not verify this video’s encoded download files.'});
