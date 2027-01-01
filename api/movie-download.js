@@ -79,7 +79,7 @@ export default async function handler(req,res){
    if(error)throw error;
    if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie or episode is not available.'});
    if(movie.is_premium){const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'An active AJ TV subscription is required to watch this title.'});}
-   const token=sign(user.id,id),part=Number(params.get('part')||0),base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\\/+$/,'');
+   const token=sign(user.id,id),part=Number(params.get('part')||0),base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/+$/,'');
    const streamUrl=base+'/api/movie-download?mode=stream&id='+encodeURIComponent(id)+'&token='+encodeURIComponent(token)+(part>0?'&part='+encodeURIComponent(part):'');
    return json(res,200,{stream_url:streamUrl,expires_in:1800});
   }
