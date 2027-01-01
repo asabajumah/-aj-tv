@@ -1337,3 +1337,32 @@ body:has(.tv-watch-modal) .page-scroll {
 .movie-cast-person small{max-width:100%;font-size:11px;line-height:1.3;color:var(--muted,#999);overflow-wrap:anywhere}
 
 .catalog-load-more{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}.catalog-count{margin:12px 0;color:var(--muted);font-size:13px;text-align:center}
+
+
+/* Reliable, touch-accessible centre Play control for the native video surface. */
+.movie-player-screen .aj-video-center-play{
+ position:absolute!important;
+ z-index:4!important;
+ left:50%!important;
+ top:50%!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ width:68px;
+ height:68px;
+ padding:0 0 0 4px;
+ border:2px solid rgba(255,255,255,.92);
+ border-radius:50%;
+ background:rgba(8,15,25,.78);
+ color:#fff;
+ font-size:27px;
+ line-height:1;
+ box-shadow:0 4px 24px rgba(0,0,0,.55);
+ cursor:pointer;
+ touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+}
+.movie-player-screen .aj-video-center-play:active{transform:translate(-50%,-50%) scale(.94)!important;background:rgba(241,13,32,.95)}
+.movie-player-screen .aj-video-center-play[hidden]{display:none!important}
+.movie-player-screen .aj-video-center-play:disabled{opacity:.7;cursor:wait}
