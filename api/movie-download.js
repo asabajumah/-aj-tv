@@ -71,7 +71,19 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store, max-age=0');if(req.method!=='GET')return json(res,405,{error:'Method not allowed.'});
  try{
   const params=new URL(req.url||'/', 'https://aj-tv.local').searchParams,id=String(req.query?.id||params.get('id')||'').trim();if(!id||id.length>80)return json(res,400,{error:'A valid movie ID is required.'});
-  const supabase=db();if(params.get('mode')==='stream')return await streamMovie(req,res,supabase,id,params);const file=params.get('file')==='1',wantJson=params.get('json')==='1';let userId='',downloadToken='',existing=null;
+  const supabase=db();
+  if(params.get('mode')==='authorize'){
+   const user=await userFromRequest(req,supabase);
+   if(!user)return json(res,401,{error:'Sign in to authorize this protected video stream.'});
+   const {data:movie,error}=await supabase.from('aj_movies').select('id,is_published,content_type,is_premium').eq('id',id).maybeSingle();
+   if(error)throw error;
+   if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie or episode is not available.'});
+   if(movie.is_premium){const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'An active AJ TV subscription is required to watch this title.'});}
+   const token=sign(user.id,id),part=Number(params.get('part')||0),base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\\/+$/,'');
+   const streamUrl=base+'/api/movie-download?mode=stream&id='+encodeURIComponent(id)+'&token='+encodeURIComponent(token)+(part>0?'&part='+encodeURIComponent(part):'');
+   return json(res,200,{stream_url:streamUrl,expires_in:1800});
+  }
+  if(params.get('mode')==='stream')return await streamMovie(req,res,supabase,id,params);const file=params.get('file')==='1',wantJson=params.get('json')==='1';let userId='',downloadToken='',existing=null;
   if(file){downloadToken=String(params.get('token')||'');const token=verify(downloadToken,id);if(!token)return json(res,401,{error:'This download link expired. Tap Download again.'});userId=String(token.u);const prior=await supabase.from('aj_download_events').select('id').eq('download_token',downloadToken).maybeSingle();if(prior.error)throw prior.error;existing=prior.data}
   else{const user=await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in to download movies. You can enable notifications without signing in.'});userId=user.id}
   const sub=await latestSubscription(supabase,userId),quota=await allowance(supabase,userId,sub);
