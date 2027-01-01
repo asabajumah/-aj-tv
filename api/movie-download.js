@@ -20,7 +20,7 @@ function requestHttps(url,headers){
 const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com','usc1.contabostorage.com']);
 function isMobifliksHost(host){const name=String(host||'').toLowerCase();return STREAM_ALLOWED_HOSTS.has(name)||name.endsWith('.mobifliks.info')||name.endsWith('.mobifliks.com')}
 function safeStreamSource(value,base){
- try{const url=new URL(String(value||''),base);if(url.protocol!=='https:'||(!isMobifliksHost(url.hostname)&&url.hostname!=='media.vjluga.com')||url.username||url.password)return null;return url}catch{return null}
+ try{const url=new URL(String(value||''),base),host=url.hostname.toLowerCase().replace(/\\.$/,'');if(url.protocol!=='https:'||url.username||url.password)return null;const isMp4=/\\.mp4$/i.test(decodeURIComponent(url.pathname));const isPublicDomain=host.includes('.')&&!/^(localhost|.*\\.localhost|.*\\.local|.*\\.internal)$/i.test(host)&&!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)&&!host.startsWith('[');if(!isMobifliksHost(host)&&!isMp4)return null;if(!isMobifliksHost(host)&&!isPublicDomain)return null;return url}catch{return null}
 }
 async function openMovieStream(url,headers,redirects=0){
  const safe=safeStreamSource(url.href||url);if(!safe)throw new Error('This Mobifliks media host is not supported.');
@@ -58,10 +58,10 @@ async function streamMovie(req,res,supabase,id,params){
  const headers={Accept:'video/mp4,video/*;q=0.9,*/*;q=0.5','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'};
  const range=String(req.headers?.range||'').trim();if(range&&/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range))headers.Range=range;
  const mobifliksSource=isMobifliksHost(upstreamUrl.hostname);const requestHeaders={...headers,'Accept-Encoding':'identity',...(mobifliksSource?{'Referer':'https://mobifliks.info/','Origin':'https://mobifliks.info'}:{'Referer':'https://radio.asabajumah.top/'}),...(req.headers?.['if-range']?{'If-Range':String(req.headers['if-range'])}:{})};
- const upstream=await resolveMobifliksStream(upstreamUrl,requestHeaders);
+ const upstream=isMobifliksHost(upstreamUrl.hostname)?await resolveMobifliksStream(upstreamUrl,requestHeaders):await openMovieStream(upstreamUrl,requestHeaders);
  const status=Number(upstream.statusCode||0);
  if(status===416){res.statusCode=416;const cr=upstream.headers['content-range'];if(cr)res.setHeader('Content-Range',cr);upstream.resume();return res.end()}
- if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}
+ if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}const upstreamType=String(upstream.headers['content-type']||'').toLowerCase();if(/text\\/html|application\\/xhtml\\+xml/.test(upstreamType)){upstream.resume();return json(res,502,{error:'This link returned a web page instead of an MP4 video file.'})}
  res.statusCode=status===206?206:200;const type=String(upstream.headers['content-type']||'video/mp4');res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Cache-Control','private, no-store, no-transform');const rangeSupport=upstream.headers['accept-ranges'];if(rangeSupport||status===206)res.setHeader('Accept-Ranges',rangeSupport||'bytes');
  for(const name of ['content-length','content-range','last-modified','etag']){const value=upstream.headers[name];if(value)res.setHeader(name.replace(/(^|-)([a-z])/g,(_,a,b)=>a+b.toUpperCase()),value)}
  res.once('close',()=>{if(!upstream.destroyed)upstream.destroy()});upstream.once('error',error=>{console.error('AJ TV movie stream relay:',error);if(!res.headersSent)return json(res,502,{error:'The movie stream was interrupted. Please retry.'});res.destroy(error)});upstream.pipe(res);
