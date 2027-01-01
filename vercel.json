@@ -102,5 +102,8 @@
       "source": "/api/content-view",
       "destination": "/api/trending?action=content-view"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
