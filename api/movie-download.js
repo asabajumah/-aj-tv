@@ -50,7 +50,7 @@ async function resolveMobifliksStream(url,headers,depth=0){
 async function streamMovie(req,res,supabase,id,params){
  const {data:movie,error}=await supabase.from('aj_movies').select('id,title,video_url,parts,is_published,content_type,is_premium').eq('id',id).maybeSingle();
  if(error)throw error;
- if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie is not available.'});
+ if(!movie||movie.is_published!==true||!['movie','episode'].includes(movie.content_type))return json(res,404,{error:'This movie or episode is not available.'});
  if(movie.is_premium){const signed=verify(params.get('token'),id);const user=signed?{id:signed.u}:await userFromRequest(req,supabase);if(!user)return json(res,401,{error:'Sign in and subscribe to watch this premium title.'});const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'This is a premium title. Subscribe to an AJ TV plan to watch it.'})}
  const partNumber=Number(params.get('part')||0);let source=movie.video_url;
  if(partNumber>0){const part=(Array.isArray(movie.parts)?movie.parts:[]).find(x=>Number(x?.part_number)===partNumber);if(!part)return json(res,404,{error:'This movie part is unavailable.'});source=part.video_url}
@@ -77,7 +77,7 @@ export default async function handler(req,res){
    if(!user)return json(res,401,{error:'Sign in to authorize this protected video stream.'});
    const {data:movie,error}=await supabase.from('aj_movies').select('id,is_published,content_type,is_premium').eq('id',id).maybeSingle();
    if(error)throw error;
-   if(!movie||movie.is_published!==true||movie.content_type==='series')return json(res,404,{error:'This movie or episode is not available.'});
+   if(!movie||movie.is_published!==true||!['movie','episode'].includes(movie.content_type))return json(res,404,{error:'This movie or episode is not available.'});
    if(movie.is_premium){const sub=await latestSubscription(supabase,user.id);if(!activeEntitlement(sub))return json(res,403,{error:'An active AJ TV subscription is required to watch this title.'});}
    const token=sign(user.id,id),part=Number(params.get('part')||0),base=String(process.env.APP_BASE_URL||'https://radio.asabajumah.top').replace(/\/+$/,'');
    const streamUrl=base+'/api/movie-download?mode=stream&id='+encodeURIComponent(id)+'&token='+encodeURIComponent(token)+(part>0?'&part='+encodeURIComponent(part):'');
