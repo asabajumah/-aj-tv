@@ -12,5 +12,9 @@
         "list"
       ]
     }
+  },
+  "server": {
+    "url": "https://radio.asabajumah.top",
+    "cleartext": false
   }
 }
