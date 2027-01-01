@@ -17,7 +17,7 @@ function requestHttps(url,headers){
   request.end();
  });
 }
-const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com']);
+const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com','usc1.contabostorage.com']);
 function isMobifliksHost(host){const name=String(host||'').toLowerCase();return STREAM_ALLOWED_HOSTS.has(name)||name.endsWith('.mobifliks.info')||name.endsWith('.mobifliks.com')}
 function safeStreamSource(value,base){
  try{const url=new URL(String(value||''),base);if(url.protocol!=='https:'||(!isMobifliksHost(url.hostname)&&url.hostname!=='media.vjluga.com')||url.username||url.password)return null;return url}catch{return null}
@@ -57,13 +57,12 @@ async function streamMovie(req,res,supabase,id,params){
  const upstreamUrl=safeStreamSource(source);if(!upstreamUrl)return json(res,409,{error:'This movie source is not supported by the AJ TV stream relay.'});
  const headers={Accept:'video/mp4,video/*;q=0.9,*/*;q=0.5','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'};
  const range=String(req.headers?.range||'').trim();if(range&&/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range))headers.Range=range;
- const requestHeaders={...headers,'Accept-Encoding':'identity','Referer':'https://mobifliks.info/','Origin':'https://mobifliks.info',...(req.headers?.['if-range']?{'If-Range':String(req.headers['if-range'])}:{})};
+ const mobifliksSource=isMobifliksHost(upstreamUrl.hostname);const requestHeaders={...headers,'Accept-Encoding':'identity',...(mobifliksSource?{'Referer':'https://mobifliks.info/','Origin':'https://mobifliks.info'}:{'Referer':'https://radio.asabajumah.top/'}),...(req.headers?.['if-range']?{'If-Range':String(req.headers['if-range'])}:{})};
  const upstream=await resolveMobifliksStream(upstreamUrl,requestHeaders);
  const status=Number(upstream.statusCode||0);
  if(status===416){res.statusCode=416;const cr=upstream.headers['content-range'];if(cr)res.setHeader('Content-Range',cr);upstream.resume();return res.end()}
  if(status<200||status>=300){upstream.resume();return json(res,502,{error:'The movie host could not provide a playable video stream (HTTP '+status+'). Please retry in a moment.'})}
-  if(!/^\d+$/.test(libraryId)||!streamKey||!accountKey)return json(res,503,{error:'AJ TV watermarked downloads are not configured. Admin must check Bunny Stream settings.'});
- res.statusCode=status===206?206:200;res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Cache-Control','private, no-store, no-transform');const rangeSupport=upstream.headers['accept-ranges'];if(rangeSupport||status===206)res.setHeader('Accept-Ranges',rangeSupport||'bytes');
+ res.statusCode=status===206?206:200;const type=String(upstream.headers['content-type']||'video/mp4');res.setHeader('Content-Type',type);res.setHeader('Content-Disposition','inline');res.setHeader('Cache-Control','private, no-store, no-transform');const rangeSupport=upstream.headers['accept-ranges'];if(rangeSupport||status===206)res.setHeader('Accept-Ranges',rangeSupport||'bytes');
  for(const name of ['content-length','content-range','last-modified','etag']){const value=upstream.headers[name];if(value)res.setHeader(name.replace(/(^|-)([a-z])/g,(_,a,b)=>a+b.toUpperCase()),value)}
  res.once('close',()=>{if(!upstream.destroyed)upstream.destroy()});upstream.once('error',error=>{console.error('AJ TV movie stream relay:',error);if(!res.headersSent)return json(res,502,{error:'The movie stream was interrupted. Please retry.'});res.destroy(error)});upstream.pipe(res);
 }
