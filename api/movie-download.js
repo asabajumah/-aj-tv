@@ -20,7 +20,7 @@ function requestHttps(url,headers){
 const STREAM_ALLOWED_HOSTS=new Set(['mobifliks.info','www.mobifliks.info','mobifliks.com','www.mobifliks.com','media.vjluga.com','usc1.contabostorage.com']);
 function isMobifliksHost(host){const name=String(host||'').toLowerCase();return STREAM_ALLOWED_HOSTS.has(name)||name.endsWith('.mobifliks.info')||name.endsWith('.mobifliks.com')}
 function safeStreamSource(value,base){
- try{const url=new URL(String(value||''),base),host=url.hostname.toLowerCase().replace(/\\.$/,'');if(url.protocol!=='https:'||url.username||url.password)return null;const isMp4=/\\.mp4$/i.test(decodeURIComponent(url.pathname));const isPublicDomain=host.includes('.')&&!/^(localhost|.*\\.localhost|.*\\.local|.*\\.internal)$/i.test(host)&&!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)&&!host.startsWith('[');if(!isMobifliksHost(host)&&!isMp4)return null;if(!isMobifliksHost(host)&&!isPublicDomain)return null;return url}catch{return null}
+ try{const url=new URL(String(value||''),base),host=url.hostname.toLowerCase().replace(/\.$/,'');if(url.protocol!=='https:'||url.username||url.password)return null;const isMp4=/\.mp4$/i.test(decodeURIComponent(url.pathname));const isPublicDomain=host.includes('.')&&!/^(localhost|.*\.localhost|.*\.local|.*\.internal)$/i.test(host)&&!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)&&!host.startsWith('[');if(!isMobifliksHost(host)&&!isMp4)return null;if(!isMobifliksHost(host)&&!isPublicDomain)return null;return url}catch{return null}
 }
 async function openMovieStream(url,headers,redirects=0){
  const safe=safeStreamSource(url.href||url);if(!safe)throw new Error('This Mobifliks media host is not supported.');
