@@ -36,7 +36,7 @@ async function openMovieStream(url,headers,redirects=0){
 async function resolveMobifliksStream(url,headers,depth=0){
  const response=await openMovieStream(url,headers);
  const type=String(response.headers['content-type']||'').toLowerCase();
- if(/^video\//.test(type)||/application\/(octet-stream|x-download)/.test(type)||/attachment/i.test(String(response.headers['content-disposition']||'')))return response;
+ if(/^video\//.test(type)||/application\/(octet-stream|x-download|vnd\.apple\.mpegurl|x-mpegurl|dash\+xml)/.test(type)||/attachment/i.test(String(response.headers['content-disposition']||'')))return response;
  if(!/text\/html|application\/xhtml\+xml/.test(type)||depth>=3){response.resume();throw new Error('Mobifliks did not return a video file.');}
  const chunks=[];let size=0;
  for await(const chunk of response){size+=chunk.length;if(size>1200000)break;chunks.push(Buffer.from(chunk))}
